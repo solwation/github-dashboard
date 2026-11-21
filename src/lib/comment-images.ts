@@ -37,6 +37,8 @@ export interface DetectedImage {
   key: string;
   name: string;
   alt: string;
+  title?: string;
+  caption?: string;
   src?: string;
   path?: string;
   ref?: string;
@@ -152,6 +154,58 @@ export function basename(pathOrUrl: string): string {
   const clean = pathOrUrl.replace(/[?#].*$/, "");
   const part = clean.split("/").filter(Boolean).pop() || "image";
   try { return decodeURIComponent(part); } catch { return part; }
+}
+
+export function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+const GENERIC_IMAGE_TEXT = /^(image|images|bild|bilder|screenshot|screenshots|sk\u00e4rmbild|sk\u00e4rmbilder|sk\u00e4rmavbild|sk\u00e4rmavbilder|sk\u00e4rmdump|sk\u00e4rmdumpar|untitled|namnl\u00f6s|photo|foto|picture)(\s*\(?\d*\)?)?$/i;
+
+export function isDescriptiveImageText(text: string | null | undefined, filename?: string | null): boolean {
+  if (!text) return false;
+  const clean = decodeHtmlEntities(text).trim();
+  if (!clean) return false;
+
+  // Path or filename with extension check
+  if (clean.includes("/") || clean.includes("\\")) return false;
+  if (IMAGE_EXTENSIONS.test(clean)) return false;
+  if (/\.[a-zA-Z0-9]{2,5}$/.test(clean)) return false;
+
+  if (filename) {
+    const fnClean = filename.trim();
+    const fnBase = basename(fnClean);
+    const fnWithoutExt = fnBase.replace(/\.[^.]+$/, "");
+    const lower = clean.toLowerCase();
+    if (lower === fnClean.toLowerCase() || lower === fnBase.toLowerCase() || lower === fnWithoutExt.toLowerCase()) {
+      return false;
+    }
+  }
+
+  // Generic texts check
+  if (GENERIC_IMAGE_TEXT.test(clean)) return false;
+
+  // Bare numbers, hashes or UUIDs
+  if (/^[\d\s,.-]+$/.test(clean)) return false;
+  if (/^[0-9a-fA-F]{7,64}$/.test(clean)) return false;
+  if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(clean)) return false;
+
+  return true;
+}
+
+export function resolveDescriptiveCaption(title?: string | null, alt?: string | null, filename?: string | null): string | undefined {
+  if (title && isDescriptiveImageText(title, filename)) {
+    return decodeHtmlEntities(title).trim();
+  }
+  if (alt && isDescriptiveImageText(alt, filename)) {
+    return decodeHtmlEntities(alt).trim();
+  }
+  return undefined;
 }
 
 export function isDirectImageLink(urlStr: string): boolean {
@@ -454,6 +508,7 @@ export function imageDocument(html: string, t: Translate): Document {
       img.src = url.href;
       img.classList.add("direct-image-preview");
       img.alt = link.textContent || t("Bild");
+      if (link.getAttribute("title")) img.setAttribute("title", link.getAttribute("title")!);
       link.after(img);
     } catch { /* Ordinary links remain ordinary links. */ }
   }
@@ -462,12 +517,14 @@ export function imageDocument(html: string, t: Translate): Document {
     img.setAttribute("role", "button");
     img.setAttribute("tabindex", "0");
     img.setAttribute("aria-haspopup", "dialog");
-    img.setAttribute("aria-label", t("Öppna bild: {name}", { name: img.alt || t("Bild") }));
-    img.loading = "lazy";
-    img.referrerPolicy = "no-referrer";
     const srcVal = img.getAttribute("src");
     const clean = normalizeRepoPath(srcVal);
     const repoFileRef = parseGitHubRepoFileUrl(srcVal);
+    const name = basename(clean || repoFileRef?.path || srcVal || "");
+    const caption = resolveDescriptiveCaption(img.getAttribute("title"), img.getAttribute("alt"), name);
+    img.setAttribute("aria-label", t("Öppna bild: {name}", { name: caption || img.alt || t("Bild") }));
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
     if (clean) {
       img.dataset.repoPath = clean;
       img.dataset.rawSrc = srcVal || "";
@@ -504,17 +561,26 @@ export function extractCommentImages(html: string, t: Translate): { cleanHtml: s
   }
 
   // 2. Relative image links (e.g. [cutout](assets/dancer.png)) and direct image links, including release assets
-  for (const match of preparedHtml.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\/a>/gi)) {
-    const href = match[1]!;
-    const text = match[2]!.replace(/<[^>]+>/g, "").trim();
+  for (const match of preparedHtml.matchAll(/<a\b([^>]*)href=["']([^"']+)["']([^>]*)>(.*?)<\/a>/gi)) {
+    const preAttrs = match[1]!;
+    const href = match[2]!;
+    const postAttrs = match[3]!;
+    const text = match[4]!.replace(/<[^>]+>/g, "").trim();
+    const fullAttrs = preAttrs + " " + postAttrs;
+    const titleMatch = fullAttrs.match(/title=["']([^"']*)["']/i);
+    const rawTitle = titleMatch ? decodeHtmlEntities(titleMatch[1]!) : undefined;
+    const rawText = text ? decodeHtmlEntities(text) : undefined;
     const cleanPath = normalizeRepoPath(href);
     const repoFileRef = parseGitHubRepoFileUrl(href);
+    const name = basename(cleanPath || repoFileRef?.path || href);
+    const caption = resolveDescriptiveCaption(rawTitle, rawText, name);
+    const alt = rawText || name;
     if (cleanPath) {
-      addImage({ key: `path:${cleanPath}`, name: basename(cleanPath), alt: text || basename(cleanPath), path: cleanPath });
+      addImage({ key: `path:${cleanPath}`, name, alt, title: rawTitle, caption, path: cleanPath });
     } else if (repoFileRef) {
-      addImage({ key: `repo:${repoFileRef.url}`, name: basename(repoFileRef.path), alt: text || basename(repoFileRef.path), src: href, path: repoFileRef.path, repository: repoFileRef.repository, ref: repoFileRef.ref, isInline: true });
+      addImage({ key: `repo:${repoFileRef.url}`, name, alt, title: rawTitle, caption, src: href, path: repoFileRef.path, repository: repoFileRef.repository, ref: repoFileRef.ref, isInline: true });
     } else if (isDirectImageLink(href)) {
-      addImage({ key: `src:${href}`, name: basename(href), alt: text || basename(href), src: href, isInline: true });
+      addImage({ key: `src:${href}`, name, alt, title: rawTitle, caption, src: href, isInline: true });
     }
   }
 
@@ -544,21 +610,26 @@ export function extractCommentImages(html: string, t: Translate): { cleanHtml: s
     const attrs = match[1]!;
     const srcMatch = attrs.match(/src=["']([^"']+)["']/i);
     const altMatch = attrs.match(/alt=["']([^"']*)["']/i);
+    const titleMatch = attrs.match(/title=["']([^"']*)["']/i);
     const src = srcMatch ? srcMatch[1]! : "";
     if (src && !src.startsWith("data:")) {
-      const alt = altMatch ? altMatch[1]! : basename(src);
+      const rawAlt = altMatch ? decodeHtmlEntities(altMatch[1]!) : undefined;
+      const rawTitle = titleMatch ? decodeHtmlEntities(titleMatch[1]!) : undefined;
       const cleanPath = normalizeRepoPath(src);
       const assetRef = parseReleaseAssetUrl(src);
       const repoFileRef = parseGitHubRepoFileUrl(src);
+      const name = assetRef ? assetRef.assetName : basename(cleanPath || repoFileRef?.path || src);
+      const alt = rawAlt !== undefined && rawAlt !== "" ? rawAlt : name;
+      const caption = resolveDescriptiveCaption(rawTitle, rawAlt, name);
+
       if (cleanPath) {
-        addImage({ key: `path:${cleanPath}`, name: basename(cleanPath), alt: alt || basename(cleanPath), path: cleanPath });
+        addImage({ key: `path:${cleanPath}`, name, alt, title: rawTitle, caption, path: cleanPath });
       } else if (assetRef) {
-        // Shown in the carousel too; the browser loads it directly, without API or token (#458).
-        addImage({ key: `src:${src}`, name: assetRef.assetName, alt: alt || assetRef.assetName, src });
+        addImage({ key: `src:${src}`, name, alt, title: rawTitle, caption, src });
       } else if (repoFileRef) {
-        addImage({ key: `repo:${repoFileRef.url}`, name: basename(repoFileRef.path), alt: alt || basename(repoFileRef.path), src, path: repoFileRef.path, repository: repoFileRef.repository, ref: repoFileRef.ref });
+        addImage({ key: `repo:${repoFileRef.url}`, name, alt, title: rawTitle, caption, src, path: repoFileRef.path, repository: repoFileRef.repository, ref: repoFileRef.ref });
       } else {
-        addImage({ key: `src:${src}`, name: basename(src), alt: alt || basename(src), src, isInline: true });
+        addImage({ key: `src:${src}`, name, alt, title: rawTitle, caption, src, isInline: true });
       }
     }
   }
@@ -573,8 +644,16 @@ export function extractCommentImages(html: string, t: Translate): { cleanHtml: s
         updated = updated.replace(/<img\b/i, '<img class="comment-thumbnail" role="button" tabindex="0" aria-haspopup="dialog" loading="lazy" referrerpolicy="no-referrer"');
       }
       const srcMatch = attrs.match(/src=["']([^"']+)["']/i);
+      const altMatch = attrs.match(/alt=["']([^"']*)["']/i);
+      const titleMatch = attrs.match(/title=["']([^"']*)["']/i);
       const clean = srcMatch ? normalizeRepoPath(srcMatch[1]!) : null;
       const repoFileRef = srcMatch ? parseGitHubRepoFileUrl(srcMatch[1]!) : null;
+      const name = basename(clean || repoFileRef?.path || (srcMatch ? srcMatch[1]! : ""));
+      const caption = resolveDescriptiveCaption(titleMatch ? decodeHtmlEntities(titleMatch[1]!) : undefined, altMatch ? decodeHtmlEntities(altMatch[1]!) : undefined, name);
+      if (!/aria-label=/i.test(updated)) {
+        const labelName = caption || (altMatch ? decodeHtmlEntities(altMatch[1]!) : t("Bild"));
+        updated = updated.replace(/<img\b/i, `<img aria-label="${escapeHtmlAttribute(t('Öppna bild: {name}', { name: labelName }))}"`);
+      }
       if (clean) {
         updated = updated.replace(srcMatch![0], `data-repo-path="${clean}" data-raw-src="${srcMatch![1]!}"`);
       } else if (repoFileRef) {

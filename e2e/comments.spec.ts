@@ -638,8 +638,8 @@ test("comment image carousel displays relative markdown images and relative link
   await expect(carousel).toBeVisible();
   await expect(carousel.getByText("Bilder (3)")).toBeVisible();
 
-  const relBtn = carousel.getByRole("button", { name: "Öppna bild: relative-dancer.png", exact: true });
-  const archBtn = carousel.getByRole("button", { name: "Öppna bild: arch.svg", exact: true });
+  const relBtn = carousel.getByRole("button", { name: "Öppna bild: Cutout illustration", exact: true });
+  const archBtn = carousel.getByRole("button", { name: "Öppna bild: arkitektur", exact: true });
   const flowBtn = carousel.getByRole("button", { name: "Öppna bild: flow.png", exact: true });
   await expect(relBtn).toBeVisible();
   await expect(archBtn).toBeVisible();
@@ -654,6 +654,77 @@ test("comment image carousel displays relative markdown images and relative link
   const viewer = page.getByRole("dialog", { name: "Bildvisare", exact: true });
   await expect(viewer).toBeVisible();
   await expect(viewer.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await page.keyboard.press("Escape");
+  await expect(viewer).not.toBeVisible();
+});
+
+test("comment image carousel displays descriptive title/alt caption and keeps filename as secondary text (#475)", async ({ page }) => {
+  const base64Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const commentMarkdown = [
+    "Här är bilder med olika beskrivningar:",
+    "![Webben, trappan kl. 22](./assets/web-stairs-evening.jpg)",
+    "![image](./assets/abc123.png)",
+    "![plain-stairs.jpg](./assets/plain-stairs.jpg)",
+    '![Alt-text](./assets/titled-image.png "Markdown-titel")',
+  ].join("\n\n");
+
+  await connect(page, async route => {
+    await route.fulfill({ json: [comment(1, commentMarkdown)] });
+  });
+
+  await page.route("https://api.github.com/repos/sample/comment-project/contents/**", async route => {
+    const url = new URL(route.request().url());
+    const name = url.pathname.split("/").pop();
+    await route.fulfill({
+      json: {
+        type: "file",
+        encoding: "base64",
+        size: 100,
+        name,
+        path: url.pathname.replace("/repos/sample/comment-project/contents/", ""),
+        content: base64Png,
+      },
+    });
+  });
+
+  await page.getByRole("button", { name: "102 kommentarer", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Kommentarer för #1", exact: true });
+
+  const carousel = dialog.getByRole("region", { name: "Omnämnda bilder", exact: true });
+  await expect(carousel).toBeVisible();
+  await expect(carousel.getByText("Bilder (4)")).toBeVisible();
+
+  // 1. Descriptive alt text
+  const stairsBtn = carousel.getByRole("button", { name: "Öppna bild: Webben, trappan kl. 22", exact: true });
+  await expect(stairsBtn).toBeVisible();
+  await expect(stairsBtn.locator(".carousel-thumb-caption")).toHaveText("Webben, trappan kl. 22");
+  await expect(stairsBtn.locator(".carousel-thumb-secondary")).toHaveText("web-stairs-evening.jpg");
+
+  // 2. Generic alt "image" -> only filename
+  const genericBtn = carousel.getByRole("button", { name: "Öppna bild: abc123.png", exact: true });
+  await expect(genericBtn).toBeVisible();
+  await expect(genericBtn.locator(".carousel-thumb-caption")).toHaveText("abc123.png");
+  await expect(genericBtn.locator(".carousel-thumb-secondary")).toHaveCount(0);
+
+  // 3. Filename as alt -> only filename
+  const plainBtn = carousel.getByRole("button", { name: "Öppna bild: plain-stairs.jpg", exact: true });
+  await expect(plainBtn).toBeVisible();
+  await expect(plainBtn.locator(".carousel-thumb-caption")).toHaveText("plain-stairs.jpg");
+  await expect(plainBtn.locator(".carousel-thumb-secondary")).toHaveCount(0);
+
+  // 4. Markdown title takes precedence over alt
+  const titledBtn = carousel.getByRole("button", { name: "Öppna bild: Markdown-titel", exact: true });
+  await expect(titledBtn).toBeVisible();
+  await expect(titledBtn.locator(".carousel-thumb-caption")).toHaveText("Markdown-titel");
+  await expect(titledBtn.locator(".carousel-thumb-secondary")).toHaveText("titled-image.png");
+
+  // Open lightbox for the descriptive image
+  await stairsBtn.click();
+  const viewer = page.getByRole("dialog", { name: "Bildvisare", exact: true });
+  await expect(viewer).toBeVisible();
+  await expect(viewer.locator(".viewer-caption-text")).toHaveText("Webben, trappan kl. 22");
+  await expect(viewer.locator(".viewer-caption-secondary")).toHaveText("web-stairs-evening.jpg");
+
   await page.keyboard.press("Escape");
   await expect(viewer).not.toBeVisible();
 });

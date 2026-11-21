@@ -1,10 +1,10 @@
 {
-  "baseCommit": "423741c10d799fd9bd64427e3d31c9625f52eeda",
+  "baseCommit": "44dc1ba58ac5a3956aff4330d7013d528dcb0f44",
   "summary": {
-    "sv": "Huvudärenden storleksbestäms nu av summan av underärendenas story points, så de inte längre alltid går på timeout.",
-    "en": "Parent issues are now sized by the sum of their sub-issues' story points, so they no longer always time out."
+    "sv": "Bildkarusellen i kommentarer och bildvisaren visar nu bildens titel eller alt-text när den är beskrivande, med filnamnet som sekundär text.",
+    "en": "The comment image carousel and lightbox now show the image title or alt text when descriptive, keeping the filename as secondary text."
   },
   "issues": [
-    472
+    475
   ]
 }

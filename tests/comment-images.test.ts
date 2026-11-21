@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   contentsPermissionErrorReason,
   extractCommentImages,
+  isDescriptiveImageText,
   issueRepository,
   normalizeRepoPath,
   parseGitHubRepoFileUrl,
   parseReleaseAssetUrl,
   renderLoadedImages,
   replaceImageTags,
+  resolveDescriptiveCaption,
   sanitizeEscapedHtmlImages,
 } from "../src/lib/comment-images";
 import { setLanguage, t } from "../src/lib/i18n";
@@ -501,5 +503,91 @@ describe("comment image detection and carousel extraction (#442)", () => {
     expect(cleanHtml).toContain(`data-repo-path="docs/far.png"`);
     expect(cleanHtml).toContain(`href="${link}"`);
     expect(cleanHtml).toContain(`<code>${link.replace("near", "code")}</code>`);
+  });
+
+  describe("descriptive image caption rules (#475)", () => {
+    it("distinguishes descriptive text from filenames, generic words, hashes and UUIDs", () => {
+      // Descriptive text
+      expect(isDescriptiveImageText("Webben, trappan kl. 22", "web-stairs-evening.jpg")).toBe(true);
+      expect(isDescriptiveImageText("Uteplatsen 24 december, Unreal", "unreal-patio-christmas.jpg")).toBe(true);
+      expect(isDescriptiveImageText("Uteplatsen 24 december, webben", "web-patio-christmas.jpg")).toBe(true);
+      expect(isDescriptiveImageText("Figur 1: Översikt", "diagram.png")).toBe(true);
+
+      // Empty / whitespace
+      expect(isDescriptiveImageText("", "file.png")).toBe(false);
+      expect(isDescriptiveImageText("   ", "file.png")).toBe(false);
+      expect(isDescriptiveImageText(null, "file.png")).toBe(false);
+      expect(isDescriptiveImageText(undefined, "file.png")).toBe(false);
+
+      // Same as filename or filename without extension
+      expect(isDescriptiveImageText("web-stairs-evening.jpg", "web-stairs-evening.jpg")).toBe(false);
+      expect(isDescriptiveImageText("web-stairs-evening", "web-stairs-evening.jpg")).toBe(false);
+      expect(isDescriptiveImageText("WEB-STAIRS-EVENING.JPG", "web-stairs-evening.jpg")).toBe(false);
+      expect(isDescriptiveImageText("docs/web-stairs-evening.jpg", "web-stairs-evening.jpg")).toBe(false);
+
+      // Contains file extension or slashes
+      expect(isDescriptiveImageText("abc123.png", "other.jpg")).toBe(false);
+      expect(isDescriptiveImageText("assets/foo.png", "other.jpg")).toBe(false);
+
+      // Generic default text (Swedish & English)
+      expect(isDescriptiveImageText("image", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("Image", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("bild", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("Bild", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("screenshot", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("Screenshot", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("skärmbild", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("skärmdump", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("Untitled", "abc123.png")).toBe(false);
+      expect(isDescriptiveImageText("namnlös", "abc123.png")).toBe(false);
+
+      // Bare numbers, hashes, UUIDs
+      expect(isDescriptiveImageText("12345", "photo.jpg")).toBe(false);
+      expect(isDescriptiveImageText("0123456789abcdef", "photo.jpg")).toBe(false);
+      expect(isDescriptiveImageText("a1b2c3d4e5f67890", "photo.jpg")).toBe(false);
+      expect(isDescriptiveImageText("c2a86f78-2d88-4c7b-8f3a-9e5c1e2b4d11", "photo.jpg")).toBe(false);
+    });
+
+    it("prefers Markdown title over alt text when both are descriptive (#475)", () => {
+      expect(resolveDescriptiveCaption("Översiktskarta", "Detaljvy", "map.png")).toBe("Översiktskarta");
+      // If title is generic, falls back to descriptive alt
+      expect(resolveDescriptiveCaption("image", "Webben, trappan kl. 22", "web-stairs-evening.jpg")).toBe("Webben, trappan kl. 22");
+      // If neither is descriptive, returns undefined
+      expect(resolveDescriptiveCaption("image", "abc123.png", "abc123.png")).toBeUndefined();
+    });
+
+    it("extracts descriptive caption for Markdown images and sets aria-label (#475)", () => {
+      const rawMarkdown = [
+        "![Webben, trappan kl. 22](https://example.com/web-stairs-evening.jpg)",
+        "![image](https://example.com/abc123.png)",
+        "![other-web-stairs.jpg](https://example.com/other-web-stairs.jpg)",
+        '![Alt-text](https://example.com/titled.png "Beskrivande titel")',
+      ].join("\n\n");
+
+      const html = renderMarkdown(rawMarkdown);
+      const { cleanHtml, images } = extractCommentImages(html, t);
+
+      expect(images).toHaveLength(4);
+
+      // 1. Descriptive alt text
+      expect(images[0]!.caption).toBe("Webben, trappan kl. 22");
+      expect(images[0]!.name).toBe("web-stairs-evening.jpg");
+
+      // 2. Generic alt
+      expect(images[1]!.caption).toBeUndefined();
+      expect(images[1]!.name).toBe("abc123.png");
+
+      // 3. Filename as alt
+      expect(images[2]!.caption).toBeUndefined();
+      expect(images[2]!.name).toBe("other-web-stairs.jpg");
+
+      // 4. Markdown title takes precedence
+      expect(images[3]!.caption).toBe("Beskrivande titel");
+      expect(images[3]!.name).toBe("titled.png");
+
+      // aria-label on thumbnail uses the descriptive caption when present
+      expect(cleanHtml).toContain('aria-label="Öppna bild: Webben, trappan kl. 22"');
+      expect(cleanHtml).toContain('aria-label="Öppna bild: Beskrivande titel"');
+    });
   });
 });

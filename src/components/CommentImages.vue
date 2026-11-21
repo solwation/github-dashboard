@@ -12,6 +12,7 @@ import {
   normalizeRepoPath,
   parseGitHubRepoFileUrl,
   renderLoadedImages,
+  resolveDescriptiveCaption,
   type DetectedImage,
 } from "../lib/comment-images";
 
@@ -23,9 +24,16 @@ const props = defineProps<{
 }>();
 
 const { t } = useLanguage();
+export interface GalleryImage {
+  src: string;
+  alt: string;
+  caption?: string;
+  name?: string;
+}
+
 const viewer = ref<HTMLDialogElement>();
 const viewport = ref<HTMLElement>();
-const selected = ref<{ src: string; alt: string }>();
+const selected = ref<GalleryImage>();
 const natural = ref({ width: 0, height: 0 });
 const zoom = ref(1);
 const fitted = ref(true);
@@ -162,6 +170,8 @@ export interface CarouselItem {
   key: string;
   name: string;
   alt: string;
+  title?: string;
+  caption?: string;
   src?: string;
   loading: boolean;
   failed: boolean;
@@ -184,6 +194,8 @@ const carouselImages = computed<CarouselItem[]>(() => {
         key: item.key,
         name: item.name,
         alt: item.alt,
+        title: item.title,
+        caption: item.caption,
         src,
         loading,
         failed,
@@ -192,7 +204,7 @@ const carouselImages = computed<CarouselItem[]>(() => {
     }).filter(item => item.src || item.loading || item.failed);
 });
 
-const gallery = ref<{ src: string; alt: string }[]>([]);
+const gallery = ref<GalleryImage[]>([]);
 const index = ref(0);
 
 async function navigate(delta: number) {
@@ -220,7 +232,12 @@ function keydown(event: KeyboardEvent) {
 }
 
 function openCarousel(idx: number, event: MouseEvent | KeyboardEvent) {
-  const readyItems = carouselImages.value.filter(i => Boolean(i.src)).map(i => ({ src: i.src!, alt: i.alt || i.name }));
+  const readyItems: GalleryImage[] = carouselImages.value.filter(i => Boolean(i.src)).map(i => ({
+    src: i.src!,
+    alt: i.alt || i.name,
+    caption: i.caption,
+    name: i.name,
+  }));
   const clickedItem = carouselImages.value[idx];
   const targetIndex = clickedItem?.src ? readyItems.findIndex(i => i.src === clickedItem.src) : idx;
   const button = (event.currentTarget as HTMLElement) || undefined;
@@ -272,7 +289,14 @@ async function activate(event: MouseEvent | KeyboardEvent) {
       } else if (loadedUrls.value[rawSrc]) {
         resolvedSrc = loadedUrls.value[rawSrc];
       }
-      return { src: resolvedSrc, alt: img.alt || t("Bild") };
+      const name = basename(cleanPath || repoRef?.path || rawSrc || resolvedSrc);
+      const caption = resolveDescriptiveCaption(img.getAttribute("title"), img.getAttribute("alt"), name);
+      return {
+        src: resolvedSrc,
+        alt: img.alt || t("Bild"),
+        caption,
+        name,
+      };
     }),
   }));
   gallery.value = groups.flatMap(group => group.images);
@@ -282,7 +306,12 @@ async function activate(event: MouseEvent | KeyboardEvent) {
     offset += group.images.length;
   }
   index.value = galleryContext ? offset + Math.max(0, localIndex) : Math.max(0, localIndex);
-  selected.value = gallery.value[index.value] ?? { src: target.src, alt: target.alt || t("Bild") };
+  const targetRaw = target.dataset.rawSrc || target.getAttribute("src") || "";
+  const targetClean = normalizeRepoPath(targetRaw);
+  const targetRepo = parseGitHubRepoFileUrl(targetRaw);
+  const targetName = basename(targetClean || targetRepo?.path || targetRaw || target.src);
+  const targetCaption = resolveDescriptiveCaption(target.getAttribute("title"), target.getAttribute("alt"), targetName);
+  selected.value = gallery.value[index.value] ?? { src: target.src, alt: target.alt || t("Bild"), caption: targetCaption, name: targetName };
   natural.value = { width: target.naturalWidth, height: target.naturalHeight };
   fitted.value = true;
   zoom.value = 1;
@@ -413,7 +442,7 @@ onBeforeUnmount(() => observer?.disconnect());
         :key="item.key"
         type="button"
         class="carousel-thumb-button"
-        :aria-label="t('Öppna bild: {name}', { name: item.name })"
+        :aria-label="t('Öppna bild: {name}', { name: item.caption || item.name })"
         :disabled="!item.src || item.failed"
         @click="openCarousel(idx, $event)"
       >
@@ -428,7 +457,7 @@ onBeforeUnmount(() => observer?.disconnect());
             referrerpolicy="no-referrer"
             @error="handleImageError"
           />
-          <span v-else-if="item.failed" class="carousel-thumb-placeholder preview-failed" role="img" :aria-label="t('Bild: {name}', { name: item.name })">
+          <span v-else-if="item.failed" class="carousel-thumb-placeholder preview-failed" role="img" :aria-label="t('Bild: {name}', { name: item.caption || item.name })">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="image-placeholder-icon" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
             <span v-if="item.reason" class="carousel-thumb-reason">{{ item.reason }}</span>
           </span>
@@ -437,7 +466,16 @@ onBeforeUnmount(() => observer?.disconnect());
             <span class="sr-only">{{ t('Hämtar bild…') }}</span>
           </span>
         </span>
-        <span class="carousel-thumb-caption" :title="item.name">{{ item.name }}</span>
+        <span
+          class="carousel-thumb-caption"
+          :class="{ 'has-caption': Boolean(item.caption) }"
+          :title="item.caption || item.name"
+        >{{ item.caption || item.name }}</span>
+        <span
+          v-if="item.caption"
+          class="carousel-thumb-secondary"
+          :title="item.name"
+        >{{ item.name }}</span>
       </button>
     </div>
   </div>
@@ -458,6 +496,10 @@ onBeforeUnmount(() => observer?.disconnect());
           <img :key="index" :src="selected.src" :alt="selected.alt" :style="imageSize" draggable="false" referrerpolicy="no-referrer"
             @load="natural = { width: ($event.target as HTMLImageElement).naturalWidth, height: ($event.target as HTMLImageElement).naturalHeight }" />
         </div>
+      </div>
+      <div v-if="selected.caption" class="viewer-caption">
+        <span class="viewer-caption-text">{{ selected.caption }}</span>
+        <span v-if="selected.name" class="viewer-caption-secondary">{{ selected.name }}</span>
       </div>
       <nav v-if="gallery.length > 1" class="image-navigation" :aria-label="t('Bildnavigering')">
         <button type="button" :aria-label="t('Föregående bild')" :title="t('Föregående bild')" :disabled="index === 0" @click="navigate(-1)"><ChevronLeft :size="20" aria-hidden="true" /></button>
@@ -659,6 +701,42 @@ onBeforeUnmount(() => observer?.disconnect());
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.carousel-thumb-caption.has-caption {
+  color: var(--text);
+  font-weight: 500;
+}
+.carousel-thumb-secondary {
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.viewer-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 var(--space-2);
+  text-align: center;
+  flex-shrink: 0;
+}
+.viewer-caption-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.viewer-caption-secondary {
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .carousel-thumb-loading {
   display: flex;

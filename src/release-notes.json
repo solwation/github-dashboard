@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-11-21",
+    "summary": {
+      "sv": "Bildkarusellen i kommentarer och bildvisaren visar nu bildens titel eller alt-text när den är beskrivande.",
+      "en": "The comment image carousel and lightbox now show the image title or alt text when descriptive."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Bildkarusellen under kommentarer visar bildens beskrivande titel eller alt-text som primär bildtext och i bildvisaren, med filnamnet kvar som sekundär text.",
+          "en": "The comment image carousel displays an image's descriptive title or alt text as primary caption and in the lightbox, keeping the filename as secondary text."
+        },
+        "issues": [
+          475
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-11-16",
     "summary": {
       "sv": "Nytt helskärmsläge, förlåtande bildlänkar, och huvudärenden som storleksbestäms av sina underärenden i stället för att alltid gå på timeout.",
