@@ -252,8 +252,8 @@ Report real remaining blockers; do not close unfinished work.
 
 ## Shared version and maintenance
 
-Imported as `.orchestra/shared` with Git subtree `--squash`: **v0.15.0**,
-commit **141aa62399af12b48fadd8dec38137b40d8a7be5** from
+Imported as `.orchestra/shared` with Git subtree `--squash`: **v0.15.1**,
+commit **647b06c2964687aab93804944cd641a020fa988d** from
 [dirigenten-och-orkestern](https://github.com/solwation/dirigenten-och-orkestern).
 Follow its [installation/update guide](shared/INSTALL.md) and [contribution guide](shared/CONTRIBUTING.md). Keep project policy outside
 the subtree, improve generic behavior in the shared repository, and adopt
