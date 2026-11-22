@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-11-22",
+    "summary": {
+      "sv": "Helskärmsläget finns kvar när appen laddas om, till exempel när iPhone laddar om den efter ett appbyte.",
+      "en": "Full-screen mode now stays on when the app reloads, for example when an iPhone reloads it after switching apps."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Valt helskärmsläge sparas och återställs efter omladdning; krysset, Escape eller Statistik stänger det som tidigare.",
+          "en": "The chosen full-screen mode is saved and restored after a reload; the X, Escape or Statistics still exit it."
+        },
+        "issues": [
+          477
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-11-21",
     "summary": {
       "sv": "Bildkarusellen i kommentarer och bildvisaren visar nu bildens titel eller alt-text när den är beskrivande.",

@@ -2278,16 +2278,31 @@ const removeTouchZoomGuard = shallowRef<() => void>();
 onMounted(() => { removeTouchZoomGuard.value = installTouchZoomGuard(); });
 onUnmounted(() => removeTouchZoomGuard.value?.());
 onUnmounted(() => document.removeEventListener("keydown", trapFocus));
-// Board full screen (#468): an in-page layout mode (not the browser Fullscreen API) for this
-// visit only. It hides the top bar, overview summary and sidebar; the sidebar stays reachable
-// as an overlay through an edge handle. The html class lets the sibling sidebar/backdrop react.
-const boardFullscreen = ref(false);
+// Board full screen (#468): an in-page layout mode (not the browser Fullscreen API). It hides
+// the top bar, overview summary and sidebar; the sidebar stays reachable as an overlay through
+// an edge handle. The html class lets the sibling sidebar/backdrop react. The choice is a
+// non-private layout flag kept in localStorage (#477) so it survives iOS reloading the app
+// after an app switch; it only applies while the overview board is shown, so startup restore
+// (workspace not yet open) neither shows nor clears it.
+const BOARD_FULLSCREEN_KEY = "board-fullscreen";
+function readBoardFullscreen() {
+  try { return localStorage.getItem(BOARD_FULLSCREEN_KEY) === "1"; } catch { return false; }
+}
+const boardFullscreenChosen = ref(readBoardFullscreen());
+function chooseBoardFullscreen(on: boolean) {
+  boardFullscreenChosen.value = on;
+  try {
+    if (on) localStorage.setItem(BOARD_FULLSCREEN_KEY, "1");
+    else localStorage.removeItem(BOARD_FULLSCREEN_KEY);
+  } catch { /* The choice still applies for this visit. */ }
+}
+const boardFullscreen = computed(() => boardFullscreenChosen.value && workspaceOpen.value && currentView.value === "overview");
 const fullscreenButton = ref<HTMLButtonElement | null>(null);
 async function setBoardFullscreen(on: boolean) {
   if (boardFullscreen.value === on) return;
   const before = fullscreenButton.value?.getBoundingClientRect().top;
   closeMobileSidebar();
-  boardFullscreen.value = on;
+  chooseBoardFullscreen(on);
   await nextTick();
   const after = fullscreenButton.value?.getBoundingClientRect().top;
   // Keep the toolbar at the same place on screen so the board does not jump; on exit keep it
@@ -2312,8 +2327,9 @@ function exitFullscreenOnEscape(event: KeyboardEvent) {
   event.preventDefault();
   void setBoardFullscreen(false);
 }
-watch(() => workspaceOpen.value && currentView.value === "overview", (available) => { if (!available) void setBoardFullscreen(false); });
-watch(boardFullscreen, (on) => document.documentElement.classList.toggle("board-fullscreen", on));
+// Opening Statistics ends full screen as before; a closed workspace only hides it.
+watch(currentView, (view) => { if (view !== "overview") chooseBoardFullscreen(false); });
+watch(boardFullscreen, (on) => document.documentElement.classList.toggle("board-fullscreen", on), { immediate: true });
 onMounted(() => document.addEventListener("keydown", exitFullscreenOnEscape));
 onUnmounted(() => {
   document.removeEventListener("keydown", exitFullscreenOnEscape);

@@ -204,3 +204,31 @@ for (const scenario of matrix) {
     await context.close();
   });
 }
+
+// #477: iOS often reloads the app after an app switch; the chosen full screen must survive.
+test("full screen survives a reload, clears on exit and when Statistics opens", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openDemo(page);
+  await enterButton(page).click();
+  await expectFullscreen(page, true);
+  await page.reload();
+  await page.getByRole("button", { name: "Utforska en demo" }).click();
+  await expectFullscreen(page, true);
+  await expect(page.locator("aside.sidebar")).toBeHidden();
+
+  // Exiting with X forgets the choice.
+  await exitButton(page).click();
+  await expectFullscreen(page, false);
+  await page.reload();
+  await page.getByRole("button", { name: "Utforska en demo" }).click();
+  await expectFullscreen(page, false);
+
+  // Statistics ends full screen and the choice is not restored afterwards.
+  await enterButton(page).click();
+  await expectFullscreen(page, true);
+  await page.evaluate(() => { location.hash = "#statistics"; });
+  await expect(page.locator("header.topbar")).toBeVisible();
+  await page.evaluate(() => { location.hash = ""; });
+  await expectFullscreen(page, false);
+  expect(await page.evaluate(() => localStorage.getItem("board-fullscreen"))).toBeNull();
+});

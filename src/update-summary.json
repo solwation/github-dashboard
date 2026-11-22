@@ -1,10 +1,10 @@
 {
-  "baseCommit": "44dc1ba58ac5a3956aff4330d7013d528dcb0f44",
+  "baseCommit": "08e63b53e8106125d8d1aec82aaee16a09e9500a",
   "summary": {
-    "sv": "Bildkarusellen i kommentarer och bildvisaren visar nu bildens titel eller alt-text när den är beskrivande, med filnamnet som sekundär text.",
-    "en": "The comment image carousel and lightbox now show the image title or alt text when descriptive, keeping the filename as secondary text."
+    "sv": "Helskärmsläget finns kvar när appen laddas om, till exempel när iPhone laddar om den efter ett appbyte.",
+    "en": "Full-screen mode now stays on when the app reloads, for example when an iPhone reloads it after switching apps."
   },
   "issues": [
-    475
+    477
   ]
 }
