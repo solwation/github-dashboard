@@ -1,10 +1,10 @@
 {
-  "baseCommit": "08e63b53e8106125d8d1aec82aaee16a09e9500a",
+  "baseCommit": "50a18e7d57dfa62b5d009f217fbcea28fa435ae1",
   "summary": {
-    "sv": "Helskärmsläget finns kvar när appen laddas om, till exempel när iPhone laddar om den efter ett appbyte.",
-    "en": "Full-screen mode now stays on when the app reloads, for example when an iPhone reloads it after switching apps."
+    "sv": "Tavlan håller sig uppdaterad även när fliken ligger i bakgrunden, och du slipper en extra uppdatering när du kommer tillbaka direkt efter en synk.",
+    "en": "The board stays up to date while the tab is in the background, without an extra refresh when you return right after a sync."
   },
   "issues": [
-    477
+    479
   ]
 }

@@ -166,6 +166,8 @@ export function createIssueSync(options: IssueSyncOptions) {
     const currentTime = now();
     const recent = soft && failures === 0 && currentTime - lastSuccess < HIDDEN_ACTIVE_SYNC_MS;
     if (!recent) requestedReconcile = true;
+    // Becoming visible restores the visible active cadence instead of waiting out the hidden one.
+    if (!options.hidden?.()) nextActive = Math.min(nextActive, lastSuccess + ACTIVE_SYNC_MS);
     // Waking clears transient client failure backoff (e.g. from sleep or offline)
     // while strictly respecting genuine server rate limits.
     if (currentTime >= serverRateLimitUntil) {

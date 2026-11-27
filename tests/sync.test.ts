@@ -140,6 +140,18 @@ describe("adaptive issue sync", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(app.options.reconcile).toHaveBeenCalledTimes(3);
   });
+  it("restores the visible active cadence when a hidden tab becomes visible", async () => {
+    vi.useFakeTimers();
+    let hidden = true;
+    const app = setup({ hidden: () => hidden });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    hidden = false;
+    app.documentEvents.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.options.reconcile).toHaveBeenCalledTimes(1);
+    expect(app.options.refreshActive).toHaveBeenCalledTimes(1);
+  });
   it("clears network failure backoff on wake while preserving server rate limits", async () => {
     vi.useFakeTimers();
     const networkError = new Error("Failed to fetch");
