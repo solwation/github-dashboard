@@ -1,4 +1,6 @@
 export const ACTIVE_SYNC_MS = 15_000;
+/** Active-issue cadence while the tab is hidden; browsers throttle hidden timers to about this anyway. */
+export const HIDDEN_ACTIVE_SYNC_MS = 60_000;
 export const ACTIVE_RECONCILE_MS = 120_000;
 export const IDLE_RECONCILE_MS = 300_000;
 export const MAX_SYNC_BACKOFF_MS = 300_000;
@@ -76,8 +78,10 @@ export class RepositoryBackoff {
 }
 
 export interface IssueSyncOptions {
-  /** Read live state: authenticated, not editing, online, and visible or notifications enabled. */
+  /** Read live state: authenticated, not editing and online (hidden tabs keep syncing at a slower cadence). */
   canSync(): boolean;
+  /** True while the tab is hidden: active issues then sync every HIDDEN_ACTIVE_SYNC_MS, and a return shortly after a success needs no extra reconcile. */
+  hidden?(): boolean;
   hasActiveIssues(): boolean;
   /** Refresh only currently active issue IDs, including their current state and labels. */
   refreshActive(): Promise<boolean | void> | boolean | void;
@@ -110,6 +114,7 @@ export function createIssueSync(options: IssueSyncOptions) {
   let failures = 0;
   let previouslyAllowed = false;
   let serverRateLimitUntil = 0;
+  let lastSuccess = Number.NEGATIVE_INFINITY;
 
   async function tick() {
     if (!started) return;
@@ -134,7 +139,8 @@ export function createIssueSync(options: IssueSyncOptions) {
       failures = 0;
       retryAt = 0;
       serverRateLimitUntil = 0;
-      nextActive = now() + ACTIVE_SYNC_MS;
+      lastSuccess = now();
+      nextActive = now() + (options.hidden?.() ? HIDDEN_ACTIVE_SYNC_MS : ACTIVE_SYNC_MS);
       if (kind === "reconcile") lastReconcile = now();
       options.onSuccess?.(kind);
     } catch (error) {
@@ -154,10 +160,12 @@ export function createIssueSync(options: IssueSyncOptions) {
       busy = false;
     }
   }
-  function wake() {
+  /** `soft` wakes (focus, visibility) skip the forced reconcile after a recent success without failures. */
+  function wakeUp(soft: boolean) {
     if (!started) return;
-    requestedReconcile = true;
     const currentTime = now();
+    const recent = soft && failures === 0 && currentTime - lastSuccess < HIDDEN_ACTIVE_SYNC_MS;
+    if (!recent) requestedReconcile = true;
     // Waking clears transient client failure backoff (e.g. from sleep or offline)
     // while strictly respecting genuine server rate limits.
     if (currentTime >= serverRateLimitUntil) {
@@ -168,6 +176,8 @@ export function createIssueSync(options: IssueSyncOptions) {
     }
     void tick();
   }
+  const wake = () => wakeUp(false);
+  const softWake = () => wakeUp(true);
   /** An ordinary load also fires `pageshow`; only a back/forward cache restore needs a resync. */
   function restored(event: Event) {
     if ((event as PageTransitionEvent).persisted) wake();
@@ -181,11 +191,11 @@ export function createIssueSync(options: IssueSyncOptions) {
     retryAt = 0;
     failures = 0;
     lastReconcile = Number.NEGATIVE_INFINITY;
-    windowEvents?.addEventListener("focus", wake);
+    windowEvents?.addEventListener("focus", softWake);
     windowEvents?.addEventListener("online", wake);
     // A page restored from the back/forward cache or unfrozen also resyncs (#434).
     windowEvents?.addEventListener("pageshow", restored);
-    documentEvents?.addEventListener("visibilitychange", wake);
+    documentEvents?.addEventListener("visibilitychange", softWake);
     documentEvents?.addEventListener("resume", wake);
     timer = setInterval(() => { void tick(); }, 1000);
     void tick();
@@ -194,10 +204,10 @@ export function createIssueSync(options: IssueSyncOptions) {
     started = false;
     epoch++;
     clearInterval(timer);
-    windowEvents?.removeEventListener("focus", wake);
+    windowEvents?.removeEventListener("focus", softWake);
     windowEvents?.removeEventListener("online", wake);
     windowEvents?.removeEventListener("pageshow", restored);
-    documentEvents?.removeEventListener("visibilitychange", wake);
+    documentEvents?.removeEventListener("visibilitychange", softWake);
     documentEvents?.removeEventListener("resume", wake);
   }
   return { start, stop, wake, tick: () => tick() };

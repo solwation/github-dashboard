@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-11-27",
+    "summary": {
+      "sv": "Tavlan synkas nu även när fliken är dold.",
+      "en": "The board now keeps syncing while the tab is hidden."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Pågående ärenden uppdateras var minut i en dold flik, oavsett notiser, och när du kommer tillbaka direkt efter en synk görs ingen extra synk.",
+          "en": "In-progress issues refresh every minute in a hidden tab, with or without notifications, and returning right after a sync no longer triggers an extra one."
+        },
+        "issues": [
+          479
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-11-22",
     "summary": {
       "sv": "Helskärmsläget finns kvar när appen laddas om, till exempel när iPhone laddar om den efter ett appbyte.",

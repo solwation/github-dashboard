@@ -2352,10 +2352,8 @@ const sync = createIssueSync({
     !picker.value &&
     !editing.value &&
     navigator.onLine,
+  hidden: () => document.hidden,
   hasActiveIssues: () =>
-    (!document.hidden ||
-      (notificationPermission() === "granted" &&
-        selected.value.some((repo) => notificationRepos.value.includes(repo)))) &&
     (lanes.value.some(laneHasActiveIssues) || selected.value.some(name => repoBackoff.isDue(name))),
   refreshActive: () => refresh(true, false, false, true),
   reconcile: () => refresh(true),

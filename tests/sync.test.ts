@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createIssueSync, RefreshQueue, RepositoryBackoff, syncBackoffMs, ACTIVE_SYNC_MS, MAX_SYNC_BACKOFF_MS, type IssueSyncOptions } from "../src/lib/sync";
+import { createIssueSync, RefreshQueue, RepositoryBackoff, syncBackoffMs, ACTIVE_SYNC_MS, HIDDEN_ACTIVE_SYNC_MS, MAX_SYNC_BACKOFF_MS, type IssueSyncOptions } from "../src/lib/sync";
 const running: ReturnType<typeof createIssueSync>[] = [];
 function setup(overrides: Partial<IssueSyncOptions> = {}) {
   let allowed = true;
@@ -103,6 +103,42 @@ describe("adaptive issue sync", () => {
     expect(reconcile).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(15_000);
     expect(app.options.refreshActive).toHaveBeenCalledTimes(1);
+  });
+  it("keeps syncing active issues every minute while hidden and reconciles no slower than idle", async () => {
+    vi.useFakeTimers();
+    const reconcile = vi.fn().mockResolvedValue(undefined);
+    const app = setup({ hidden: () => true, reconcile });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.options.reconcile).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(HIDDEN_ACTIVE_SYNC_MS - 1000);
+    expect(app.options.refreshActive).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.options.refreshActive).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reconcile.mock.calls.length).toBeGreaterThanOrEqual(2);
+    app.setActive(false);
+    const before = reconcile.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(reconcile.mock.calls.length).toBeGreaterThan(before);
+  });
+  it("does not force a reconcile on return shortly after a sync, but resyncs when stale, online or after failure", async () => {
+    vi.useFakeTimers();
+    const app = setup({ hidden: () => true });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    app.documentEvents.dispatchEvent(new Event("visibilitychange"));
+    app.windowEvents.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.options.reconcile).toHaveBeenCalledTimes(1);
+    app.windowEvents.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.options.reconcile).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(HIDDEN_ACTIVE_SYNC_MS - 1000);
+    app.setActive(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    app.documentEvents.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.options.reconcile).toHaveBeenCalledTimes(3);
   });
   it("clears network failure backoff on wake while preserving server rate limits", async () => {
     vi.useFakeTimers();
