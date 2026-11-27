@@ -3090,6 +3090,8 @@ a.sidebar-repository:focus-visible {
 /* The estimate is elapsed time against historical duration, never measured task completion (#213). */
 .issue-time-remaining { flex: 0 0 auto; color: var(--green); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .issue-time-remaining.overdue { color: #946300; }
+/* Centre the inline label itself; a line box around its inline-flex raised overtime on phones (#480). */
+.issue-time-remaining:not(.issue-time-progress) { display: inline-flex; align-items: center; }
 .issue-time-progress { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 108px; max-width: 100%; text-align: right; }
 .issue-time-track { display: block; height: 4px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, currentColor 18%, var(--surface)); }
 .issue-time-fill { display: block; height: 100%; border-radius: inherit; background: currentColor; }

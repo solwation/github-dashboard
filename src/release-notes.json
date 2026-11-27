@@ -2,8 +2,8 @@
   {
     "date": "2026-11-27",
     "summary": {
-      "sv": "Tavlan synkas nu även när fliken är dold.",
-      "en": "The board now keeps syncing while the tab is hidden."
+      "sv": "Tavlan synkas nu även när fliken är dold, och överskriden tid ligger i linje med resten av raden på telefon.",
+      "en": "The board now keeps syncing while the tab is hidden, and overtime lines up with the rest of the row on phones."
     },
     "sections": [
       {
@@ -13,6 +13,15 @@
         },
         "issues": [
           479
+        ]
+      },
+      {
+        "text": {
+          "sv": "Överskriden tid i listan ligger nu på samma höjd som tiden i arbete i stället för upphöjd, särskilt på telefon.",
+          "en": "Overtime in the list now sits level with the elapsed time instead of raised, especially on phones."
+        },
+        "issues": [
+          480
         ]
       }
     ]

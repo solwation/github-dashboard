@@ -186,3 +186,22 @@ test("issue time calibration follows repository filters and ignores them on comb
   await expect(point()).not.toHaveAttribute("title", /Uppskattad tid:/);
   await expect(page.locator(".issue-time-remaining")).toHaveCount(0);
 });
+
+test("overtime shares the list row's centre line with elapsed time on phones and desktop", async ({ browser }, testInfo) => {
+  // A line box around the inline-flex label used to raise overtime like a superscript (#480).
+  for (const { width, height, mobile } of [{ width: 390, height: 844, mobile: true }, { width: 844, height: 390, mobile: true }, { width: 320, height: 568, mobile: true }, { width: 1600, height: 1000, mobile: false }]) {
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, locale: "sv-SE" });
+    const page = await context.newPage();
+    await fixture(page);
+    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+    const centres = (number: number) => page.locator(".issue-row").filter({ hasText: `Timing ${number}` }).evaluate(row =>
+      [".row-time > .timer", ".issue-time-remaining-label"].map(selector => { const box = row.querySelector(selector)!.getBoundingClientRect(); return box.top + box.height / 2; }));
+    await expect(page.locator(".issue-row").filter({ hasText: "Timing 6" }).locator(".issue-time-remaining-label")).toHaveText("10 min ↑");
+    const [overtime, remaining] = [await centres(6), await centres(5)];
+    // Phones keep one line; wider rows stack the outcome under the elapsed time, equally for both states.
+    if (mobile) expect(Math.abs(overtime[0] - overtime[1])).toBeLessThanOrEqual(0.5);
+    expect(Math.abs((overtime[1] - overtime[0]) - (remaining[1] - remaining[0]))).toBeLessThanOrEqual(0.5);
+    await page.locator(".issue-row").filter({ hasText: "Timing 6" }).screenshot({ path: testInfo.outputPath(`list-overtime-${width}.png`) });
+    await context.close();
+  }
+});
