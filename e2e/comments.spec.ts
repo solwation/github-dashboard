@@ -828,22 +828,23 @@ test("release asset images load directly from their download URL and fall back t
   const commentsDialog = page.getByRole("dialog", { name: "Kommentarer för #1", exact: true });
 
   // 1. The comment image keeps its real download URL and the browser loads it.
-  const thumbnail = commentsDialog.getByRole("button", { name: "Öppna bild: before", exact: true });
+  // The carousel button shares the accessible name (#475); the inline thumbnail is the <img>.
+  const thumbnail = commentsDialog.getByRole("button", { name: "Öppna bild: before", exact: true }).and(commentsDialog.locator("img"));
   await expect(thumbnail).toBeVisible();
   await expect(thumbnail).toHaveAttribute("src", `${base}/issue-42-before-1280.png`);
   await expect.poll(() => thumbnail.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(96);
 
   // 2. A linked release asset gets a direct preview after the link.
-  const linkedPreview = commentsDialog.getByRole("button", { name: "Öppna bild: linked shot", exact: true });
+  const linkedPreview = commentsDialog.getByRole("button", { name: "Öppna bild: linked shot", exact: true }).and(commentsDialog.locator("img"));
   await expect(linkedPreview).toHaveAttribute("src", `${base}/linked.png`);
   await expect.poll(() => linkedPreview.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(96);
 
   // 3. The carousel lists the loaded asset with its direct URL and marks the missing one as failed.
   const carousel = commentsDialog.getByRole("region", { name: "Omnämnda bilder", exact: true });
-  const carouselBefore = carousel.getByRole("button", { name: "Öppna bild: issue-42-before-1280.png", exact: true });
+  const carouselBefore = carousel.getByRole("button", { name: "Öppna bild: before", exact: true });
   await expect(carouselBefore).toBeEnabled();
   await expect(carouselBefore.locator("img")).toHaveAttribute("src", `${base}/issue-42-before-1280.png`);
-  await expect(carousel.getByRole("button", { name: "Öppna bild: non-existent.png", exact: true })).toBeDisabled();
+  await expect(carousel.getByRole("button", { name: "Öppna bild: missing", exact: true })).toBeDisabled();
 
   // 4. A missing asset shows the placeholder with alt text and "Visa på GitHub", never an empty gap.
   const placeholder = commentsDialog.locator(".image-placeholder");
@@ -920,14 +921,14 @@ test("loads and renders raw.githubusercontent images with ref fallback and HTML 
   const commentsDialog = page.getByRole("dialog", { name: "Kommentarer för #1", exact: true });
 
   // 1. Vehicle image with stale SHA is recovered via repoFile fallback and rendered
-  const vehicleThumb = commentsDialog.getByRole("button", { name: "Öppna bild: Vehicle verification", exact: true });
+  const vehicleThumb = commentsDialog.getByRole("button", { name: "Öppna bild: Vehicle verification", exact: true }).and(commentsDialog.locator("img"));
   await expect(vehicleThumb).toBeVisible();
   await expect(vehicleThumb).toHaveAttribute("src", /^data:image\/png;base64,/);
 
   // 2. HTML img tag is cleanly rendered as thumbnail, without escaped &lt;img raw text
   await expect(commentsDialog.locator(".comment-markdown")).not.toContainText("<img");
   await expect(commentsDialog.locator(".comment-markdown")).not.toContainText("&lt;img");
-  const catThumb = commentsDialog.getByRole("button", { name: "Öppna bild: Cat verification", exact: true });
+  const catThumb = commentsDialog.getByRole("button", { name: "Öppna bild: Cat verification", exact: true }).and(commentsDialog.locator("img"));
   await expect(catThumb).toBeVisible();
   await expect(catThumb).toHaveAttribute("src", /raw\.githubusercontent\.com/);
 });
@@ -1063,12 +1064,12 @@ test("backticked image links without ! and standalone image links render as imag
   const markdown = dialog.locator(".comment-markdown").first();
 
   for (const name of ["66 m", "89 m", "8 m natt"]) {
-    const thumb = markdown.getByRole("button", { name: `Öppna bild: ${name}`, exact: true });
+    const thumb = markdown.getByRole("button", { name: `Öppna bild: ${name}`, exact: true }).and(markdown.locator("img"));
     await expect(thumb).toBeVisible();
     await expect(thumb).toHaveAttribute("data-repository", "sample/comment-project");
     await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
-  await expect(markdown.getByRole("button", { name: "Öppna bild: 89 m", exact: true })).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(markdown.getByRole("button", { name: "Öppna bild: 89 m", exact: true }).and(markdown.locator("img"))).toHaveAttribute("src", /^data:image\/png;base64,/);
   // #471: the carousel tile of the same image waits for the Contents fallback instead of failing.
   const farTile = dialog.locator(".carousel-thumb-button", { hasText: "far.png" });
   await expect(farTile).toBeEnabled();
@@ -1076,7 +1077,7 @@ test("backticked image links without ! and standalone image links render as imag
   await expect.poll(() => farTile.locator("img").evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   // The standalone link stays a clickable link and gets a thumbnail beside it.
   await expect(markdown.getByRole("link", { name: "Översikt", exact: true })).toHaveAttribute("href", `${raw}/overview.png`);
-  await expect(markdown.getByRole("button", { name: "Öppna bild: Översikt", exact: true })).toBeVisible();
+  await expect(markdown.getByRole("button", { name: "Öppna bild: Översikt", exact: true }).and(markdown.locator("img"))).toBeVisible();
   // Real code and non-image URLs are untouched; no backtick wrappers remain around the images.
   await expect(markdown.locator("code", { hasText: `${raw}/code.png` })).toBeVisible();
   await expect(markdown.locator("code", { hasText: "https://example.com/page" })).toBeVisible();
@@ -1084,7 +1085,7 @@ test("backticked image links without ! and standalone image links render as imag
   await expect(markdown.locator("p img")).toHaveCount(4);
   await expect(markdown.locator("p").first()).not.toContainText("`");
 
-  await markdown.getByRole("button", { name: "Öppna bild: 66 m", exact: true }).click();
+  await markdown.getByRole("button", { name: "Öppna bild: 66 m", exact: true }).and(markdown.locator("img")).click();
   const viewer = page.getByRole("dialog", { name: "Bildvisare", exact: true });
   await expect(viewer.locator(".image-navigation output")).toHaveText("Bild 1 av 4");
   await page.screenshot({ path: testInfo.outputPath("issue-469-viewer.png") });
