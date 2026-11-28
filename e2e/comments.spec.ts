@@ -411,6 +411,72 @@ async function assertImageFits(viewer: Locator, width: number, height: number) {
   }, { width, height })).toBe(true);
 }
 
+// The image point under the fingers, pointer or viewport centre must stay put while zooming (#482).
+for (const scenario of [
+  { name: "phone", width: 390, height: 844, mobile: true },
+  { name: "desktop", width: 1600, height: 1000, mobile: false },
+]) test(`image zoom keeps its anchor ${scenario.name}`, async ({ browser }, testInfo) => {
+  const context = await browser.newContext({ viewport: scenario, isMobile: scenario.mobile, hasTouch: scenario.mobile, locale: "sv-SE" });
+  const page = await context.newPage();
+  await page.route("https://images.example/**", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200"><rect width="1800" height="1200" fill="#287f83"/><circle cx="450" cy="600" r="60" fill="#fff"/></svg>' }));
+  await connect(page, route => route.fulfill({ json: [comment(1, "![Diagram](https://images.example/diagram.png)")] }));
+  await page.getByRole("button", { name: "102 kommentarer", exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole("dialog", { name: "Kommentarer för #1", exact: true }).getByRole("button", { name: "Öppna bild: Diagram", exact: true }).click();
+  const viewer = page.getByRole("dialog", { name: "Bildvisare", exact: true });
+  await expect(viewer.locator("img")).toHaveJSProperty("naturalWidth", 1800);
+  await assertImageFits(viewer, 1800, 1200);
+  // Fraction of the image under a client point; equal fractions mean the same image point.
+  const imageFraction = (point: { x: number; y: number }) => viewer.locator("img").evaluate((image, p) => {
+    const box = image.getBoundingClientRect();
+    return { x: (p.x - box.left) / box.width, y: (p.y - box.top) / box.height };
+  }, point);
+  const expectSamePoint = (actual: { x: number; y: number }, expected: { x: number; y: number }, tolerance = 0.01) => {
+    expect(Math.abs(actual.x - expected.x)).toBeLessThan(tolerance);
+    expect(Math.abs(actual.y - expected.y)).toBeLessThan(tolerance);
+  };
+  const area = (await viewer.locator(".image-viewport").boundingBox())!;
+  const centre = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
+
+  if (scenario.mobile) {
+    // Pinch around the white dot at a quarter of the width, well away from the top-left corner.
+    const image = (await viewer.locator("img").boundingBox())!;
+    const anchor = { x: image.x + image.width / 4, y: image.y + image.height / 2 };
+    const before = await imageFraction(anchor);
+    const client = await context.newCDPSession(page);
+    const touches = (distance: number, shift = 0) => [{ x: anchor.x - distance + shift, y: anchor.y, id: 1 }, { x: anchor.x + distance + shift, y: anchor.y, id: 2 }];
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: touches(20) });
+    for (let distance = 30; distance <= 120; distance += 10) await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: touches(distance) });
+    await expect.poll(async () => (await viewer.locator("img").boundingBox())!.width).toBeGreaterThan(image.width * 4);
+    expectSamePoint(await imageFraction(anchor), before);
+    // Moving both fingers together pans: the pinched point follows the fingers' midpoint.
+    for (let shift = 10; shift <= 40; shift += 10) await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: touches(120, shift) });
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(async () => (await imageFraction({ x: anchor.x + 40, y: anchor.y })).x).toBeCloseTo(before.x, 2);
+    await page.screenshot({ path: testInfo.outputPath("pinch-anchor.png") });
+  } else {
+    // Ctrl+wheel zooms around the pointer, here off-centre towards the lower left.
+    await viewer.getByRole("button", { name: "Originalstorlek", exact: true }).click();
+    await expect(viewer.locator("img")).toHaveCSS("width", "1800px");
+    const pointer = { x: area.x + area.width * 0.3, y: area.y + area.height * 0.7 };
+    const before = await imageFraction(pointer);
+    await page.mouse.move(pointer.x, pointer.y);
+    await page.keyboard.down("Control");
+    for (let step = 0; step < 3; step++) await page.mouse.wheel(0, -100);
+    await page.keyboard.up("Control");
+    await expect.poll(async () => (await viewer.locator("img").boundingBox())!.width).toBeGreaterThan(2700);
+    await expect.poll(async () => Math.abs((await imageFraction(pointer)).x - before.x)).toBeLessThan(0.01);
+    expectSamePoint(await imageFraction(pointer), before);
+  }
+  // The zoom buttons keep the visible centre in place (zooming out first could clamp at an edge).
+  const centred = await imageFraction(centre);
+  await viewer.getByRole("button", { name: "Zooma in", exact: true }).click();
+  await viewer.getByRole("button", { name: "Zooma in", exact: true }).click();
+  await viewer.getByRole("button", { name: "Zooma ut", exact: true }).click();
+  expectSamePoint(await imageFraction(centre), centred);
+  await viewer.getByRole("button", { name: "Anpassa", exact: true }).click();
+  await assertImageFits(viewer, 1800, 1200);
+  await context.close();
+});
 
 for (const scenario of [
   { name: "desktop", width: 1600, height: 1000, mobile: false },

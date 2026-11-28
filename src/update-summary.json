@@ -1,10 +1,10 @@
 {
-  "baseCommit": "124468f50e779c220b3c2505fddc2918cfa56a4d",
+  "baseCommit": "dc72fb7a247f6fd122a1b6b3818f9e9696e10138",
   "summary": {
-    "sv": "Överskriden tid i listan ligger nu i linje med resten av raden i stället för upphöjd, särskilt på telefon.",
-    "en": "Overtime in the list now lines up with the rest of the row instead of sitting raised, especially on phones."
+    "sv": "Zoom i bildvisaren stannar nu där du nyper eller pekar, i stället för att glida mot bildens vänstra kant.",
+    "en": "Zooming in the image viewer now stays where you pinch or point instead of drifting to the image's left edge."
   },
   "issues": [
-    480
+    482
   ]
 }

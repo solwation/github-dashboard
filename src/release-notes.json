@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-11-28",
+    "summary": {
+      "sv": "Zoom i bildvisaren stannar där du nyper eller pekar.",
+      "en": "Zooming in the image viewer stays where you pinch or point."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Nyp, Ctrl+mushjul och zoomknapparna zoomar kring fingrarna, pekaren eller mitten i stället för bildens vänstra kant.",
+          "en": "Pinch, Ctrl+mouse wheel and the zoom buttons zoom around your fingers, the pointer or the centre instead of the image's left edge."
+        },
+        "issues": [
+          482
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-11-27",
     "summary": {
       "sv": "Tavlan synkas nu även när fliken är dold, och överskriden tid ligger i linje med resten av raden på telefon.",

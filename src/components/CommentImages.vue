@@ -337,9 +337,28 @@ function dialogClosed() {
   if (!viewer.value?.open) clear();
 }
 
-function changeZoom(value: number) {
+type Point = { x: number; y: number };
+const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+function viewportCentre(): Point | undefined {
+  const area = viewport.value?.getBoundingClientRect();
+  return area && { x: area.left + area.width / 2, y: area.top + area.height / 2 };
+}
+
+// Zoom around `anchor` (client coordinates): the image point under it ends up under `target`
+// (the same place unless a pinch also moved). Without this the scroll offset stays put and
+// the image grows from its top-left corner (#482).
+async function changeZoom(value: number, anchor = viewportCentre(), target = anchor) {
+  const image = viewport.value?.querySelector("img")?.getBoundingClientRect();
   zoom.value = Math.max(minimumScale.value, Math.min(Math.max(8, fit.value), value));
   fitted.value = false;
+  if (!anchor || !target || !image?.width || !image.height) return;
+  const fraction = { x: (anchor.x - image.left) / image.width, y: (anchor.y - image.top) / image.height };
+  await nextTick();
+  const area = viewport.value;
+  const resized = area?.querySelector("img")?.getBoundingClientRect();
+  if (!area || !resized) return;
+  area.scrollLeft += resized.left + fraction.x * resized.width - target.x;
+  area.scrollTop += resized.top + fraction.y * resized.height - target.y;
 }
 
 let swipe: { id: number; x: number; y: number } | undefined;
@@ -358,7 +377,8 @@ function pointerMove(event: PointerEvent) {
   const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
   if (other) {
     const before = Math.hypot(previous.x - other.x, previous.y - other.y);
-    if (before > 0) changeZoom(scale.value * Math.hypot(event.clientX - other.x, event.clientY - other.y) / before);
+    const current = { x: event.clientX, y: event.clientY };
+    if (before > 0) void changeZoom(scale.value * Math.hypot(current.x - other.x, current.y - other.y) / before, midpoint(previous, other), midpoint(current, other));
   } else {
     viewport.value.scrollLeft -= event.clientX - previous.x;
     viewport.value.scrollTop -= event.clientY - previous.y;
@@ -491,7 +511,7 @@ onBeforeUnmount(() => observer?.disconnect());
       </div>
       <div ref="viewport" class="image-viewport" tabindex="0" :aria-label="t('Bild, dra för att panorera')"
         @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="pointerUp"
-        @wheel.ctrl.prevent="changeZoom(scale * ($event.deltaY < 0 ? 1.15 : 1 / 1.15))">
+        @wheel.ctrl.prevent="changeZoom(scale * ($event.deltaY < 0 ? 1.15 : 1 / 1.15), { x: $event.clientX, y: $event.clientY })">
         <div class="image-canvas">
           <img :key="index" :src="selected.src" :alt="selected.alt" :style="imageSize" draggable="false" referrerpolicy="no-referrer"
             @load="natural = { width: ($event.target as HTMLImageElement).naturalWidth, height: ($event.target as HTMLImageElement).naturalHeight }" />
