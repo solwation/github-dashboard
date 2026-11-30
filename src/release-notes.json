@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-11-30",
+    "summary": {
+      "sv": "Uppdatera-knappen installerar och laddar nu om till nya versioner direkt utan att kräva manuell hård cache-omladdning.",
+      "en": "The Update button now reliably installs and reloads new versions directly without requiring a manual hard reload."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Knappen 'Uppdatera nu' återhämtar om aktivering dröjer eller saknar kontroller och laddar om direkt till den nya versionen.",
+          "en": "The 'Update now' button recovers if activation is delayed or lacks a controller and reloads directly to the new version."
+        },
+        "issues": [
+          485
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-11-28",
     "summary": {
       "sv": "Zoom i bildvisaren stannar där du nyper eller pekar.",

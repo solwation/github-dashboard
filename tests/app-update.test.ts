@@ -377,6 +377,37 @@ describe("app version updates", () => {
     app.serviceWorker.dispatchEvent(new Event("controllerchange"));
     expect(app.reload).toHaveBeenCalledOnce();
   });
+  it("falls back to reload after 1 second if active worker does not claim this tab", async () => {
+    vi.useFakeTimers();
+    const app = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    app.registration.waiting = null;
+    app.worker.state = "activated";
+    app.registration.active = app.worker;
+    app.reloadNow();
+    expect(app.worker.postMessage).toHaveBeenCalledWith({ type: "CLAIM_CLIENTS" });
+    expect(app.reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.reload).toHaveBeenCalledOnce();
+  });
+  it("activates an installing worker when it reaches installed state upon reloadNow", async () => {
+    vi.useFakeTimers();
+    const app = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    app.registration.waiting = null;
+    app.worker.state = "installing";
+    app.registration.installing = app.worker;
+    app.reloadNow();
+    expect(app.applying.value).toBe(true);
+    expect(app.worker.postMessage).not.toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    app.worker.state = "installed";
+    app.worker.dispatchEvent(new Event("statechange"));
+    expect(app.worker.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    app.serviceWorker.controller = app.worker;
+    app.worker.state = "activated";
+    app.serviceWorker.dispatchEvent(new Event("controllerchange"));
+    expect(app.reload).toHaveBeenCalledOnce();
+  });
   it("allows slow and even late activation after a timeout without a false retry loop", async () => {
     vi.useFakeTimers();
     const app = setup();

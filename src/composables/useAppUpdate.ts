@@ -80,6 +80,7 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
   let deferredUntil: number | null = null;
   let installWhenOnline = false;
   let activationTimeout: ReturnType<typeof setTimeout> | undefined;
+  let claimFallbackTimer: ReturnType<typeof setTimeout> | undefined;
   let tickTimer: ReturnType<typeof setInterval> | undefined;
   let checkTimer: ReturnType<typeof setInterval> | undefined;
   let reloading = false;
@@ -87,7 +88,13 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
   let activationTarget: ServiceWorker | null = null;
   let activationRequested = false;
   const claimRequested = new WeakSet<ServiceWorker>();
+  const skipWaitingRequested = new WeakSet<ServiceWorker>();
+  function clearClaimFallback() {
+    clearTimeout(claimFallbackTimer);
+    claimFallbackTimer = undefined;
+  }
   function clearActivationTarget() {
+    clearClaimFallback();
     activationTarget?.removeEventListener("statechange", maybeFinish);
     activationTarget = null;
   }
@@ -96,12 +103,29 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
       activationRequested &&
       sw.controller && sw.controller !== loadedController &&
       sw.controller.state === "activated"
-    )
+    ) {
+      clearClaimFallback();
       finish();
-    else if (activationRequested && activationTarget?.state === "activated" && !claimRequested.has(activationTarget)) {
+    } else if (activationRequested && activationTarget?.state === "installed" && !skipWaitingRequested.has(activationTarget)) {
+      skipWaitingRequested.add(activationTarget);
+      try { activationTarget.postMessage({ type: "SKIP_WAITING" }); }
+      catch { activationFailed(); }
+    } else if (activationRequested && activationTarget?.state === "activated" && !claimRequested.has(activationTarget)) {
       // Recover an active worker whose initial clients.claim failed or was delayed.
       claimRequested.add(activationTarget);
       try { activationTarget.postMessage({ type: "CLAIM_CLIENTS" }); } catch { /* The bounded retry remains available. */ }
+      clearClaimFallback();
+      claimFallbackTimer = setTimeout(() => {
+        claimFallbackTimer = undefined;
+        if (
+          active &&
+          activationRequested &&
+          !reloading &&
+          (activationTarget?.state === "activated" || registration?.active?.state === "activated")
+        ) {
+          finish();
+        }
+      }, 1000);
     } else if (state.applying && activationTarget?.state === "redundant") {
       const replacement = registration?.waiting || registration?.active;
       if (replacement && replacement !== loadedController && replacement !== activationTarget && replacement.state !== "redundant") activate(replacement);
@@ -114,7 +138,13 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     clearTimeout(activationTimeout);
     activationTimeout = setTimeout(() => {
       maybeFinish();
-      if (!reloading) activationFailed();
+      if (!reloading) {
+        if (activationTarget?.state === "activated" || registration?.active?.state === "activated") {
+          finish();
+        } else {
+          activationFailed();
+        }
+      }
     }, 60000);
     maybeFinish();
   }
@@ -255,6 +285,7 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
   }
   function activationFailed() {
     clearTimeout(activationTimeout);
+    clearClaimFallback();
     // Keep observing late activation: a suspended tab may resume after the timeout.
     state.applying = false;
     state.error = "Uppdateringen kunde inte aktiveras. Försök igen.";
@@ -262,10 +293,6 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
   function activate(target: ServiceWorker) {
     waiting = target;
     waitForActivation(target);
-    if (target.state === "installed") {
-      try { target.postMessage({ type: "SKIP_WAITING" }); }
-      catch { activationFailed(); }
-    }
   }
   function activationCandidate() {
     return [registration?.waiting, sw.controller !== loadedController ? sw.controller : null,
@@ -292,7 +319,10 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     state.error = "";
     state.applying = true;
     activationRequested = true;
-    if (activationTarget) claimRequested.delete(activationTarget);
+    if (activationTarget) {
+      claimRequested.delete(activationTarget);
+      skipWaitingRequested.delete(activationTarget);
+    }
     // Another tab may already have activated the latest worker.
     const candidate = activationCandidate();
     if (candidate) activate(candidate);
