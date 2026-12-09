@@ -21,7 +21,7 @@ work](ORCHESTRA.md#resume-unfinished-work-first), then dispatches.
 | Integration-ready | Finished implementation handed to its integration owner; retains ownership, takes no worker slot and is not dispatchable to another worker |
 | Integration queue | Documented handoffs/PRs awaiting their named integration owner; separate from the backlog for new workers |
 | Slot | One active worker within host capacity; helpers, reviewers and a conductor implementing or integrating each take one; waiting handoffs take none |
-| Dynamic capacity | Active capacity evaluated continuously between dispatches, scaling down on integration backlog, rate limits, or resource pressure, and scaling up towards host ceiling when conditions are clear |
+| Dynamic capacity | Active capacity evaluated before each dispatch under [the smallest useful team](ORCHESTRA.md#choose-the-smallest-useful-team), by default with [`scripts/capacity.py`](scripts/capacity.py); the host capacity is a ceiling |
 | Integration owner | The one agent that combines, publishes and closes an issue's delivery |
 | Resolved | Closed by this session after its change reached main (or merged, in PR mode); the idle watch counts from the latest such closure |
 | Drain | Nothing is startable, no worker is active and no owned handoff can be integrated now |
@@ -79,10 +79,8 @@ testing follows [best-guess closure](ORCHESTRA.md#close-after-a-best-guess-fix),
    the [isolation rules](ORCHESTRA.md#isolate-concurrent-agents). Disjoint files are not
    required; serialise only a recorded dependency or overlapping integration. A
    suggested chain never bypasses fresh selection after each issue; do not interrupt
-   active work simply because priorities change. Evaluate capacity dynamically before
-   each dispatch: throttle down or withhold new worker slots if the integration queue has
-   waiting handoffs, if API rate limits (HTTP 429) or tool quota errors were observed,
-   or if host system resources are constrained.
+   active work simply because priorities change. Evaluate
+   [dynamic capacity](#terms) before each dispatch.
 
 Before each new dispatch and before declaring drain, reconcile owned handoffs and
 merged PRs from the complete fetch. Order the integration queue by the same priority,
@@ -173,6 +171,12 @@ For sub-issues, follow [Issueflow](ISSUE-WORKFLOW.md) parent rules: the first ac
 child's worker adds the missing parent work label; only the conductor removes it or
 closes the parent, after the guide's child-state and acceptance checks. The parent's
 summary shows progress, not ownership or capacity, and does not block other children.
+Reconcile it at fixed moments, since nothing else removes it: whenever the conductor
+closes, pauses, releases or hands back a child, and for every parent carrying a work
+label at each complete queue fetch, before idle entry and in the
+[session review](#review-the-session). Remove the parent's work label when none of its
+children is active or `integration-ready` and no work continues on the parent itself;
+keep it while one is. A parent label without such a child is a leftover label.
 
 Use the [handoff procedure](ORCHESTRA.md#handoff-for-integration) for ownership and
 Issueflow transitions. Blocked work stays open; device/user testing follows
@@ -188,7 +192,8 @@ reviewed; this pass looks for what only shows up across them:
 - conflicting or duplicated changes between deliveries, and integration regressions;
 - acceptance that a closed issue claimed but the delivered revision does not show;
 - documentation, configuration or instructions left inconsistent with the changes;
-- leftover claims, work labels, worktrees, servers or unpublished commits, separating
+- leftover claims, work labels (including parent labels without an active or
+  `integration-ready` child), worktrees, servers or unpublished commits, separating
   valid waiting handoffs from abandoned work. Remove the checkouts whose work is proven
   integrated and preserve the rest, across the host's whole worktree root
   ([clean up checkouts](ORCHESTRA.md#clean-up-checkouts)).
@@ -257,16 +262,19 @@ review itself never restarts it.
 ## Poll, idle and stop
 
 User requests, including after an expired watch, follow
-[chat intake](ORCHESTRA.md#turn-chat-requests-into-work); an active run keeps its
-conductor and the deadline rules below. Answering a user question, providing status,
-or executing an operational action mid-run does not pause or terminate the session:
-the conductor responds to the user and immediately resumes active work, dispatch,
-or the idle poll within the same turn.
+[chat intake](ORCHESTRA.md#turn-chat-requests-into-work), which also says that
+answering or acting on an interjection resumes the run in the same turn; an active run
+keeps its conductor and the deadline rules below.
 
 In a queue session, poll all configured queues on the host schedule, working or idle;
 run intake hooks on their own deadlines without interrupting workers. Save each
 outcome, retry failed reads on schedule and keep work progressing between checks
-without replaying startup.
+without replaying startup. A poll that finds nothing new need not cost a conductor
+turn: a host may let a waiter such as
+[`scripts/wait-queue.py`](scripts/wait-queue.py) do the polls and wake the
+conductor only on a change, the deadline or repeated fetch failures. The waiter only
+detects; the conductor still makes the complete fetch every selection, claim and idle
+exit requires, and a failed waiter is a failed read, never an empty queue.
 
 An idle watch runs only when the host/user asks for it. Its deadline counts from the
 latest implementation issue resolved **by this session** in scope, or from the first
