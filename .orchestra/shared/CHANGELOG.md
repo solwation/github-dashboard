@@ -2,6 +2,63 @@
 
 ## Unreleased
 
+## 0.17.1 — 2026-12-08
+
+- COORDINATION.md: the conductor reconciles a parent's work label at fixed moments (closing, pausing,
+  releasing or handing back a child; every complete queue fetch; before idle; session review) and
+  removes it when no child is active or `integration-ready`, so parent labels no longer linger after
+  the last active child (#97).
+
+## 0.17.0 — 2026-12-04
+
+- Capacity can now follow the computer's load: the new
+  [`scripts/capacity.py`](scripts/capacity.py) measures the whole machine (on Windows,
+  natively or from WSL through `powershell.exe`, the CPU share over a few samples and
+  free memory through non-localized CIM classes; on Linux, WSL and macOS the load
+  average per core and available memory) and prints the slots allowed now, from 1 to
+  the host ceiling, with the measured values and the deciding limit. Defaults: CPU
+  under 50/70/85 % gives full/−1/−2 slots, free memory steps 30/20/12 % and
+  6/4/2.5 GB; an unreadable source is skipped and a total failure gives `--fallback`
+  (default 2, never above the ceiling). ORCHESTRA.md *Choose the smallest useful
+  team* and COORDINATION.md *Dynamic capacity* make it the default evaluation: run it
+  before every new dispatch, start another agent only while fewer than its result are
+  active, never stop a running agent because the number fell, and note the measured
+  line in the status comment when it holds back or widens a dispatch. A host may opt
+  out or name its own measurement. **Consumer hosts:** to switch, change the
+  Capacity setting in `.orchestra/project.md` from a fixed number `N` to
+  `auto (ceiling N)`, adding threshold overrides (`--cpu`, `--mem-percent`,
+  `--mem-gb`, `--fallback`) only if the defaults do not fit; with the ceiling at the
+  old number, a failed measurement never allows more agents than before. A plain
+  number stays a fixed limit. This repository's AI.md uses `auto (ceiling 2)` (#96).
+
+## 0.16.0 — 2026-12-04
+
+- Rules restated across the always-read core now live in one place: dynamic capacity
+  in ORCHESTRA.md *Choose the smallest useful team* (COORDINATION.md links to it),
+  resuming after an interjection in chat intake, and the image hosting and dashboard
+  detail of visual follow-up in PROJECT.example.md, with a short pointer left in
+  *Follow-up*. No requirement was dropped (#93).
+
+- ORCHESTRA.md puts everything a conductor reads at startup in one block at the top
+  (read map, checklist, *Keep progress observable*, *Default time limits*, *Start and
+  resume*), ending with a marker before *Planning*, and the read map says to read only
+  that far and to read phase sections by heading on demand. Startup reading drops from
+  the whole file (about 32 KB) to about 14 KB; no rule changes (#95).
+
+- The Issueflow check at session start compares the guide's change commit with the
+  snapshot's before anything else and, only on a mismatch, compares the content with
+  `diff` in the shell. A session no longer loads the guide's text (about 2,500 tokens)
+  just to confirm it is unchanged (#94).
+
+- Idle polls no longer need a conductor turn each: the new
+  [`scripts/wait-queue.py`](scripts/wait-queue.py) polls the open issues on the host
+  interval and exits only on a change (new, closed or updated item, or one changed
+  since the conductor's last complete fetch), the deadline or repeated fetch
+  failures, each with its own exit code. COORDINATION.md lets a host use such a
+  waiter without relaxing the fresh-fetch rules, PROJECT.example.md names it as a
+  wait mechanism, and this repository's AI.md uses it for Claude Code, turning a
+  60-minute empty idle watch from about 12 conductor turns into one (#92).
+
 ## 0.15.5 — 2026-11-30
 
 - `scripts/prune-worktrees.sh` now checks every local branch name and unmerged commit
