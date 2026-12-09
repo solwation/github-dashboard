@@ -64,7 +64,9 @@ test("phone swimlanes stack every status and keep controls reachable without sid
   await lastCard.locator(".card-open").focus();
   await page.keyboard.press("Enter");
   await expect(lastCard.locator(".card-open")).toHaveAttribute("aria-expanded", "true");
-  await expect(lastCard.getByText("Ingen beskrivning har lagts till.")).toBeInViewport();
+  await expect(page.locator(".row-popup").getByText("Ingen beskrivning har lagts till.")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".row-popup")).toHaveCount(0);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const lane of await lanes.all()) {

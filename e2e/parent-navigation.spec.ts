@@ -56,15 +56,18 @@ for (const mode of ["Cards", "List"] as const) {
       for (const combined of [false, true]) {
       if (combined) await split.uncheck(); else await split.check();
       await page.locator(".board-mode-toggle").locator(`[title="${mode === "List" ? "Lista" : "Kort"}"]`).click();
-      const child = page.locator(".issue-card, .issue-row").filter({ hasText: "Child task" }).first();
-      if (mode === "List") await child.locator(".row-title").click();
-      else await child.locator(".card-open").press("Enter");
-      const parentButton = child.locator(".issue-parent button");
-      await expect(parentButton).toContainText("Parent target");
       // A search must not strand the destination; parent selection clears it as needed.
       await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("Child task");
+      const child = page.locator(".issue-card:not(.in-popup), .issue-row").filter({ hasText: "Child task" }).first();
+      if (mode === "List") await child.locator(".row-title").click();
+      else await child.locator(".card-open").press("Enter");
+      const childDialog = page.getByRole("dialog", { name: "Child task" });
+      await expect(childDialog).toBeVisible();
+      const parentButton = childDialog.locator(".issue-parent button");
+      await expect(parentButton).toContainText("Parent target");
       const popupCountBeforeParentSelection = popup.popupCount();
       await parentButton.click();
+      await expect(childDialog).toHaveCount(0);
       const target = page.locator('[id="issue-sample%2Fparent-42"]');
       await expect(target).toBeVisible();
       await expect(target).toHaveClass(/issue-navigation-highlight/);
@@ -80,6 +83,9 @@ for (const mode of ["Cards", "List"] as const) {
       await expect(githubLink).toHaveAttribute("target", "_blank");
       if (mode === "List") await target.locator(".row-title").click();
       else await target.locator(".card-open").press("Enter");
+      await expect(page.getByRole("dialog", { name: "Parent target" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: "Parent target" })).toHaveCount(0);
       await expect(githubLink).toBeVisible();
       if (combined) await split.check();
       }
@@ -107,19 +113,20 @@ test("parent navigation works on touch phones in portrait, landscape and 320px l
         const split = boardSplit(page);
         if (combined) await split.uncheck(); else await split.check();
         await page.locator(".board-mode-toggle").locator(`[title="${mode === "List" ? "Lista" : "Kort"}"]`).click();
-        const child = page.locator(".issue-card, .issue-row").filter({ hasText: "Child task" }).first();
+        const child = page.locator(".issue-card:not(.in-popup), .issue-row").filter({ hasText: "Child task" }).first();
         if (mode === "List") await child.locator(".row-title").click();
         else await child.locator(".card-open").press("Enter");
-        const parentButton = mode === "List"
-          ? page.getByRole("dialog", { name: "Child task" }).locator(".issue-parent button")
-          : child.locator(".issue-parent button");
+        const childDialog = page.getByRole("dialog", { name: "Child task" });
+        const parentButton = childDialog.locator(".issue-parent button");
         await expect(parentButton).toBeVisible();
         await parentButton.click();
+        await expect(childDialog).toHaveCount(0);
         const target = page.locator('[id="issue-sample%2Fparent-42"]');
         await expect(target).toBeVisible();
         await expect(target).toHaveClass(/issue-navigation-highlight/);
         await expect(target).toBeFocused();
         if (mode === "List") await expect(child.locator(".row-title")).toHaveAttribute("aria-expanded", "false");
+        else await expect(child.locator(".card-open")).toHaveAttribute("aria-expanded", "false");
         await target.screenshot({ path: info.outputPath(`${size.width}x${size.height}-${mode.toLowerCase()}-${combined ? "combined" : "split"}.png`) });
       }
     }
@@ -138,12 +145,14 @@ test("child selection from a parent navigates and highlights the board issue wit
       const parent = page.locator('[id="issue-sample%2Fparent-42"]');
       if (mode === "List") await parent.locator(".row-title").click();
       else await parent.locator(".card-open").press("Enter");
-      const details = parent;
+      const details = page.getByRole("dialog", { name: "Parent target" });
+      await expect(details).toBeVisible();
       if (mode === "Cards") await expect(parent.locator(".card-open")).toHaveAttribute("aria-expanded", "true");
       const childLink = details.locator(".issue-sub-issues button");
       await expect(childLink).toContainText("Child target");
       const popupsBefore = popup.popupCount();
       await childLink.click();
+      await expect(details).toHaveCount(0);
       const target = page.locator('[id="issue-sample%2Fparent-43"]');
       await expect(target).toBeVisible();
       await expect(target).toHaveClass(/issue-navigation-highlight/);
@@ -170,11 +179,12 @@ test("child navigation fits touch phones in portrait, landscape and narrow layou
         const parent = page.locator('[id="issue-sample%2Fparent-42"]');
         if (mode === "List") await parent.locator(".row-title").click();
         else await parent.locator(".card-open").press("Enter");
-        const details = mode === "List" ? page.getByRole("dialog", { name: "Parent target" }) : parent;
+        const details = page.getByRole("dialog", { name: "Parent target" });
         const childLink = details.locator(".issue-sub-issues button");
         await expect(childLink).toContainText("Child target");
         const popupsBefore = popup.popupCount();
         await childLink.click();
+        await expect(details).toHaveCount(0);
         const target = page.locator('[id="issue-sample%2Fparent-43"]');
         await expect(target).toBeVisible();
         await expect(target).toHaveClass(/issue-navigation-highlight/);

@@ -1,10 +1,10 @@
 {
-  "baseCommit": "8dcd1ba50a121bbe59b08070b7609a3652fb0526",
+  "baseCommit": "97ad20cc44f4562397f0f8e84133cbdd50e36dc8",
   "summary": {
-    "sv": "Uppdatera-knappen installerar och laddar nu om till nya versioner direkt utan att kräva manuell hård cache-omladdning.",
-    "en": "The Update button now reliably installs and reloads new versions directly without requiring a manual hard reload."
+    "sv": "Ärendekort och listrader öppnas nu alltid i en centrerad popup i stället för att expandera inline.",
+    "en": "Issue cards and list rows now always open in a centered popup dialog instead of expanding inline."
   },
   "issues": [
-    485
+    488
   ]
 }

@@ -43,81 +43,110 @@ for (const scenario of [
     await page.getByLabel("sample/details-project").check();
     await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
     await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
-    if (mode === "Lista") await page.locator(".issue-row").filter({ has: page.getByRole("button", { name: "Detailed task", exact: true }) }).locator(".row-title").click();
-    const card = mode === "Kort" ? page.locator(".issue-card").filter({ has: page.locator(".issue-title").filter({ hasText: "Detailed task" }) }) : page.locator(".issue-card").filter({ visible: true }).first();
-    await expect(card.getByRole("button", { name: "7 kommentarer" })).toBeVisible();
+    const boardCard = page.locator(".issue-card:not(.in-popup)").filter({ has: page.locator(".issue-title").filter({ hasText: "Detailed task" }) });
+    const boardRow = page.locator(".issue-row").filter({ has: page.getByRole("button", { name: "Detailed task", exact: true }) });
+    const dialog = page.getByRole("dialog", { name: "Detailed task", exact: true });
     if (mode === "Kort") {
-      await expect(card.getByRole("heading", { name: "Implementation plan" })).toHaveCount(0);
-      const action = card.getByRole("button", { name: "Beskrivning för #1: Detailed task", exact: true });
+      await expect(boardCard.getByRole("button", { name: "7 kommentarer" })).toBeVisible();
+      await expect(boardCard.getByRole("heading", { name: "Implementation plan" })).toHaveCount(0);
+      await expect(boardCard.locator(".details-panel")).toHaveCount(0);
+      const action = boardCard.getByRole("button", { name: "Beskrivning för #1: Detailed task", exact: true });
       await expect(action).toHaveAttribute("aria-expanded", "false");
-      await expect(card.getByRole("button", { name: "Läs mer", exact: true })).toHaveCount(0);
+      await expect(boardCard.getByRole("button", { name: "Läs mer", exact: true })).toHaveCount(0);
+      const compactHeight = (await boardCard.boundingBox())!.height;
       // Real pointer text selection must not activate the surface on mouseup.
       if (!scenario.mobile) {
-        const age = (await card.locator(".backlog-age").boundingBox())!;
+        const age = (await boardCard.locator(".backlog-age").boundingBox())!;
         await page.mouse.move(age.x + 1, age.y + age.height / 2);
         await page.mouse.down();
         await page.mouse.move(age.x + age.width - 1, age.y + age.height / 2, { steps: 10 });
         await page.mouse.up();
         expect(await page.evaluate(() => window.getSelection()?.toString().length)).toBeGreaterThan(0);
         await expect(action).toHaveAttribute("aria-expanded", "false");
+        await expect(dialog).toHaveCount(0);
         await page.evaluate(() => window.getSelection()?.removeAllRanges());
       }
       // A retained selection and nested comment button must not activate the surface.
-      await card.locator(".issue-title").evaluate(element => {
+      await boardCard.locator(".issue-title").evaluate(element => {
         const range = document.createRange(); range.selectNodeContents(element);
         const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
       });
-      await card.locator(".card-top-meta").dispatchEvent("click", { button: 0 });
+      await boardCard.locator(".card-top-meta").dispatchEvent("click", { button: 0 });
       await expect(action).toHaveAttribute("aria-expanded", "false");
+      await expect(dialog).toHaveCount(0);
       await page.evaluate(() => window.getSelection()?.removeAllRanges());
-      await card.getByRole("button", { name: "7 kommentarer" }).click();
+      await boardCard.getByRole("button", { name: "7 kommentarer" }).click();
       await expect(page.getByRole("dialog", { name: "Kommentarer för #1", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(action).toHaveAttribute("aria-expanded", "false");
+      await expect(dialog).toHaveCount(0);
       await context.route("https://github.com/sample/details-project/issues/1", route => route.fulfill({ body: "Fictional issue" }));
-      await expect(card.locator(".issue-title")).not.toHaveAttribute("href");
-      await card.locator(".issue-title").click();
+      await expect(boardCard.locator(".issue-title")).not.toHaveAttribute("href");
+      await boardCard.locator(".issue-title").click();
       await expect(action).toHaveAttribute("aria-expanded", "true");
+      await expect(dialog).toBeVisible();
+      // Board card stays compact while its popup is open (#488).
+      expect(Math.abs((await boardCard.boundingBox())!.height - compactHeight)).toBeLessThanOrEqual(1);
       expect(context.pages()).toHaveLength(1);
-      await card.locator(".issue-title").click();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
       await expect(action).toHaveAttribute("aria-expanded", "false");
+      await expect(action).toBeFocused();
       const popupPromise = page.waitForEvent("popup");
-      const github = card.getByRole("link", { name: "Öppna #1 på GitHub", exact: true });
+      const github = boardCard.getByRole("link", { name: "Öppna #1 på GitHub", exact: true });
       if (scenario.mobile) await github.tap();
       else await github.press("Enter");
       await (await popupPromise).close();
       await expect(action).toHaveAttribute("aria-expanded", "false");
+      await expect(dialog).toHaveCount(0);
       await page.keyboard.press("Tab");
       await action.focus();
       await expect(action).toHaveCSS("outline-style", "solid");
       await page.screenshot({ path: testInfo.outputPath("card-focus.png") });
       await page.keyboard.press("Enter");
       await expect(action).toHaveAttribute("aria-expanded", "true");
-      await page.keyboard.press("Space");
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
       await expect(action).toHaveAttribute("aria-expanded", "false");
-      if (scenario.mobile) await card.locator(".card-top-meta").tap();
-      else await card.locator(".card-top-meta").click();
+      await expect(action).toBeFocused();
+      if (scenario.mobile) await boardCard.locator(".card-top-meta").tap();
+      else await boardCard.locator(".card-top-meta").click();
+    } else {
+      // List row text selection must not open the popup.
+      if (!scenario.mobile) {
+        await boardRow.locator(".row-time").evaluate(element => {
+          const range = document.createRange(); range.selectNodeContents(element);
+          const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+        });
+        await boardRow.locator(".row-time").dispatchEvent("click", { button: 0 });
+        await expect(dialog).toHaveCount(0);
+        await page.evaluate(() => window.getSelection()?.removeAllRanges());
+      }
+      await boardRow.locator(".row-title").click();
+      await expect(boardRow.locator(".row-card")).toHaveCount(0);
     }
-    if (mode === "Kort") await expect(card.locator(".card-open")).toHaveAttribute("aria-expanded", "true");
+    await expect(dialog).toBeVisible();
+    const card = dialog.locator(".issue-card");
+    await expect(card).toBeVisible();
+    await expect(card.locator(".card-open")).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "7 kommentarer" })).toBeVisible();
+    if (mode === "Kort") await expect(boardCard.locator(".card-open")).toHaveAttribute("aria-expanded", "true");
     await expect(card.getByRole("heading", { name: "Implementation plan" })).toBeVisible();
-    if (mode === "Kort") {
-      await expect(card.getByRole("button", { name: /^(Läs mer|Visa mindre)$/ })).toHaveCount(0);
-      // Selected description text stays open; a second ordinary click closes it.
-      const heading = card.getByRole("heading", { name: "Implementation plan" });
-      await heading.evaluate(element => {
-        const range = document.createRange(); range.selectNodeContents(element);
-        const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
-      });
-      await heading.dispatchEvent("click", { button: 0 });
-      await expect(card.locator(".card-open")).toHaveAttribute("aria-expanded", "true");
-      await page.evaluate(() => window.getSelection()?.removeAllRanges());
-      if (scenario.mobile) await heading.tap();
-      else await heading.click();
-      await expect(card.locator(".card-open")).toHaveAttribute("aria-expanded", "false");
-      if (scenario.mobile) await card.locator(".card-top-meta").tap();
-      else await card.locator(".card-top-meta").click();
-      await expect(card.locator(".details-panel")).toBeVisible();
-    }
+    await expect(card.getByRole("button", { name: /^(Läs mer|Visa mindre)$/ })).toHaveCount(0);
+    // Description inside the popup is always open and never collapses on text selection or click.
+    const heading = card.getByRole("heading", { name: "Implementation plan" });
+    await heading.evaluate(element => {
+      const range = document.createRange(); range.selectNodeContents(element);
+      const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+    });
+    await heading.dispatchEvent("click", { button: 0 });
+    await expect(dialog).toBeVisible();
+    await expect(card.locator(".details-panel")).toBeVisible();
+    await page.evaluate(() => window.getSelection()?.removeAllRanges());
+    if (scenario.mobile) await heading.tap();
+    else await heading.click();
+    await expect(dialog).toBeVisible();
+    await expect(card.locator(".details-panel")).toBeVisible();
     await expect(card.locator(".issue-markdown")).not.toContainText("internal marker");
     await expect(card.locator(".issue-markdown")).not.toContainText("automation marker");
     await expect(card.locator('input[type="checkbox"]')).toHaveCount(2);
@@ -126,7 +155,7 @@ for (const scenario of [
     await expect(card.locator("pre code")).toContainText("const longLine");
     await expect(card.locator(".issue-markdown a").first()).toHaveAttribute("rel", "noopener noreferrer");
     await expect(card.locator(".issue-markdown script, .issue-markdown img[onerror]")).toHaveCount(0);
-    const reportImage = card.getByRole("button", { name: "Öppna bild: Original report" });
+    const reportImage = card.locator(".issue-markdown").getByRole("button", { name: "Öppna bild: Original report" });
     await expect(reportImage).toHaveAttribute("src", "https://github.com/sample/details-project/blob/main/docs/report.png?raw=true");
     await expect.poll(() => reportImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(640);
     expect((await reportImage.boundingBox())!.width).toBeLessThanOrEqual(240);
@@ -141,10 +170,13 @@ for (const scenario of [
     await expect(viewer.locator("img")).toHaveJSProperty("naturalWidth", 640);
     await page.screenshot({ path: testInfo.outputPath("reference-viewer.png") });
     await page.keyboard.press("Escape");
+    await expect(viewer).not.toBeVisible();
+    await expect(dialog).toBeVisible();
     await expect(reference).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(viewer).toBeVisible();
     await viewer.getByRole("button", { name: "Stäng bild", exact: true }).click();
+    await expect(dialog).toBeVisible();
     await expect(card.getByRole("link", { name: "GitHub", exact: true })).not.toHaveAttribute("data-image-src");
     await page.screenshot({ path: testInfo.outputPath("description.png") });
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
@@ -152,18 +184,20 @@ for (const scenario of [
     await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await card.locator("pre").evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
     if (mode === "Kort") {
-      if (scenario.mobile) await card.locator(".card-top-meta").tap();
-      else await card.locator(".card-top-meta").click();
-      await expect(card.locator(".card-open")).toHaveAttribute("aria-expanded", "false");
-      await expect(card.locator(".details-panel")).toHaveCount(0);
-    } else if (scenario.mobile) await page.keyboard.press("Escape");
-    else await page.locator(".row-title").filter({ hasText: "Detailed task" }).click();
-    if (mode === "Lista") await page.locator(".issue-row").filter({ has: page.getByRole("button", { name: "Empty task", exact: true }) }).locator(".row-title").click();
-    const empty = mode === "Kort" ? page.locator(".issue-card").filter({ has: page.locator(".issue-title").filter({ hasText: "Empty task" }) }) : page.locator(".issue-card").filter({ visible: true }).first();
-    await expect(empty.getByRole("button", { name: "0 kommentarer" })).toBeVisible();
-    if (mode === "Kort") await empty.locator(".card-open").press("Enter");
-    await expect(empty.getByText("Ingen beskrivning har lagts till.")).toBeVisible();
+      await expect(boardCard.locator(".card-open")).toHaveAttribute("aria-expanded", "false");
+      await expect(boardCard.locator(".details-panel")).toHaveCount(0);
+      await page.locator(".issue-card:not(.in-popup)").filter({ has: page.locator(".issue-title").filter({ hasText: "Empty task" }) }).locator(".card-open").press("Enter");
+    } else {
+      await expect(boardRow.locator(".row-title")).toHaveAttribute("aria-expanded", "false");
+      await page.locator(".issue-row").filter({ has: page.getByRole("button", { name: "Empty task", exact: true }) }).locator(".row-title").click();
+    }
+    const emptyDialog = page.getByRole("dialog", { name: "Empty task", exact: true });
+    await expect(emptyDialog).toBeVisible();
+    await expect(emptyDialog.getByRole("button", { name: "0 kommentarer" })).toBeVisible();
+    await expect(emptyDialog.getByText("Ingen beskrivning har lagts till.")).toBeVisible();
     await context.close();
   });
 }

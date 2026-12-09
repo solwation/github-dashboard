@@ -493,7 +493,9 @@ for (const scenario of [
   if (scenario.name === "desktop") await page.locator(".issue-row").nth(1).locator(".row-title").click();
   else await page.locator(".issue-card").nth(1).locator(".card-open").press("Enter");
   await expect(page.getByRole("button", { name: "Öppna bild: Other issue image", exact: true })).toBeVisible();
-  // The description is collapsed, but its images belong to the same issue gallery.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".row-popup")).toHaveCount(0);
+  // The description is closed, but its images belong to the same issue gallery.
   await card.getByRole("button", { name: "102 kommentarer", exact: true }).click();
   const discussion = page.getByRole("dialog", { name: "Kommentarer för #1", exact: true });
   const opener = discussion.getByRole("button", { name: "Öppna bild: Repeated", exact: true });
@@ -554,7 +556,9 @@ for (const scenario of [
   await discussion.getByRole("button", { name: "Stäng kommentarer", exact: true }).click();
   if (scenario.name === "desktop") await card.locator(".row-title").click();
   else await card.locator(".card-open").press("Enter");
-  await card.getByRole("button", { name: "Öppna bild: Description", exact: true }).click();
+  const popup = page.locator(".row-popup");
+  await expect(popup).toBeVisible();
+  await popup.getByRole("button", { name: "Öppna bild: Description", exact: true }).click();
   // Closed comment dialogs supply no stale images; another issue cannot enter this gallery.
   await expect(viewer.locator(".image-navigation")).toHaveCount(0);
   await page.keyboard.press("ArrowRight");

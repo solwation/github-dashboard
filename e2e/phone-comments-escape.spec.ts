@@ -170,19 +170,52 @@ test.describe("desktop comments escape handling (#314)", () => {
     await expect(commentBtn).toBeFocused();
   });
 
-  test("Escape in desktop expanded list row closes comments and keeps row expanded", async ({ page, context }) => {
+  test("Escape in desktop list popup closes only comments, then second Escape closes popup", async ({ page, context }) => {
     await setupBoard(page, context, "Desktop list comment discussion", "Lista");
 
     const row = page.locator(".issue-row").first();
     const rowTitle = row.locator(".row-title");
     await rowTitle.click();
 
-    const rowCard = row.locator(".row-card");
-    await expect(rowCard).toBeVisible();
+    const popupDialog = page.locator(".row-popup");
+    await expect(popupDialog).toBeVisible();
+    await expect(row.locator(".row-card")).toHaveCount(0);
 
-    const commentBtn = rowCard.locator(".comment-count");
+    const commentBtn = popupDialog.locator(".comment-count");
     await expect(commentBtn).toBeVisible();
 
+    await commentBtn.click();
+    const commentsDialog = page.getByRole("dialog", { name: "Kommentarer för #1", exact: true });
+    await expect(commentsDialog).toBeVisible();
+
+    // Tab inside nested comments dialog must stay inside comments dialog, not jump to parent popup
+    await page.keyboard.press("Tab");
+    expect(await commentsDialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+
+    // First Escape closes only comments dialog
+    await page.keyboard.press("Escape");
+    await expect(commentsDialog).not.toBeVisible();
+    await expect(commentBtn).toBeFocused();
+    await expect(popupDialog).toBeVisible();
+    await expect(rowTitle).toHaveAttribute("aria-expanded", "true");
+
+    // Second Escape closes the issue popup and returns focus to row title
+    await page.keyboard.press("Escape");
+    await expect(popupDialog).not.toBeVisible();
+    await expect(rowTitle).toBeFocused();
+  });
+
+  test("Escape in desktop card popup closes only comments, then second Escape closes popup", async ({ page, context }) => {
+    await setupBoard(page, context, "Desktop card popup comment discussion", "Kort");
+
+    const card = page.locator(".issue-card").first();
+    const openBtn = card.locator(".card-open");
+    await openBtn.press("Enter");
+
+    const popupDialog = page.locator(".row-popup");
+    await expect(popupDialog).toBeVisible();
+
+    const commentBtn = popupDialog.locator(".comment-count");
     await commentBtn.click();
     const commentsDialog = page.getByRole("dialog", { name: "Kommentarer för #1", exact: true });
     await expect(commentsDialog).toBeVisible();
@@ -190,7 +223,10 @@ test.describe("desktop comments escape handling (#314)", () => {
     await page.keyboard.press("Escape");
     await expect(commentsDialog).not.toBeVisible();
     await expect(commentBtn).toBeFocused();
-    await expect(rowCard).toBeVisible();
-    await expect(rowTitle).toHaveAttribute("aria-expanded", "true");
+    await expect(popupDialog).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(popupDialog).not.toBeVisible();
+    await expect(openBtn).toBeFocused();
   });
 });

@@ -35,36 +35,40 @@ for (const device of [
   await page.getByRole('button', { name: 'Repositoryegenskaper för child', exact: true }).click();
   await page.getByLabel('Pågående arbete', { exact: true }).fill('shipping');
   await page.getByRole('dialog').getByRole('button', { name: 'Stäng', exact: true }).click();
-  const card = page.locator('.issue-card').filter({ has: page.getByTitle(parent.title, { exact: true }) }); // #431: titles stopped being links in #398; GitHub opens only via the number badge
+  const card = page.locator('.issue-card:not(.in-popup)').filter({ has: page.getByTitle(parent.title, { exact: true }) }); // #431: titles stopped being links in #398; GitHub opens only via the number badge
   await card.locator(".card-open").press("Enter");
-  const section = card.getByRole('region', { name: 'Underärenden', exact: true });
+  const cardPopup = page.locator('.row-popup');
+  await expect(cardPopup).toBeVisible();
+  const section = cardPopup.getByRole('region', { name: 'Underärenden', exact: true });
   await expect(section.locator('li')).toHaveCount(3);
   await expect(section.getByRole('progressbar', { name: '1 av 3 underärenden stängda' })).toHaveCount(1);
-  await expect(card.locator('.sub-issue-progress')).toHaveCount(1);
-  await expect(card.locator('.issue-relations .sub-issue-progress')).toHaveCount(0);
-  await expect(card.locator('.parent-task-badge')).toContainText('1/3');
+  await expect(cardPopup.locator('.sub-issue-progress')).toHaveCount(1);
+  await expect(cardPopup.locator('.issue-relations .sub-issue-progress')).toHaveCount(0);
+  await expect(cardPopup.locator('.parent-task-badge')).toContainText('1/3');
   // #300: relation badge and priority chip share one height (±1px).
-  const [badgeBox, chipBox] = await Promise.all([card.locator('.parent-task-badge').boundingBox(), card.locator('.priority').boundingBox()]);
+  const [badgeBox, chipBox] = await Promise.all([cardPopup.locator('.parent-task-badge').boundingBox(), cardPopup.locator('.priority').boundingBox()]);
   expect(Math.abs(badgeBox!.height - chipBox!.height)).toBeLessThanOrEqual(1);
-  expect(await card.evaluate(el => Boolean(el.querySelector('.issue-markdown')!.compareDocumentPosition(el.querySelector('.issue-sub-issues')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  expect(await cardPopup.evaluate(el => Boolean(el.querySelector('.issue-markdown')!.compareDocumentPosition(el.querySelector('.issue-sub-issues')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await expect(section.locator('li').nth(0)).toContainText('Backlog');
   await expect(section.locator('li').nth(1)).toContainText('In progress');
   // Sub-issues open inside the dashboard (parent navigation), so each entry is a button, prefixed with its repository when it differs.
   await expect(section.locator('li').nth(1).getByRole('button')).toHaveText(`${other.full_name}#${active.number} · ${active.title}`);
   await expect(section.locator('li').nth(2)).toContainText('Closed');
   expect(requests).toBe(2);
-  await card.locator(".card-open").press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(cardPopup).toHaveCount(0);
   await card.locator(".card-open").press("Enter");
   await expect(section.locator('li')).toHaveCount(3); expect(requests).toBe(2);
   await section.screenshot({ path: info.outputPath('cards-sub-issues.png') });
+  await page.keyboard.press("Escape");
+  await expect(cardPopup).toHaveCount(0);
   await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Lista', exact: true }).click();
   await page.locator('.issue-row .row-title').filter({ hasText: parent.title }).click();
   const listPopup = page.locator('.row-popup');
-  if (await listPopup.count()) {
-    await expect(listPopup.locator('.issue-markdown')).toContainText('A useful description.');
-    expect(await listPopup.evaluate(el => Boolean(el.querySelector('.issue-markdown')!.compareDocumentPosition(el.querySelector('.issue-sub-issues')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-  }
-  const listSection = page.getByRole('region', { name: 'Underärenden', exact: true });
+  await expect(listPopup).toBeVisible();
+  await expect(listPopup.locator('.issue-markdown')).toContainText('A useful description.');
+  expect(await listPopup.evaluate(el => Boolean(el.querySelector('.issue-markdown')!.compareDocumentPosition(el.querySelector('.issue-sub-issues')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  const listSection = listPopup.getByRole('region', { name: 'Underärenden', exact: true });
   await expect(listSection.locator('li')).toHaveCount(3); expect(requests).toBe(2);
   await expect(listSection.locator('.sub-issue-progress')).toHaveCount(1);
   await expect(page.locator('.issue-relations .sub-issue-progress')).toHaveCount(0);

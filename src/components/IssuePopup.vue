@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { X } from "@lucide/vue";
+import { useLanguage } from "../lib/i18n";
+
+/**
+ * Shared modal popup dialog for full issue details in both Cards and List views (#488).
+ * Locks page scroll, marks sibling body subtrees inert, traps Tab/Shift+Tab focus, and
+ * defers Escape and focus management while any nested native <dialog open> is active.
+ */
+const props = defineProps<{
+  open: boolean;
+  panelId: string;
+  title: string;
+}>();
+
+const emit = defineEmits<{
+  close: [refocus: boolean];
+}>();
+
+const { t } = useLanguage();
+const dialog = ref<HTMLElement>();
+const closeButton = ref<HTMLButtonElement>();
+
+let pageLocked = false;
+let lockedScrollY = 0;
+let lockedBodyStyle = "";
+let inertElements: Array<{ element: HTMLElement; inert: boolean }> = [];
+
+function lockPage() {
+  if (pageLocked || typeof document === "undefined") return;
+  pageLocked = true;
+  lockedScrollY = window.scrollY;
+  lockedBodyStyle = document.body.getAttribute("style") ?? "";
+  document.body.style.position = "fixed";
+  document.body.style.top = `-${lockedScrollY}px`;
+  document.body.style.width = "100%";
+  inertElements = Array.from(document.body.children)
+    .filter((element): element is HTMLElement => element instanceof HTMLElement && !element.classList.contains("row-popup-backdrop"))
+    .map(element => ({ element, inert: element.inert }));
+  inertElements.forEach(({ element }) => { element.inert = true; });
+}
+
+function unlockPage() {
+  if (!pageLocked || typeof document === "undefined") return;
+  pageLocked = false;
+  if (lockedBodyStyle) document.body.setAttribute("style", lockedBodyStyle);
+  else document.body.removeAttribute("style");
+  inertElements.forEach(({ element, inert }) => { element.inert = inert; });
+  inertElements = [];
+  window.scrollTo(0, lockedScrollY);
+  lockedBodyStyle = "";
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (!props.open) return;
+  // Never steal focus or intercept Escape when a nested native <dialog open> (comments, image viewer) is active.
+  if (document.querySelector("dialog[open]")) return;
+  if (event.key === "Tab") {
+    const popup = dialog.value ?? document.getElementById(props.panelId);
+    const controls = popup
+      ? Array.from(popup.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+        )).filter(el => el.offsetParent !== null)
+      : [];
+    if (!controls.length) {
+      event.preventDefault();
+      closeButton.value?.focus();
+      return;
+    }
+    if (event.shiftKey && (document.activeElement === controls[0] || !popup?.contains(document.activeElement))) {
+      event.preventDefault();
+      controls.at(-1)?.focus();
+    } else if (!event.shiftKey && (document.activeElement === controls.at(-1) || !popup?.contains(document.activeElement))) {
+      event.preventDefault();
+      controls[0]?.focus();
+    }
+  }
+  if (event.key === "Escape" && !event.defaultPrevented) {
+    event.preventDefault();
+    emit("close", true);
+  }
+}
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      void nextTick(() => {
+        if (!props.open) return;
+        lockPage();
+        closeButton.value?.focus();
+      });
+    } else {
+      unlockPage();
+    }
+  },
+  { flush: "sync", immediate: true },
+);
+
+onMounted(() => {
+  window.addEventListener("keydown", onKeydown);
+});
+
+onBeforeUnmount(() => {
+  unlockPage();
+  window.removeEventListener("keydown", onKeydown);
+});
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-if="open" class="modal-backdrop row-popup-backdrop" @click.self="emit('close', true)">
+      <div ref="dialog" :id="panelId" class="row-popup" role="dialog" aria-modal="true" :aria-label="title">
+        <button
+          ref="closeButton"
+          type="button"
+          class="row-popup-close"
+          :aria-label="t('Stäng')"
+          :title="t('Stäng')"
+          @click="emit('close', true)"
+        >
+          <X :size="20" aria-hidden="true" />
+        </button>
+        <slot />
+      </div>
+    </div>
+  </Teleport>
+</template>

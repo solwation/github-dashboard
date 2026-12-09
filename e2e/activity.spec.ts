@@ -26,6 +26,9 @@ test("movement markers and sidebar dots are acknowledged individually and expire
   await expect(page.locator(".unread-move")).toHaveCount(2);
   await expect(page.locator(".recent-activity")).toHaveCount(1);
   await page.locator(".unread-move").first().locator(".card-open").press("Enter");
+  await expect(page.locator(".row-popup")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".row-popup")).toHaveCount(0);
   await expect(page.locator(".unread-move")).toHaveCount(1);
   await expect(page.locator(".recent-activity")).toHaveCount(1);
   await page.getByRole("button", { name: "Nyligen flyttad. Markera som läst", exact: true }).click();

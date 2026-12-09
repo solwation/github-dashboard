@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-09",
+    "summary": {
+      "sv": "Ärendekort och listrader öppnas nu alltid i en centrerad popup i stället för att expandera inline.",
+      "en": "Issue cards and list rows now always open in a centered popup dialog instead of expanding inline."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Klick på ett ärende i kort- eller listvyn visar beskrivning, alla labels, relationer och kommentarer i en popup som behåller tavlans kompakta layout.",
+          "en": "Clicking an issue in Cards or List opens its description, full labels, relations and comments in a popup while keeping the board compact."
+        },
+        "issues": [
+          488
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-11-30",
     "summary": {
       "sv": "Uppdatera-knappen installerar och laddar nu om till nya versioner direkt utan att kräva manuell hård cache-omladdning.",

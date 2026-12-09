@@ -85,9 +85,11 @@ test("wide list rows show correct counts and reuse the comments dialog without e
   await other.locator('.row-comment-marker').click();
   await expect(other.locator('.row-comment-marker')).toHaveCount(0);
   await expect(other.locator('.row-comments .comment-count-value')).toHaveText('1');
-  // The expanded desktop card continues to offer the same comments action.
+  // Opening the row opens the full card popup which continues to offer the same comments action.
   await row.locator(".row-title").click();
-  await expect(row.locator(".row-card")).toBeVisible();
+  await expect(row.locator(".row-card")).toHaveCount(0);
+  await expect(page.locator(".row-popup")).toBeVisible();
+  await expect(page.locator(".row-popup .comment-count")).toBeVisible();
 });
 
 test("phone rows show the comment control on the row and keep it in the detail card", async ({ page }) => {

@@ -471,22 +471,25 @@ for (const scenario of outcomeScenarios) test.describe(`actual time layout ${sce
     await closed.first().locator('..').screenshot({ path: info.outputPath(`${scenario.name}-${combined ? 'combined' : 'split'}-closed.png`) });
     if (compact) {
       await unread.locator('.row-title').tap();
-      const popup = page.locator('.row-popup');
-      await expect(popup).toBeVisible();
-      await expect(popup.locator('.issue-time-remaining')).toBeVisible();
-      await expect(popup).toContainText('a-very-long-workflow-label-that-must-not-wrap');
-      const bounds = (await popup.boundingBox())!;
-      expect(bounds.y).toBeGreaterThanOrEqual(0);
-      expect(bounds.y + bounds.height).toBeLessThanOrEqual(scenario.height);
-      await page.screenshot({ path: info.outputPath(`${scenario.name}-${combined ? 'combined' : 'split'}-popup.png`) });
+    } else {
+      await unread.locator('.row-title').click();
+    }
+    const popup = page.locator('.row-popup');
+    await expect(popup).toBeVisible();
+    await expect(unread.locator('.row-card')).toHaveCount(0);
+    await expect(popup.locator('.issue-time-remaining')).toBeVisible();
+    await expect(popup).toContainText('a-very-long-workflow-label-that-must-not-wrap');
+    const bounds = (await popup.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(scenario.height);
+    await page.screenshot({ path: info.outputPath(`${scenario.name}-${combined ? 'combined' : 'split'}-popup.png`) });
+    if (compact) {
       await page.locator('.row-popup-close').tap();
       await expect(popup).toHaveCount(0);
       expect((await unread.boundingBox())!.height).toBeLessThanOrEqual(60);
     } else {
-      await unread.locator('.row-title').click();
-      await expect(unread.locator('.row-card')).toBeVisible();
-      await expect(page.locator('.row-popup')).toHaveCount(0);
-      await unread.locator('.row-title').click();
+      await page.locator('.row-popup-close').click();
+      await expect(popup).toHaveCount(0);
     }
     await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Kort', exact: true }).click();
     await expect(page.locator('.issue-card.closed .implementation-time')).toHaveCount(4);

@@ -5,6 +5,7 @@ import { estimateLabel } from "../lib/estimates";
 import IssueRelationsView from "./IssueRelations.vue";
 import type { IssueRelations } from "../lib/issue-relations";
 import IssueDetails from "./IssueDetails.vue";
+import IssuePopup from "./IssuePopup.vue";
 import IssuePoints from "./IssuePoints.vue";
 import IssueTimeRemaining from "./IssueTimeRemaining.vue";
 import IssueImplementationTime from "./IssueImplementationTime.vue";
@@ -15,7 +16,7 @@ import { useIssueClock } from "../composables/useIssueClock";
 import { useLanguage } from "../lib/i18n";
 import { issueType, issueTypeLabel, type IssueType } from "../lib/issue-type";
 const { t, locale } = useLanguage();
-import { computed, onMounted, onBeforeUnmount, ref, useId, watch } from "vue";
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, useId, watch } from "vue";
 import { repositoryColor, repositoryTextColor } from "../lib/repository-color";
 import type { ClosingCommit } from "../lib/commits";
 import type { ActivityMarker } from "../lib/activity";
@@ -49,6 +50,7 @@ import {
   type IssueComment,
   type Rules,
 } from "../lib/model";
+defineOptions({ name: "IssueCard" });
 const props = defineProps<{
   issue: Issue;
   rules: Rules;
@@ -57,8 +59,7 @@ const props = defineProps<{
   repository?: string;
   showRepository?: boolean;
   assignedColor?: string;
-  defaultExpanded?: boolean;
-  rowDetails?: boolean;
+  inPopup?: boolean;
   showTimeExplanation?: boolean;
   loadRelations?: (issue: Issue) => Promise<IssueRelations | null>;
   relationsRevision?: number;
@@ -66,6 +67,7 @@ const props = defineProps<{
   loadComments?: (issue: Issue) => Promise<IssueComment[]>;
   commentsSession?: number;
   commitRetry?: number;
+  navigationRevision?: number;
   recentMove?: ActivityMarker;
   newComments?: number;
   timedOut?: boolean;
@@ -80,17 +82,35 @@ const repositoryStyle = computed(() => {
 });
 const emit = defineEmits<{ read: []; parentSelect: [repository: string, number: number]; childSelect: [repository: string, number: number] }>();
 const card = ref<HTMLElement>();
-const details = ref<InstanceType<typeof IssueDetails>>();
+const openButton = ref<HTMLButtonElement>();
+const popupOpen = ref(false);
+const popupPanelId = "issue-card-popup-" + useId();
 const descriptionLabel = computed(() => t("Beskrivning för #{number}: {title}", { number: props.issue.number, title: props.issue.title }));
-function toggleFromSurface(event: MouseEvent) {
-  if (props.rowDetails || event.defaultPrevented || event.button !== 0) return;
+const popupCardProps = computed(() => {
+  const { inPopup: _ignored, ...rest } = props;
+  return rest;
+});
+function openPopup() {
+  if (props.inPopup) return;
+  popupOpen.value = true;
+  emit("read");
+}
+function closePopup(refocus = false) {
+  popupOpen.value = false;
+  if (refocus) void nextTick(() => openButton.value?.focus({ preventScroll: true }));
+}
+watch(() => props.navigationRevision, () => {
+  if (popupOpen.value) closePopup(false);
+});
+function openFromSurface(event: MouseEvent) {
+  if (props.inPopup || event.defaultPrevented || event.button !== 0) return;
   const target = event.target;
-  if (!(target instanceof Element) || target.closest('a, button, input, select, textarea, summary, [role="button"], [role="link"], [contenteditable]:not([contenteditable="false"])')) return;
+  if (!(target instanceof Element) || target.closest('a, button, input, select, textarea, summary, [role="button"], [role="link"], [contenteditable]:not([contenteditable="false"]), .row-popup-backdrop')) return;
   // Dragging/selecting text must never activate the card, including Markdown text.
   if (window.getSelection()?.toString()) return;
-  details.value?.toggle();
+  openPopup();
 }
-const visible = ref(false);
+const visible = ref(Boolean(props.inPopup));
 const { progress, isSubtask, parent } = useIssueRelations(
   () => props.issue,
   () => visible.value,
@@ -161,7 +181,7 @@ watch(() => props.commitRetry, () => {
   }
 });
 onMounted(() => {
-  if (labelsContainer.value && typeof ResizeObserver !== "undefined") {
+  if (!props.inPopup && labelsContainer.value && typeof ResizeObserver !== "undefined") {
     labelsObserver = new ResizeObserver(([entry]) => {
       if (!entry) return;
       pendingLabelsWidth = entry.contentRect.width;
@@ -174,6 +194,11 @@ onMounted(() => {
       });
     });
     labelsObserver.observe(labelsContainer.value);
+  }
+  if (props.inPopup) {
+    visible.value = true;
+    void loadClosingCommit();
+    return;
   }
   if (!("IntersectionObserver" in window)) {
     visible.value = true;
@@ -255,22 +280,22 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
     ref="card"
     class="issue-card"
     tabindex="-1"
-    @click="toggleFromSurface"
-    :data-repository="rowDetails ? undefined : repository"
+    @click="openFromSurface"
+    :data-repository="repository"
     :style="repositoryStyle"
-    :class="[col, { 'row-details-card': rowDetails, 'has-repository': !!repository && !rowDetails, 'just-closed': celebrate && col === 'closed' && !rowDetails, 'unread-move': recentMove === true && !rowDetails, 'unread-created': recentMove === 'created' && !rowDetails, 'issue-timeout': timedOut && col === 'progress' && !rowDetails, 'pending-closure': issue.pendingClosure && !rowDetails }]"
+    :class="[col, { 'in-popup': inPopup, 'has-repository': !!repository, 'just-closed': celebrate && col === 'closed' && !inPopup, 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timedOut && col === 'progress', 'pending-closure': issue.pendingClosure }]"
   >
     <!-- A separate native control keeps nested links/buttons out of its accessibility subtree. -->
-    <button v-if="!rowDetails" type="button" class="card-open"
+    <button v-if="!inPopup" ref="openButton" type="button" class="card-open"
       :aria-label="descriptionLabel" :title="descriptionLabel"
-      :aria-expanded="details?.expanded ?? Boolean(defaultExpanded)" :aria-controls="details?.panelId"
-      @click="details?.toggle()" />
-    <button v-if="recentMove && !rowDetails" class="movement-marker" @click="emit('read')"
+      :aria-expanded="popupOpen" :aria-controls="popupPanelId" aria-haspopup="dialog"
+      @click="openPopup" />
+    <button v-if="recentMove" class="movement-marker" @click="emit('read')"
       :aria-label="recentMove === 'created' ? t('Nyligen skapat i Backlog. Markera som läst') : t('Nyligen flyttad. Markera som läst')">
       {{ recentMove === 'created' ? t('Skapat i Backlog') : t('Flyttad till {column}', { column: col === 'closed' ? t('Stängda') : col === 'progress' ? t('Pågående') : 'Backlog' }) }}
       <span aria-hidden="true">✓</span>
     </button>
-    <div v-if="!rowDetails" class="card-top">
+    <div class="card-top">
       <div class="card-top-main">
       <ProjectIcon v-if="repository" :repository="repository" :decorative="false" />
       <span class="issue-number"
@@ -313,8 +338,18 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
         >
       </div>
     </div>
-    <span v-if="!rowDetails" class="issue-title" :title="issue.title">{{ issue.title }}</span>
-      <span v-show="!rowDetails && allLabels.length" class="card-label-line">
+    <span class="issue-title" :title="issue.title">{{ issue.title }}</span>
+      <div v-if="inPopup && allLabels.length" class="row-expanded-labels" role="group" :aria-label="t('Labels')">
+        <span
+          v-for="label in allLabels"
+          :key="label.name"
+          class="label"
+        >
+          <i :style="{ background: '#' + label.color }" aria-hidden="true" />
+          <span class="label-text">{{ label.name }}</span>
+        </span>
+      </div>
+      <span v-else-if="!inPopup" v-show="allLabels.length" class="card-label-line">
         <span ref="labelsContainer" class="card-labels">
         <span
           v-for="label in visibleLabels"
@@ -331,10 +366,9 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
       </span>
     <IssueRelationsView v-if="repository && !demo" :issue="issue" :repository="repository" :visible="visible"
       :load="loadRelations" :session="commentsSession" :revision="relationsRevision" @parent-select="(repo, number) => emit('parentSelect', repo, number)" />
-    <IssueDetails ref="details" :row-details="rowDetails" :sub-issue-progress="progress" :body="issue.body" :issue="issue" :comments="issue.comments" :new-comments="newComments" :default-expanded="defaultExpanded" :load-comments="loadComments" :comments-session="commentsSession" :demo="demo" @read="emit('read')" @child-select="(repo, number) => emit('childSelect', repo, number)">
+    <IssueDetails :always-open="inPopup" :sub-issue-progress="progress" :body="issue.body" :issue="issue" :comments="issue.comments" :new-comments="newComments" :load-comments="loadComments" :comments-session="commentsSession" :demo="demo" @read="emit('read')" @child-select="(repo, number) => emit('childSelect', repo, number)">
       <template #metadata>
-    <div v-if="!rowDetails || issue.assignees.length" class="card-bottom">
-      <template v-if="!rowDetails">
+    <div class="card-bottom">
       <time v-if="col === 'backlog' && Number.isFinite(Date.parse(issue.created_at))" class="backlog-age"
         :datetime="issue.created_at" :title="new Date(issue.created_at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'long' })">
         {{ backlogAgeLabel(issue.created_at, now, locale) }}
@@ -363,7 +397,7 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
           })
         "
         >{{ closedTimeLabel(issue.closed_at, now, locale) }}</time
-      ></template><span class="assignees"
+      ><span class="assignees"
         ><img
           v-for="person in issue.assignees.slice(0, 3)"
           :key="person.login"
@@ -374,7 +408,7 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
           height="22"
       /></span>
       <IssueImplementationTime v-if="col === 'closed' && !issue.pendingClosure" :issue="issue" :repository="repository" />
-      <IssueTimeRemaining v-if="!rowDetails && (col === 'progress' || (col === 'backlog' && issue.sub_issues_summary?.total))" :issue="issue" :repository="repository" :active="visible" :in-progress="col === 'progress'" bar />
+      <IssueTimeRemaining v-if="col === 'progress' || (col === 'backlog' && issue.sub_issues_summary?.total)" :issue="issue" :repository="repository" :active="visible" :in-progress="col === 'progress'" bar />
     </div>
       </template>
       <template v-if="showTimeExplanation && !demo" #additional>
@@ -425,6 +459,21 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
         </span>
       </template>
     </div>
+    <IssuePopup
+      v-if="!inPopup"
+      :open="popupOpen"
+      :panel-id="popupPanelId"
+      :title="issue.title"
+      @close="closePopup"
+    >
+      <IssueCard
+        v-bind="popupCardProps"
+        in-popup
+        @read="emit('read')"
+        @parent-select="(repo, num) => emit('parentSelect', repo, num)"
+        @child-select="(repo, num) => emit('childSelect', repo, num)"
+      />
+    </IssuePopup>
   </article>
 </template>
 

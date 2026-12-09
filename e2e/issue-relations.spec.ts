@@ -40,15 +40,19 @@ test("native sub-issue progress and parent links survive filters, update on sync
     return route.fulfill({ json: [] });
   });
   await connect(page);
-  const card = (title: string) => page.locator(".issue-card").filter({ has: page.locator(".issue-title").filter({ hasText: title }) });
+  const card = (title: string) => page.locator(".issue-card:not(.in-popup)").filter({ has: page.locator(".issue-title").filter({ hasText: title }) });
+  const popup = page.locator(".row-popup");
   const roadmap = card(parent.title);
   await roadmap.scrollIntoViewIfNeeded();
   await expect(roadmap.locator("progress")).toHaveCount(0);
   await roadmap.locator(".card-open").press("Enter");
-  await expect(roadmap.getByRole("progressbar", { name: "2 av 5 underärenden stängda" })).toHaveAttribute("value", "2");
-  await expect(roadmap.locator("progress")).toHaveAttribute("max", "5");
-  await expect(roadmap.locator(".sub-issue-progress-label")).toContainText("40%");
-  await expect(roadmap.locator(".parent-task-badge")).toContainText("2/5 klara");
+  await expect(popup).toBeVisible();
+  await expect(popup.getByRole("progressbar", { name: "2 av 5 underärenden stängda" })).toHaveAttribute("value", "2");
+  await expect(popup.locator("progress")).toHaveAttribute("max", "5");
+  await expect(popup.locator(".sub-issue-progress-label")).toContainText("40%");
+  await expect(popup.locator(".parent-task-badge")).toContainText("2/5 klara");
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
   const child = card("Implementation child");
   await child.scrollIntoViewIfNeeded();
   await expect(child.locator(".subtask-badge")).toContainText("Subtask");
@@ -57,21 +61,27 @@ test("native sub-issue progress and parent links survive filters, update on sync
   await nested.scrollIntoViewIfNeeded();
   await expect(nested.locator(".issue-parent button")).toContainText("another/planning#42");
   await nested.locator(".card-open").press("Enter");
-  await expect(nested.getByRole("progressbar", { name: "0 av 2 underärenden stängda" })).toHaveAttribute("value", "0");
-  await nested.locator(".issue-parent button").focus();
-  await expect(nested.locator(".issue-parent button")).toBeFocused();
+  await expect(popup.getByRole("progressbar", { name: "0 av 2 underärenden stängda" })).toHaveAttribute("value", "0");
+  await popup.locator(".issue-parent button").focus();
+  await expect(popup.locator(".issue-parent button")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
   for (const title of ["Plain task", "Hidden access"]) {
     await card(title).scrollIntoViewIfNeeded();
     await expect(card(title).locator(".issue-relations")).toHaveCount(0);
   }
   await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("Roadmap");
-  await expect(page.locator(".issue-card")).toHaveCount(1);
-  await expect(roadmap.locator(".sub-issue-progress-label")).toContainText("2 av 5");
+  await expect(page.locator(".issue-card:not(.in-popup)")).toHaveCount(1);
+  await roadmap.locator(".card-open").press("Enter");
+  await expect(popup.locator(".sub-issue-progress-label")).toContainText("2 av 5");
+  await page.keyboard.press("Escape");
   await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("");
   completed = 4; removed = true;
   await expect(page.locator(".board-toolbar")).toHaveAttribute("data-busy", "false");
   await page.keyboard.press("F5");
-  await expect(roadmap.locator(".sub-issue-progress-label")).toContainText("4 av 5");
+  await roadmap.locator(".card-open").press("Enter");
+  await expect(popup.locator(".sub-issue-progress-label")).toContainText("4 av 5");
+  await page.keyboard.press("Escape");
   await child.scrollIntoViewIfNeeded();
   await expect(child.locator(".issue-parent")).toHaveCount(0);
   await page.setViewportSize({ width: 1000, height: 900 });
@@ -81,7 +91,9 @@ test("native sub-issue progress and parent links survive filters, update on sync
   await nested.scrollIntoViewIfNeeded();
   await expect(nested.locator(".issue-parent > span")).toHaveText("Parent issue");
   await nested.locator(".card-open").press("Enter");
-  await expect(nested.getByRole("progressbar", { name: "0 of 2 sub-issues closed" })).toBeVisible();
+  await expect(popup.getByRole("progressbar", { name: "0 of 2 sub-issues closed" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
   // Phone rows expose only a compact relation marker; full hierarchy remains in details, while desktop keeps descriptive badges.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator(".board-toolbar").getByRole("button", { name: "List", exact: true }).click();
@@ -120,16 +132,19 @@ test("REST progress stays available when GraphQL is denied and late parent respo
     return route.fulfill({ json: [] });
   });
   await connect(page);
-  await page.locator(".issue-card").locator(".card-open").press("Enter");
-  await expect(page.getByRole("progressbar", { name: "0 av 3 underärenden stängda" })).toBeVisible();
+  await page.locator(".issue-card:not(.in-popup)").locator(".card-open").press("Enter");
+  const popup = page.locator(".row-popup");
+  await expect(popup.getByRole("progressbar", { name: "0 av 3 underärenden stängda" })).toBeVisible();
   // Denied results are retryable (#319): startup revalidation can advance the
   // relation revision and make a second legitimate attempt after the first 403.
   await expect.poll(() => relationRequests).toBeGreaterThan(0);
-  await expect(page.locator(".issue-sub-issues progress")).toHaveCount(1);
-  await expect(page.locator(".issue-sub-issues li")).toHaveCount(0);
-  await expect(page.locator(".sub-issues-loading")).toHaveCount(0);
-  await expect(page.locator(".issue-parent")).toHaveCount(0);
-  await expect(page.locator(".issue-card")).not.toContainText(/permission|åtkomst|kunde inte/);
+  await expect(popup.locator(".issue-sub-issues progress")).toHaveCount(1);
+  await expect(popup.locator(".issue-sub-issues li")).toHaveCount(0);
+  await expect(popup.locator(".sub-issues-loading")).toHaveCount(0);
+  await expect(popup.locator(".issue-parent")).toHaveCount(0);
+  await expect(popup.locator(".issue-card")).not.toContainText(/permission|åtkomst|kunde inte/);
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
   await expect(page.locator(".board-toolbar")).toHaveAttribute("data-busy", "false");
   const beforeRefresh = relationRequests;
   deny = false;

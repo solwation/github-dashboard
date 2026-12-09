@@ -935,6 +935,7 @@ function cardProps(lane: Lane, issue: Issue, showRepository = false) {
     commitRetry: commitRetry.value, recentMove: activity.moved(repo, issue, activityNow.value),
     newComments: activity.newComments(repo, issue, activityNow.value),
     celebrate: recentClosures.value.has(closureKey(repo, issue)),
+    navigationRevision: parentNavigationRevision.value,
   };
 }
 function rowProps(lane: Lane, issue: Issue, showRepository = false) {

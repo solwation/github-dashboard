@@ -71,9 +71,12 @@ for (const [name, width, height, touch] of viewportMatrix) {
       await expect(page.locator(".issue-card .card-open")).toHaveCount(7);
       const firstCard = page.locator(".issue-card").first();
       await firstCard.locator(".card-open").press("Enter");
-      await expect(firstCard.locator(".time-explanation")).toBeVisible();
-      await expect(firstCard.locator(".time-explanation")).toContainText("grov storleksindikator");
-      await firstCard.locator(".card-open").press("Enter");
+      const cardPopup = page.locator(".row-popup");
+      await expect(cardPopup).toBeVisible();
+      await expect(cardPopup.locator(".time-explanation")).toBeVisible();
+      await expect(cardPopup.locator(".time-explanation")).toContainText("grov storleksindikator");
+      await page.keyboard.press("Escape");
+      await expect(cardPopup).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.locator(".swimlane").first().screenshot({ path: testInfo.outputPath(`${name}-cards-split.png`) });
       await boardSplit(page).uncheck();
@@ -103,7 +106,7 @@ for (const [name, width, height, touch] of viewportMatrix) {
       await expect(explanation).toContainText("grov storleksindikator");
       await expect(explanation).toContainText("Tidsestimatet är ungefärligt");
       if (name === "phone-narrow" || name === "desktop-wide")
-        await page.locator(".row-popup .time-explanation, .row-card .time-explanation").screenshot({ path: testInfo.outputPath(`${name}-backlog-explanation.png`) });
+        await page.locator(".row-popup .time-explanation").screenshot({ path: testInfo.outputPath(`${name}-backlog-explanation.png`) });
       await page.getByRole("button", { name: "Stäng", exact: true }).first().click();
 
       if (width === 1000) {

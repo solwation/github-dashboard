@@ -17,8 +17,7 @@ export interface CardPropsResult {
   repository?: string;
   showRepository?: boolean;
   assignedColor?: string;
-  defaultExpanded?: boolean;
-  rowDetails?: boolean;
+  inPopup?: boolean;
   showTimeExplanation?: boolean;
   loadRelations?: (issue: Issue) => Promise<any>;
   relationsRevision?: number;
@@ -26,6 +25,7 @@ export interface CardPropsResult {
   loadComments?: (issue: Issue) => Promise<any>;
   commentsSession?: number;
   commitRetry?: number;
+  navigationRevision?: number;
   recentMove?: any;
   newComments?: number;
   timedOut?: boolean;
@@ -261,13 +261,11 @@ const collapseLabel = computed(() =>
           :class="{ 'repository-selected': lane.repo.full_name === selectedRepository }"
           v-bind="rowProps(lane, issue, showRepository)"
           @read="emit('read', lane.repo.full_name, issue)"
-          v-slot="{ inPopup }"
         >
           <IssueCard
             v-bind="cardProps(lane, issue, showRepository)"
-            :row-details="!inPopup"
+            in-popup
             show-time-explanation
-            :default-expanded="true"
             @read="emit('read', lane.repo.full_name, issue)"
             @parent-select="(repo, num) => emit('parentSelect', repo, num)"
             @child-select="(repo, num) => emit('childSelect', repo, num)"

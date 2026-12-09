@@ -100,7 +100,7 @@ async function setupFixture(page: Page) {
   await expect(page.locator(".issue-row")).toHaveCount(3);
 }
 
-test("expanded list rows place localized comments control below content and omit top duplicate toolbar", async ({ page }, testInfo) => {
+test("list and card popups keep localized comments accessible and open the comments dialog without dismissing the popup", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await setupFixture(page);
 
@@ -108,58 +108,45 @@ test("expanded list rows place localized comments control below content and omit
   const row1 = page.locator(".issue-row", { hasText: "#2" });
   const row2 = page.locator(".issue-row", { hasText: "#3" });
 
-  // 1. Expand row 0 (0 comments, no body, no assignees)
+  // 1. Open row 0 popup (0 comments, no body, no assignees)
   await row0.locator(".row-title").click();
-  const card0 = row0.locator(".row-card");
-  await expect(card0).toBeVisible();
+  await expect(row0.locator(".row-card")).toHaveCount(0);
+  const popup0 = page.getByRole("dialog", { name: "Task with zero comments and missing description", exact: true });
+  await expect(popup0).toBeVisible();
+  await expect(popup0.locator(".empty-description")).toHaveText("Ingen beskrivning har lagts till.");
 
-  // Acceptance criterion 1: No duplicate top toolbar with lone comment icon
-  await expect(card0.locator(".details-toolbar")).toHaveCount(0);
-  // Empty description is shown directly
-  await expect(card0.locator(".empty-description")).toHaveText("Ingen beskrivning har lagts till.");
+  const commentButton0 = popup0.locator(".details-toolbar .comment-count");
+  await expect(commentButton0).toBeVisible();
+  await expect(commentButton0).toHaveAttribute("aria-label", "0 kommentarer");
 
-  // Acceptance criterion 2: Comment control placed after content with icon + text "0 kommentarer"
-  const footerButton0 = card0.locator(".details-footer .comment-count");
-  await expect(footerButton0).toBeVisible();
-  await expect(footerButton0).toHaveClass(/comment-count-text/);
-  await expect(footerButton0.locator(".comment-count-value")).toHaveText("0 kommentarer");
-
-  // Verify footer button geometry is below description
-  const descBox0 = await card0.locator(".empty-description").boundingBox();
-  const footerBox0 = await footerButton0.boundingBox();
-  expect(footerBox0!.y).toBeGreaterThanOrEqual(descBox0!.y + descBox0!.height);
-
-  // Test opening dialog from footer button
-  await footerButton0.click();
+  // Open comments dialog from inside popup
+  await commentButton0.click();
   const dialog0 = page.getByRole("dialog", { name: "Kommentarer för #1", exact: true });
   await expect(dialog0).toBeVisible();
   await expect(dialog0.getByText("Inga kommentarer ännu.")).toBeVisible();
   await dialog0.getByRole("button", { name: "Stäng kommentarer", exact: true }).click();
-  await expect(footerButton0).toBeFocused();
+  await expect(popup0).toBeVisible();
+  await expect(commentButton0).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popup0).toHaveCount(0);
 
-  // 2. Expand row 1 (1 comment, short body)
+  // 2. Open row 1 popup (1 comment, short body)
   await row1.locator(".row-title").click();
-  const card1 = row1.locator(".row-card");
-  await expect(card1).toBeVisible();
-  await expect(card1.locator(".details-toolbar")).toHaveCount(0);
-  await expect(card1.locator(".issue-markdown, .plain-description")).toContainText("Short description text.");
+  const popup1 = page.getByRole("dialog", { name: "Task with exactly one comment and short description", exact: true });
+  await expect(popup1).toBeVisible();
+  await expect(popup1.locator(".issue-markdown, .plain-description")).toContainText("Short description text.");
+  const commentButton1 = popup1.locator(".details-toolbar .comment-count");
+  await expect(commentButton1).toHaveAttribute("aria-label", "1 kommentar");
+  await page.keyboard.press("Escape");
+  await expect(popup1).toHaveCount(0);
 
-  const footerButton1 = card1.locator(".details-footer .comment-count");
-  await expect(footerButton1).toBeVisible();
-  // Acceptance criterion 2: "1 kommentar" in Swedish
-  await expect(footerButton1.locator(".comment-count-value")).toHaveText("1 kommentar");
-
-  // 3. Expand row 2 (5 comments, long body, assignees)
+  // 3. Open row 2 popup (5 comments, long body, assignees)
   await row2.locator(".row-title").click();
-  const card2 = row2.locator(".row-card");
-  await expect(card2).toBeVisible();
-  // Has assignees, so details-toolbar renders assignees, but NOT top comments
-  await expect(card2.locator(".details-toolbar .comment-count")).toHaveCount(0);
-  await expect(card2.locator(".details-toolbar .assignees")).toBeVisible();
-
-  const footerButton2 = card2.locator(".details-footer .comment-count");
-  await expect(footerButton2).toBeVisible();
-  await expect(footerButton2.locator(".comment-count-value")).toHaveText("5 kommentarer");
+  const popup2 = page.getByRole("dialog", { name: "Task with five comments and long description", exact: true });
+  await expect(popup2).toBeVisible();
+  await expect(popup2.locator(".details-toolbar .assignees")).toBeVisible();
+  const commentButton2 = popup2.locator(".details-toolbar .comment-count");
+  await expect(commentButton2).toHaveAttribute("aria-label", "5 kommentarer");
 
   // Screenshot wide desktop light
   await page.screenshot({ path: testInfo.outputPath("expanded-list-desktop-light.png") });
@@ -167,27 +154,40 @@ test("expanded list rows place localized comments control below content and omit
   // 4. Switch theme to dark and screenshot
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   await page.screenshot({ path: testInfo.outputPath("expanded-list-desktop-dark.png") });
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+
+  // Close popup before opening Settings
+  await page.keyboard.press("Escape");
+  await expect(popup2).toHaveCount(0);
 
   // 5. Test English localization
-  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
   await page.getByRole("button", { name: "Inställningar", exact: true }).click();
   await page.locator("#language-preference").selectOption("en");
   await page.keyboard.press("Escape");
 
-  await expect(footerButton0.locator(".comment-count-value")).toHaveText("0 comments");
-  await expect(footerButton1.locator(".comment-count-value")).toHaveText("1 comment");
-  await expect(footerButton2.locator(".comment-count-value")).toHaveText("5 comments");
+  await row0.locator(".row-title").click();
+  await expect(page.getByRole("dialog", { name: "Task with zero comments and missing description", exact: true }).locator(".details-toolbar .comment-count")).toHaveAttribute("aria-label", "0 comments");
+  await page.keyboard.press("Escape");
+
+  await row1.locator(".row-title").click();
+  await expect(page.getByRole("dialog", { name: "Task with exactly one comment and short description", exact: true }).locator(".details-toolbar .comment-count")).toHaveAttribute("aria-label", "1 comment");
+  await page.keyboard.press("Escape");
+
+  await row2.locator(".row-title").click();
+  await expect(page.getByRole("dialog", { name: "Task with five comments and long description", exact: true }).locator(".details-toolbar .comment-count")).toHaveAttribute("aria-label", "5 comments");
   await page.screenshot({ path: testInfo.outputPath("expanded-list-desktop-english.png") });
 
   // 6. Test narrow desktop (1000x900)
   await page.setViewportSize({ width: 1000, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("expanded-list-narrow-desktop.png") });
+  await page.keyboard.press("Escape");
 
-  // 7. Verify Cards view retains top toolbar placement without unintentional moves
+  // 7. Verify Cards view retains top toolbar placement on compact cards and inside the popup
   await page.getByRole("group", { name: "Board view mode", exact: true }).getByRole("button", { name: "Cards", exact: true }).click();
   const firstCard = page.locator(".issue-card").first();
   await expect(firstCard.locator(".details-toolbar .comment-count")).toBeVisible();
-  await expect(firstCard.locator(".details-footer")).toHaveCount(0);
+  await firstCard.locator(".card-open").press("Enter");
+  await expect(page.locator(".row-popup .details-toolbar .comment-count")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("cards-view-preserved.png") });
 });

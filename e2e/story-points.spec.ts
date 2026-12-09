@@ -99,9 +99,11 @@ test("cards and rows show explicit and heuristic sizes without timing history in
     await assertSizes(page.locator(".issue-row"));
     const row = page.locator(".issue-row").filter({ hasText: specs[0]!.title });
     await row.locator(".row-title").click();
-    await expect(row.locator(".row-details-card")).toBeVisible();
+    await expect(row.locator(".row-card")).toHaveCount(0);
+    await expect(page.getByRole("dialog").locator(".issue-points")).toHaveText("4 SP");
     await expect(row.locator(".issue-points")).toHaveCount(1);
-    await row.locator(".row-title").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await openSettings(page);
   await page.getByLabel("Språk", { exact: true }).selectOption("en");

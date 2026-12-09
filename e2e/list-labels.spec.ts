@@ -161,8 +161,16 @@ test.describe("List labels density and overflow (#331)", () => {
     await more.focus();
     await page.keyboard.press("Enter");
 
-    // Pressing Enter on +N expands the row card
-    await expect(firstRow.locator(".row-card")).toBeVisible();
+    // Pressing Enter on +N opens the issue popup with all labels unwrapped
+    const popup = page.getByRole("dialog", { name: "Short title with many labels", exact: true });
+    await expect(popup).toBeVisible();
+    await expect(firstRow.locator(".row-card")).toHaveCount(0);
+    // "documentation" is rendered by the type icon instead of a chip (#197), leaving 12 unwrapped chips.
+    await expect(popup.locator(".row-expanded-labels .label")).toHaveCount(12);
+    await expect(popup.locator(".row-expanded-labels")).toContainText("customer-reported");
+    await page.keyboard.press("Escape");
+    await expect(popup).toHaveCount(0);
+    await expect(more).toBeFocused();
   });
 
   test("dark theme applies tokens to +N chip", async ({ page }) => {

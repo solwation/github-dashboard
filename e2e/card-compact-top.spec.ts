@@ -178,14 +178,17 @@ for (const size of sizes) for (const theme of ["light", "dark"]) {
     await expect(labeled.getByRole("tooltip")).toHaveCount(0);
     const toggle = labeled.locator(".card-open");
     await toggle.focus(); await page.keyboard.press("Enter");
-    await expect(labeled.getByRole("heading", { name: "Task details", exact: true })).toBeVisible();
-    await more.click();
-    await expect(labeled.getByRole("tooltip")).toBeVisible();
+    const popup = page.locator(".row-popup");
+    await expect(popup).toBeVisible();
+    await expect(popup.getByRole("heading", { name: "Task details", exact: true })).toBeVisible();
+    // "documentation" is rendered by the type icon instead of a chip (#197).
+    await expect(popup.locator(".row-expanded-labels .label")).toHaveCount(labels.length - 1);
+    await expect(popup.locator(".row-expanded-labels")).toContainText("touch target audit");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
-    await toggle.focus();
-    await page.keyboard.press("Space");
+    await expect(popup).toHaveCount(0);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toBeFocused();
     await labeled.locator(".comment-count").focus(); await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Kommentarer för #3", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");

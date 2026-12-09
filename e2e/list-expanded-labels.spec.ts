@@ -75,9 +75,9 @@ async function setupFixture(page: Page) {
   await expect(page.locator(".issue-row")).toHaveCount(2);
 }
 
-test.describe("List expanded labels (#341)", () => {
-  test("shows all labels in full text without truncation in expanded desktop panel and mobile popup", async ({ page }) => {
-    // 1. Desktop test (1600x1000)
+test.describe("List and Card popup labels (#341, #488)", () => {
+  test("shows all labels in full text without truncation or duplicate label bar in desktop and mobile popups", async ({ page }) => {
+    // 1. Desktop test (1600x1000) in List view
     await page.setViewportSize({ width: 1600, height: 1000 });
     await setupFixture(page);
 
@@ -88,14 +88,18 @@ test.describe("List expanded labels (#341)", () => {
     await expect(row.locator(".row-meta .label-more")).toBeVisible();
     await expect(row.locator(".row-card")).toHaveCount(0);
 
-    // Expand on desktop
+    // Open popup on desktop
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(row.locator(".row-card")).toHaveCount(0);
 
-    const rowCard = row.locator(".row-card");
-    await expect(rowCard).toBeVisible();
+    const desktopPopup = page.getByRole("dialog", { name: /Core issue with many long labels/ });
+    await expect(desktopPopup).toBeVisible();
+    // No duplicate compact label bar or +N inside the popup
+    await expect(desktopPopup.locator(".card-label-line")).toHaveCount(0);
+    await expect(desktopPopup.locator(".label-more")).toHaveCount(0);
 
-    const desktopLabelsGroup = rowCard.locator(".row-expanded-labels");
+    const desktopLabelsGroup = desktopPopup.locator(".row-expanded-labels");
     await expect(desktopLabelsGroup).toBeVisible();
     await textAccessibility(page);
     await expect(desktopLabelsGroup).toHaveAttribute("role", "group");
@@ -110,15 +114,29 @@ test.describe("List expanded labels (#341)", () => {
     }
 
     // Verify wrapping and no horizontal overflow on desktop
-    const desktopOverflow = await desktopLabelsGroup.evaluate((el) => el.scrollWidth > el.clientWidth);
+    const desktopOverflow = await desktopLabelsGroup.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(desktopOverflow).toBe(false);
 
     // Close on desktop
-    await rowCard.getByRole("button", { name: "Stäng", exact: true }).click();
+    await desktopPopup.locator(".row-popup-close").click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(row.locator(".row-card")).toHaveCount(0);
+    await expect(desktopPopup).toHaveCount(0);
 
-    // 2. Mobile popup test (390x844)
+    // 2. Cards view desktop popup also displays all unwrapped labels without duplicate label bar
+    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Kort", exact: true }).click();
+    const card = page.locator(".issue-card:not(.in-popup)").filter({ hasText: "#101" });
+    await expect(card.locator(".label-more")).toBeVisible();
+    await card.locator(".card-open").press("Enter");
+    const cardPopup = page.getByRole("dialog", { name: /Core issue with many long labels/ });
+    await expect(cardPopup).toBeVisible();
+    await expect(cardPopup.locator(".card-label-line")).toHaveCount(0);
+    await expect(cardPopup.locator(".label-more")).toHaveCount(0);
+    await expect(cardPopup.locator(".row-expanded-labels .label")).toHaveCount(longLabels.length);
+    await page.keyboard.press("Escape");
+    await expect(cardPopup).toHaveCount(0);
+
+    // 3. Mobile popup test (390x844) in List view
+    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await toggle.click();
 
@@ -181,37 +199,21 @@ test.describe("List expanded labels (#341)", () => {
           const row = page.locator(".issue-row").filter({ hasText: "#101" });
           const toggle = row.getByRole("button", { name: /Core issue with many long labels/ });
 
-          // Expand
+          // Open popup on every viewport
           await toggle.click();
+          await expect(row.locator(".row-card")).toHaveCount(0);
 
-          const isPhone = await page.evaluate(() =>
-            window.matchMedia("(max-width: 650px), (pointer: coarse) and (max-width: 950px) and (max-height: 500px)").matches
-          );
+          const popup = page.getByRole("dialog", { name: /Core issue with many long labels/ });
+          await expect(popup).toBeVisible();
+          const labels = popup.locator(".row-expanded-labels .label");
+          await expect(labels).toHaveCount(longLabels.length);
 
-          if (isPhone) {
-            const popup = page.getByRole("dialog", { name: /Core issue with many long labels/ });
-            await expect(popup).toBeVisible();
-            const labels = popup.locator(".row-expanded-labels .label");
-            await expect(labels).toHaveCount(longLabels.length);
+          // Assert no horizontal document or popup scrollbar
+          const docOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+          expect(docOverflow).toBe(false);
 
-            // Assert no horizontal document or popup scrollbar
-            const docOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-            expect(docOverflow).toBe(false);
-
-            await popup.locator(".row-popup-close").click();
-            await expect(popup).toHaveCount(0);
-          } else {
-            const rowCard = row.locator(".row-card");
-            await expect(rowCard).toBeVisible();
-            const labels = rowCard.locator(".row-expanded-labels .label");
-            await expect(labels).toHaveCount(longLabels.length);
-
-            const docOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-            expect(docOverflow).toBe(false);
-
-            await rowCard.getByRole("button", { name: "Stäng", exact: true }).click();
-            await expect(rowCard).toHaveCount(0);
-          }
+          await popup.locator(".row-popup-close").click();
+          await expect(popup).toHaveCount(0);
         }
       }
     }

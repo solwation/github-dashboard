@@ -71,10 +71,10 @@ for (const scenario of [
           await suspect.screenshot({path:info.outputPath(`${mode}-${split?"split":"combined"}.png`)});
           if (mode === "Lista" && split) {
             await suspect.locator(".row-title").click();
-            const detail = scenario.mobile ? page.getByRole("dialog") : suspect.locator(".row-card");
+            const detail = page.getByRole("dialog");
             await expect(detail.locator(".work-inactivity")).toContainText("utan synlig aktivitet");
-            if (scenario.mobile) await page.keyboard.press("Escape");
-            else await suspect.locator(".row-title").click();
+            await page.keyboard.press("Escape");
+            await expect(detail).toHaveCount(0);
           }
         }
       }

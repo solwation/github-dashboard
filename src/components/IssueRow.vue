@@ -2,8 +2,9 @@
 import ProjectIcon from "./ProjectIcon.vue";
 import { estimateLabel } from "../lib/estimates";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
-import { ArrowDown, ArrowUp, Plus, Bug, ChevronDown, CircleCheck, CircleQuestionMark, Clock3, CornerDownRight, FileText, GitMerge, HandHelping, Hourglass, ListTree, MessageCircle, Minus, ShieldAlert, Star, Wrench, X } from "@lucide/vue";
+import { ArrowDown, ArrowUp, Plus, Bug, CircleCheck, CircleQuestionMark, Clock3, CornerDownRight, FileText, GitMerge, HandHelping, Hourglass, ListTree, MessageCircle, Minus, ShieldAlert, Star, Wrench } from "@lucide/vue";
 import IssueComments from "./IssueComments.vue";
+import IssuePopup from "./IssuePopup.vue";
 import IssuePoints from "./IssuePoints.vue";
 import IssueTimeRemaining from "./IssueTimeRemaining.vue";
 import IssueTimeEstimate from "./IssueTimeEstimate.vue";
@@ -24,9 +25,8 @@ const { t, locale } = useLanguage();
 
 /**
  * One compact list row per issue (#127): the card's markers and time label without its details.
- * Desktop/tablet rows expand details in place (#154, #155). Narrow viewports and short touch
- * viewports use compact phone rows and open the full IssueCard in a popup (#155, #236).
- * The media query below matches the compact CSS rules, including landscape phones.
+ * Activating a row opens the full IssueCard in the shared modal popup on all viewports (#488).
+ * Narrow viewports and short touch viewports use the compact phone row summary layout (#236).
  */
 const props = defineProps<{
   issue: Issue;
@@ -57,7 +57,6 @@ const repositoryStyle = computed(() => {
 const row = ref<HTMLElement>();
 const visible = ref(false);
 const toggle = ref<HTMLButtonElement>();
-const popupClose = ref<HTMLButtonElement>();
 const expanded = ref(false);
 const phoneViewport = typeof window === "undefined" ? null : window.matchMedia(
   "(max-width: 650px), (pointer: coarse) and (max-width: 950px) and (max-height: 500px)",
@@ -65,71 +64,34 @@ const phoneViewport = typeof window === "undefined" ? null : window.matchMedia(
 const isPhone = ref(phoneViewport?.matches ?? false);
 const panelId = "issue-row-card-" + useId();
 const titleTextId = "issue-row-title-" + useId();
-let lockedScrollY = 0;
-let lockedBodyStyle = "";
-let inertElements: Array<{ element: HTMLElement; inert: boolean }> = [];
-function lockPage() {
-  lockedScrollY = window.scrollY;
-  lockedBodyStyle = document.body.getAttribute("style") ?? "";
-  document.body.style.position = "fixed";
-  document.body.style.top = `-${lockedScrollY}px`;
-  document.body.style.width = "100%";
-  inertElements = Array.from(document.body.children)
-    .filter((element): element is HTMLElement => element instanceof HTMLElement && !element.classList.contains("row-popup-backdrop"))
-    .map(element => ({ element, inert: element.inert }));
-  inertElements.forEach(({ element }) => { element.inert = true; });
-}
-function unlockPage() {
-  if (!lockedBodyStyle && !inertElements.length) return;
-  if (lockedBodyStyle) document.body.setAttribute("style", lockedBodyStyle);
-  else document.body.removeAttribute("style");
-  inertElements.forEach(({ element, inert }) => { element.inert = inert; });
-  inertElements = [];
-  window.scrollTo(0, lockedScrollY);
-  lockedBodyStyle = "";
-}
+let returnFocusEl: HTMLElement | null = null;
 function syncViewport() {
-  const wasPhone = isPhone.value;
   isPhone.value = phoneViewport?.matches ?? false;
-  if (wasPhone && !isPhone.value && expanded.value) {
-    expanded.value = false;
-    unlockPage();
-    void nextTick(() => toggle.value?.focus({ preventScroll: true }));
-  }
 }
-function setExpanded(value: boolean, refocus = false) {
-  syncViewport();
-  expanded.value = value;
+function setExpanded(value: boolean, refocus = false, trigger?: HTMLElement | null) {
   if (value) {
+    returnFocusEl = trigger ?? toggle.value ?? null;
+    expanded.value = true;
     emit("read");
-    if (isPhone.value) void nextTick(() => { lockPage(); popupClose.value?.focus(); });
-  } else if (isPhone.value) {
-    unlockPage();
+    return;
   }
-  if (refocus) void nextTick(() => toggle.value?.focus({ preventScroll: true }));
+  expanded.value = false;
+  if (refocus) {
+    const target = returnFocusEl?.isConnected ? returnFocusEl : toggle.value;
+    void nextTick(() => target?.focus({ preventScroll: true }));
+  }
+  returnFocusEl = null;
 }
 watch(() => props.navigationRevision, () => {
-  if (expanded.value && isPhone.value) setExpanded(false);
+  if (expanded.value) setExpanded(false);
 });
-function onKeydown(event: KeyboardEvent) {
-  if (!expanded.value || !isPhone.value) return;
-  if (event.key === "Tab") {
-    const popup = document.getElementById(panelId);
-    const controls = popup ? Array.from(popup.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(el => el.offsetParent !== null) : [];
-    if (!controls.length) { event.preventDefault(); popupClose.value?.focus(); return; }
-    if (event.shiftKey && (document.activeElement === controls[0] || !popup?.contains(document.activeElement))) { event.preventDefault(); controls.at(-1)?.focus(); }
-    else if (!event.shiftKey && (document.activeElement === controls.at(-1) || !popup?.contains(document.activeElement))) { event.preventDefault(); controls[0]?.focus(); }
-  }
-  if (event.key === "Escape" && !event.defaultPrevented) {
-    event.preventDefault();
-    setExpanded(false, true);
-  }
-}
-/** Pointer taps anywhere on the row's empty areas toggle too; links and buttons keep their own action. */
+/** Pointer taps anywhere on the row's non-interactive areas open the popup; links, buttons and text selections do not. */
 function rowClick(event: MouseEvent) {
-  const target = event.target as Element | null;
-  if (target?.closest("a, button, .row-card, .row-popup-backdrop")) return;
-  setExpanded(!expanded.value);
+  if (event.defaultPrevented || event.button !== 0) return;
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest('a, button, input, select, textarea, summary, [role="button"], [role="link"], [contenteditable]:not([contenteditable="false"]), .row-popup-backdrop')) return;
+  if (window.getSelection()?.toString()) return;
+  setExpanded(true);
 }
 let observer: IntersectionObserver | undefined;
 const labelsContainer = ref<HTMLElement>();
@@ -138,7 +100,6 @@ let labelsObserver: ResizeObserver | undefined;
 onMounted(() => {
   syncViewport();
   phoneViewport?.addEventListener("change", syncViewport);
-  window.addEventListener("keydown", onKeydown);
   if (labelsContainer.value) {
     // ResizeObserver delivers the initial size after layout. Reading clientWidth for every
     // freshly mounted row interleaves DOM writes and forced layouts on large boards (#360).
@@ -157,9 +118,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   labelsObserver?.disconnect();
-  unlockPage();
   phoneViewport?.removeEventListener("change", syncViewport);
-  window.removeEventListener("keydown", onKeydown);
   observer?.disconnect();
 });
 const col = computed(() => column(props.issue, props.rules));
@@ -220,7 +179,7 @@ const partitionedLabels = computed(() => {
 
   const avail = labelsWidth.value;
   if (!avail) {
-    const limit = expanded.value && !isPhone.value ? 4 : 2;
+    const limit = 2;
     return {
       visible: list.slice(0, limit),
       hidden: list.slice(limit),
@@ -327,10 +286,11 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
       class="row-title"
       :aria-expanded="expanded"
       :aria-controls="panelId"
+      aria-haspopup="dialog"
       :title="issue.title"
       @click="setExpanded(!expanded)"
-      ><IssueWorkActivity :issue="issue" :rules="rules" :now="now" compact /><span :id="titleTextId" class="row-title-text">{{ issue.title }}</span><ChevronDown :size="13" aria-hidden="true" class="row-chevron"
-    /></button>
+      ><IssueWorkActivity :issue="issue" :rules="rules" :now="now" compact /><span :id="titleTextId" class="row-title-text">{{ issue.title }}</span
+    ></button>
     </span>
     <span class="row-points"><IssuePoints :issue="issue" :repository="repository" :in-progress="col === 'progress'" :active="visible" /></span>
     <span v-if="isPhone" class="row-mobile-summary">
@@ -382,7 +342,7 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
       </span>
       <span ref="labelsContainer" class="row-labels"><span v-for="label in visibleLabels" :key="label.name" class="label" :title="label.name"
         ><i :style="{ background: '#' + label.color }" /><span class="label-text">{{ label.name }}</span></span
-      ><button v-if="hiddenLabels.length > 0" type="button" class="label label-more" :title="hiddenLabelsTitle" :aria-label="hiddenLabelsAria" @click.stop="setExpanded(true)"
+      ><button v-if="hiddenLabels.length > 0" type="button" class="label label-more" :title="hiddenLabelsTitle" :aria-label="hiddenLabelsAria" @click.stop="setExpanded(true, false, $event.currentTarget as HTMLElement)"
         >+{{ hiddenLabels.length }}</button></span>
       <span class="row-activity"><span class="row-slot row-slot-movement"><button v-if="recentMove" type="button" class="row-marker row-movement-marker" @click="emit('read')"
         :aria-label="recentMove === 'created' ? t('Nyligen skapat i Backlog. Markera som läst') : t('Nyligen flyttad. Markera som läst')"
@@ -418,47 +378,9 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
       <IssueTimeEstimate v-else :issue="issue" :repository="repository" :active="visible" />
     </span>
     </span>
-    <div v-if="expanded && !isPhone" :id="panelId" class="row-card">
-      <div v-if="allLabels.length" class="row-expanded-labels" role="group" :aria-label="t('Labels')">
-        <span
-          v-for="label in allLabels"
-          :key="label.name"
-          class="label"
-        >
-          <i :style="{ background: '#' + label.color }" aria-hidden="true" />
-          <span class="label-text">{{ label.name }}</span>
-        </span>
-      </div>
-      <slot :in-popup="false" />
-      <button type="button" class="row-close" @click="setExpanded(false, true)"><X :size="13" aria-hidden="true" />{{ t("Stäng") }}</button>
-    </div>
-    <Teleport to="body">
-      <div v-if="expanded && isPhone" class="modal-backdrop row-popup-backdrop" @click.self="setExpanded(false, true)">
-        <div :id="panelId" class="row-popup" role="dialog" aria-modal="true" :aria-label="issue.title">
-          <button
-            ref="popupClose"
-            type="button"
-            class="row-popup-close"
-            :aria-label="t('Stäng')"
-            :title="t('Stäng')"
-            @click="setExpanded(false, true)"
-          >
-            <X :size="20" aria-hidden="true" />
-          </button>
-          <div v-if="allLabels.length" class="row-expanded-labels row-popup-labels" role="group" :aria-label="t('Labels')">
-            <span
-              v-for="label in allLabels"
-              :key="label.name"
-              class="label"
-            >
-              <i :style="{ background: '#' + label.color }" aria-hidden="true" />
-              <span class="label-text">{{ label.name }}</span>
-            </span>
-          </div>
-          <slot :in-popup="true" />
-        </div>
-      </div>
-    </Teleport>
+    <IssuePopup :open="expanded" :panel-id="panelId" :title="issue.title" @close="setExpanded(false, $event)">
+      <slot />
+    </IssuePopup>
   </li>
 </template>
 

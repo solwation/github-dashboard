@@ -6,7 +6,7 @@ const stamp = new Date(Date.now() - 86_400_000).toISOString();
 const noPageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
-test("desktop expands row details in place with open description while phone opens the full card in a popup", async ({ page, context }) => {
+test("cards and list rows always open full issue details in a centered popup on desktop, tablet and phone", async ({ page, context }) => {
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   const relationRequests: number[] = [];
   await context.route("https://github.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>GitHub stub</title>" }));
@@ -43,63 +43,71 @@ test("desktop expands row details in place with open description while phone ope
       await viewMode.getByRole("button", { name: mode, exact: true }).click();
       expect(await noPageScroll(page)).toBe(true);
       if (mode === "Lista") await expect(page.locator(".issue-row")).toHaveCount(4);
-      else await expect(page.locator(".issue-card").filter({ hasNot: page.locator(".row-details-card") })).toHaveCount(4);
+      else await expect(page.locator(".issue-card")).toHaveCount(4);
       await page.screenshot({ path: test.info().outputPath(`${mode}-${width}x${height}.png`) });
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await viewMode.getByRole("button", { name: "Lista", exact: true }).click();
   const alpha = page.locator("#repo-1");
   await expect(alpha.locator(".issue-row")).toHaveCount(2);
   const popups: string[] = []; context.on("page", popup => popups.push(popup.url()));
-  // Rows load no card data until expanded (card view had loaded relations before the switch).
+  // Rows load no card data until opened (card view had loaded relations before the switch).
   relationRequests.length = 0;
   await page.waitForTimeout(300);
   expect(relationRequests).toEqual([]);
 
   const toggle = alpha.getByRole("button", { name: "alpha task 2", exact: true });
   const row2 = alpha.locator(".issue-row").filter({ has: page.getByRole("button", { name: "alpha task 2", exact: true }) });
+  const row2HeightBefore = (await row2.boundingBox())!.height;
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(toggle).toBeFocused();
+  // #488: desktop list rows open a centered modal popup instead of expanding inline.
+  await expect(row2.locator(".row-card")).toHaveCount(0);
+  expect(Math.abs((await row2.boundingBox())!.height - row2HeightBefore)).toBeLessThanOrEqual(1);
   const panel = page.locator("#" + await toggle.getAttribute("aria-controls"));
   await expect(panel).toBeVisible();
-  // #155: on desktop the row keeps its header columns and shows all details with description already expanded, without a nested bordered card header.
+  await expect(panel).toHaveAttribute("role", "dialog");
+  await expect(panel).toHaveAttribute("aria-modal", "true");
+  await expect(panel).toHaveAttribute("aria-label", "alpha task 2");
   // #199: the type label is shown as the row icon instead of a chip.
   await expect(row2.locator(".row-meta .label")).toHaveCount(0);
   await expect(row2.locator(".type-circle")).toHaveAttribute("title", /^Typ: /);
   await expect(row2.locator(".row-time")).toBeVisible();
-  const detailsCard = panel.locator(".issue-card.row-details-card");
-  await expect(detailsCard).toBeVisible();
-  await expect(detailsCard.locator(".card-top")).toHaveCount(0);
+  const popupCardDesktop = panel.locator(".issue-card");
+  await expect(popupCardDesktop).toBeVisible();
+  await expect(popupCardDesktop.locator(".card-open")).toHaveCount(0);
   // The parent opens inside the dashboard (parent navigation), so it is a button rather than a GitHub link.
-  await expect(detailsCard.getByRole("button", { name: /Parent plan/ })).toBeVisible();
-  await expect(detailsCard.getByText("Description of alpha task 2")).toBeVisible();
-  // #163: on desktop, expanded list rows hide the redundant "Visa mindre" toggle button while keeping comments visible
-  await expect(detailsCard.locator(".details-toggle")).toHaveCount(0);
-  await expect(detailsCard.locator(".comment-count")).toBeVisible();
-
-  // Several rows may be open on desktop; tapping a row's empty area toggles it too.
-  const first = alpha.getByRole("button", { name: "alpha task 1", exact: true });
-  await alpha.locator(".issue-row").filter({ has: page.getByRole("button", { name: "alpha task 1", exact: true }) }).locator(".row-time").click();
-  await expect(first).toHaveAttribute("aria-expanded", "true");
-  await expect(alpha.locator(".issue-row .row-details-card")).toHaveCount(2);
-  // Stäng collapses and returns focus to the row; tapping the header row collapses too.
-  await panel.getByRole("button", { name: "Stäng", exact: true }).click();
+  await expect(popupCardDesktop.getByRole("button", { name: /Parent plan/ })).toBeVisible();
+  await expect(popupCardDesktop.getByText("Description of alpha task 2")).toBeVisible();
+  await expect(popupCardDesktop.locator(".comment-count")).toBeVisible();
+  const desktopCloseBtn = panel.locator(".row-popup-close");
+  await expect(desktopCloseBtn).toBeFocused();
+  await desktopCloseBtn.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(panel).toHaveCount(0);
   await expect(toggle).toBeFocused();
-  await first.click();
+
+  // Tapping a row's non-interactive area opens its popup too.
+  const first = alpha.getByRole("button", { name: "alpha task 1", exact: true });
+  await alpha.locator(".issue-row").filter({ has: page.getByRole("button", { name: "alpha task 1", exact: true }) }).locator(".row-time").click();
+  await expect(first).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("dialog", { name: "alpha task 1", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(first).toHaveAttribute("aria-expanded", "false");
-  // Keyboard: Space and Enter toggle the row button.
+  await expect(first).toBeFocused();
+
+  // Keyboard: Space opens the popup, Escape closes it and restores focus.
   await toggle.focus(); await page.keyboard.press("Space");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "alpha task 2", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
   expect(popups).toEqual([]);
 
-  // The separate GitHub link opens a new tab and does not expand the row.
+  // The separate GitHub link opens a new tab and does not open the popup.
   const link = alpha.getByRole("link", { name: "Öppna #2 på GitHub", exact: true });
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("href", "https://github.com/sample/alpha/issues/2");
@@ -110,34 +118,37 @@ test("desktop expands row details in place with open description while phone ope
   await expect.poll(async () => (await popup).url()).toBe("https://github.com/sample/alpha/issues/2");
   await (await popup).close();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // Combined board on desktop & tablet: keeps the repository badge on the row and expands details with open description.
+  // Cards view on desktop opens the same centered modal popup while keeping the board card compact.
+  await viewMode.getByRole("button", { name: "Kort", exact: true }).click();
+  const alphaCard1 = alpha.locator(".issue-card").filter({ has: page.locator(".issue-title").filter({ hasText: "alpha task 1" }) });
+  const cardHeightBefore = (await alphaCard1.boundingBox())!.height;
+  await alphaCard1.locator(".issue-title").click();
+  const cardDialog = page.getByRole("dialog", { name: "alpha task 1", exact: true });
+  await expect(cardDialog).toBeVisible();
+  await expect(alphaCard1.locator(".details-panel")).toHaveCount(0);
+  expect(Math.abs((await alphaCard1.boundingBox())!.height - cardHeightBefore)).toBeLessThanOrEqual(1);
+  await expect(cardDialog.locator(".issue-card .card-open")).toHaveCount(0);
+  await expect(cardDialog.locator(".issue-markdown")).toContainText("Description of alpha task 1");
+  const cardDialogBox = (await cardDialog.boundingBox())!;
+  expect(cardDialogBox.width).toBeLessThanOrEqual(681);
+  expect(Math.abs(cardDialogBox.x - (1280 - cardDialogBox.x - cardDialogBox.width))).toBeLessThanOrEqual(2);
+  await page.keyboard.press("Escape");
+  await expect(cardDialog).toHaveCount(0);
+  await expect(alphaCard1.locator(".card-open")).toBeFocused();
+
+  // Combined board across desktop, tablet and phone viewports in light and dark themes.
+  await viewMode.getByRole("button", { name: "Lista", exact: true }).click();
   await boardSplit(page).uncheck();
   const board = page.locator(".combined-board");
   await expect(board.locator(".issue-row")).toHaveCount(4);
   const beta = board.getByRole("button", { name: "beta task 1", exact: true });
-  await beta.click();
-  await expect(beta).toHaveAttribute("aria-expanded", "true");
   const betaRow = board.locator(".issue-row").filter({ has: page.getByRole("button", { name: "beta task 1", exact: true }) });
-  await expect(betaRow.locator(".row-repository")).toHaveAttribute("title", "sample/beta");
-  await expect(betaRow.getByText("Description of beta task 1")).toBeVisible();
-  await expect(betaRow.getByRole("link", { name: "Öppna #1 på GitHub", exact: true })).toHaveAttribute("href", "https://github.com/sample/beta/issues/1");
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    for (const width of [768, 1280, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      expect(await noPageScroll(page)).toBe(true);
-      const [rowBox, cardBox] = await Promise.all([betaRow.boundingBox(), betaRow.locator(".issue-card").boundingBox()]);
-      expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
-    }
-  }
-  await beta.click();
-  await expect(beta).toHaveAttribute("aria-expanded", "false");
 
-  // #155: on phones (<= 650px), tapping a row opens a popup dialog showing the full card identical to card view.
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+    for (const [width, height] of [[1440, 900], [1000, 900], [768, 900], [320, 568], [390, 844], [844, 390]]) {
       await page.setViewportSize({ width, height });
       if (width === 390) await page.evaluate(() => window.scrollTo(0, 400));
       const listScrollY = await page.evaluate(() => window.scrollY);
@@ -146,8 +157,9 @@ test("desktop expands row details in place with open description while phone ope
       await expect(betaRow.locator(".row-card")).toHaveCount(0);
       const dialog = page.getByRole("dialog", { name: "beta task 1", exact: true });
       await expect(dialog).toBeVisible();
-      const popupCard = dialog.locator(".issue-card:not(.row-details-card)");
+      const popupCard = dialog.locator(".issue-card");
       await expect(popupCard).toBeVisible();
+      await expect(popupCard.locator(".card-open")).toHaveCount(0);
       await expect(popupCard.locator(".card-repository")).toHaveAttribute("title", "sample/beta");
       await expect(popupCard.getByRole("link", { name: "Öppna #1 på GitHub", exact: true })).toHaveAttribute("href", "https://github.com/sample/beta/issues/1");
       // #197: the enhancement label is shown by the type icon instead of a chip.
@@ -156,14 +168,14 @@ test("desktop expands row details in place with open description while phone ope
       // Opening a list row is an explicit request for details: Markdown is rendered immediately.
       await expect(popupCard.locator(".issue-markdown")).toContainText("Description of beta task 1");
       await expect(popupCard.locator(".issue-markdown")).toContainText("Long paragraph 50 keeps scrolling content below the dialog header.");
-      await expect(popupCard.locator(".card-open")).toHaveAttribute("aria-expanded", "true");
       expect(await noPageScroll(page)).toBe(true);
 
-      // #159: on mobile, close is an X button in the top-right corner inside the card, no separate button below.
+      // Sticky X button in the top-right corner, 44x44px, never overlaps header metadata.
       await expect(dialog.locator(".row-close")).toHaveCount(0);
       const closeBtn = dialog.locator(".row-popup-close");
       await expect(closeBtn).toBeVisible();
       await expect(closeBtn).toHaveAttribute("aria-label", "Stäng");
+      await expect(closeBtn).toHaveAttribute("title", "Stäng");
       const [closeBox, cardBox, repoBox] = await Promise.all([
         closeBtn.boundingBox(),
         popupCard.boundingBox(),
@@ -177,26 +189,28 @@ test("desktop expands row details in place with open description while phone ope
       await dialog.evaluate(element => { element.scrollTop = element.scrollHeight; });
       await expect(closeBtn).toBeInViewport();
       expect(await dialog.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
-      await page.screenshot({ path: test.info().outputPath(`popup-${width}x${height}.png`) });
-      if (width === 390) {
+      await page.screenshot({ path: test.info().outputPath(`popup-${scheme}-${width}x${height}.png`) });
+      if (width === 390 || width === 1440) {
         expect(await page.locator("#app").evaluate(element => (element as HTMLElement).inert)).toBe(true);
         expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe("fixed");
         const lockedScrollY = await page.evaluate(() => window.scrollY);
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         expect(await page.evaluate(() => window.scrollY)).toBe(lockedScrollY);
-        await page.setViewportSize({ width: 844, height: 390 });
-        await expect(dialog).toBeVisible();
-        await expect(closeBtn).toBeInViewport();
-        await page.setViewportSize({ width, height });
+        if (width === 390) {
+          await page.setViewportSize({ width: 844, height: 390 });
+          await expect(dialog).toBeVisible();
+          await expect(closeBtn).toBeInViewport();
+          await page.setViewportSize({ width, height });
+        }
         await closeBtn.focus(); await page.keyboard.press("Shift+Tab");
         expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
         await closeBtn.focus(); await page.keyboard.press("Tab");
         expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
       }
 
-      if (width === 320) {
+      if (width === 320 || width === 1440) {
         await page.keyboard.press("Escape");
-      } else if (width === 390) {
+      } else if (width === 390 || width === 1000) {
         await page.locator(".row-popup-backdrop").click({ position: { x: 4, y: 4 } });
       } else {
         await dialog.getByRole("button", { name: "Stäng", exact: true }).click();
