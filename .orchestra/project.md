@@ -81,7 +81,9 @@ worker count. Compute `free_cores = nproc - max(0, load1 - own load)` and
 issue while startable work exists. A browser-suite worker costs 2 cores and 2 GiB.
 Available tool slots and independent work may lower capacity; reserve resources for
 the conductor and browsers rather than filling all slots automatically. This measured
-value is the ceiling for the core's [dynamic capacity](shared/ORCHESTRA.md#choose-the-smallest-useful-team):
+value is the ceiling for the core's [dynamic capacity](shared/ORCHESTRA.md#choose-the-smallest-useful-team)
+(including optional whole-machine checks with
+[`scripts/capacity.py`](shared/scripts/capacity.py) using that ceiling):
 throttle below it on rate limits, resource pressure or waiting `integration-ready`
 handoffs, and integrate those handoffs before dispatching new workers.
 
@@ -236,8 +238,11 @@ Only after the final work is solved, published, verified and reviewed without fi
 start the 60-minute idle watch. This project-specific trigger overrides the shared
 core's simpler last-resolution default. Poll the complete paginated queue about every
 60 seconds, with interruptible waits ≤60 seconds. Wait mechanism: the runtime's own
-interruptible wait (in interactive Claude Code a background timer or Monitor; elsewhere
-the client's equivalent), never a scheduled job. A runtime that cannot wait (one-shot or
+interruptible wait — including a background
+[queue waiter](shared/scripts/wait-queue.py) polling on the 60-second interval and
+waking the conductor only on a change, deadline or repeated fetch failures (in
+interactive Claude Code a background command/timer or Monitor; elsewhere the client's
+equivalent), never a scheduled job. A runtime that cannot wait (one-shot or
 non-interactive runs such as `claude -p`) finishes as a bounded pass and states that no
 poll or idle watch ran. New user input steers the active task;
 new or review-triggered work resumes ordinary scope/priority/claim/capacity checks.
@@ -252,8 +257,8 @@ Report real remaining blockers; do not close unfinished work.
 
 ## Shared version and maintenance
 
-Imported as `.orchestra/shared` with Git subtree `--squash`: **v0.15.5**,
-commit **8e8c6f560b07102c03d8a8e0fb7a983f9a3e3c4a** from
+Imported as `.orchestra/shared` with Git subtree `--squash`: **v0.17.1**,
+commit **15efb27be2d46d47dc684ac7dd83a42cc43d7ef8** from
 [dirigenten-och-orkestern](https://github.com/solwation/dirigenten-och-orkestern).
 Follow its [installation/update guide](shared/INSTALL.md) and [contribution guide](shared/CONTRIBUTING.md). Keep project policy outside
 the subtree, improve generic behavior in the shared repository, and adopt
