@@ -86,3 +86,25 @@ test("keyboard reaches filters inside the focus trap and in list mode the row po
   await expect(dialog(page).getByRole("button", { name: "Öppna #1 i sample/alpha" })).toBeFocused();
   await page.keyboard.press("Escape"); await expect(page.locator(".event-history-toggle")).toBeFocused();
 });
+test("rows stay compact on desktop and stack on a phone (#491)", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page);
+  await page.locator(".event-history-toggle").click();
+  await expect(items(page)).toHaveCount(5);
+  expect((await dialog(page).boundingBox())!.width).toBeGreaterThan(1000);
+  const row = items(page).nth(4), open = row.getByRole("button", { name: "Öppna #1 i sample/alpha" });
+  const rowBox = (await row.boundingBox())!, openBox = (await open.boundingBox())!, text = (await row.locator("p").boundingBox())!;
+  // One meta line plus the message, with the open button beside the text rather than below it.
+  expect(rowBox.height).toBeLessThan(72);
+  expect(openBox.x).toBeGreaterThan(text.x + text.width - 1);
+  // Filters share one row on desktop.
+  const filterTops = await dialog(page).locator(".event-filters > label").evaluateAll(labels => labels.map(label => Math.round(label.getBoundingClientRect().top)));
+  expect(new Set(filterTops).size).toBe(1);
+  if (evidence) { await mkdir(evidence, { recursive: true }); await page.screenshot({ path: `${evidence}/compact-desktop.png` }); }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phoneRow = (await row.boundingBox())!, phoneOpen = (await open.boundingBox())!;
+  expect(phoneOpen.y).toBeGreaterThan(phoneRow.y + 20);
+  expect(phoneOpen.x + phoneOpen.width).toBeLessThanOrEqual(390);
+  if (evidence) await page.screenshot({ path: `${evidence}/compact-phone.png` });
+});

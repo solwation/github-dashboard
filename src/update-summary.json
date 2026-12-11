@@ -1,10 +1,10 @@
 {
-  "baseCommit": "a59bc84ddc0635293be8da8762e30911c314072e",
+  "baseCommit": "32e96bfd6ef7e4272d69eea21503b77b4f39e201",
   "summary": {
-    "sv": "Händelsehistoriken är interaktiv: händelser färgkodas per kategori, kan filtreras och issues öppnas direkt med ett klick.",
-    "en": "The event history is interactive: events are colour-coded by category, can be filtered, and issues open directly with one click."
+    "sv": "Händelsehistoriken är bredare och mer kompakt: varje händelse tar två rader och filtren ryms på en rad.",
+    "en": "The event history is wider and more compact: each event takes two lines and the filters fit on one row."
   },
   "issues": [
-    490
+    491
   ]
 }
