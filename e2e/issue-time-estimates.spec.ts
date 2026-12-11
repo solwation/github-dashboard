@@ -107,9 +107,13 @@ test("individual timing follows repository history in cards, rows, combined view
     }
     await expect(row.getByRole("progressbar")).toHaveCount(0);
     await row.screenshot({ path: testInfo.outputPath("list-desktop.png") });
+    // Since #488 a row opens the shared modal popup instead of expanding in place.
     await row.locator(".row-title").click();
-    await expect(row.locator(".issue-points")).toHaveCount(1);
-    await row.locator(".row-title").click();
+    const popup = page.getByRole("dialog");
+    await expect(popup.locator(".issue-points")).toHaveCount(1);
+    await expect(popup.locator(".issue-points")).toHaveAttribute("title", /Uppskattad tid kvar: ≈ 15 min/);
+    await page.keyboard.press("Escape");
+    await expect(popup).toHaveCount(0);
   }
   await mode.getByRole("button", { name: "Kort", exact: true }).click();
   await expect(badge(page, ".issue-card", 5)).toHaveAttribute("title", /Uppskattad tid kvar: ≈ 15 min/);
