@@ -1,10 +1,10 @@
 {
-  "baseCommit": "97ad20cc44f4562397f0f8e84133cbdd50e36dc8",
+  "baseCommit": "a59bc84ddc0635293be8da8762e30911c314072e",
   "summary": {
-    "sv": "Ärendekort och listrader öppnas nu alltid i en centrerad popup i stället för att expandera inline.",
-    "en": "Issue cards and list rows now always open in a centered popup dialog instead of expanding inline."
+    "sv": "Händelsehistoriken är interaktiv: händelser färgkodas per kategori, kan filtreras och issues öppnas direkt med ett klick.",
+    "en": "The event history is interactive: events are colour-coded by category, can be filtered, and issues open directly with one click."
   },
   "issues": [
-    488
+    490
   ]
 }
