@@ -46,11 +46,12 @@
       },
       {
         "text": {
-          "sv": "Issue-popupen stängs inte längre när du markerar text och släpper musknappen utanför rutan.",
-          "en": "The issue popup no longer closes when you select text and release the mouse button outside it."
+          "sv": "Issue-popupen stängs inte längre när du markerar text och släpper musknappen utanför rutan, och stängda popuper belastar inte längre tangentbordet eller skärmläsare.",
+          "en": "The issue popup no longer closes when you select text and release the mouse button outside it, and closed popups no longer burden the keyboard or screen readers."
         },
         "issues": [
-          497
+          497,
+          498
         ]
       }
     ]

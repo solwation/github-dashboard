@@ -25,10 +25,13 @@ test("a drag from the issue popup panel to the backdrop keeps it open; a backdro
   const viewMode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
   for (const mode of ["Kort", "Lista"] as const) {
     await viewMode.getByRole("button", { name: mode, exact: true }).click();
+    const opener = (mode === "Kort" ? page.locator("button.card-open") : page.locator('button.row-title[aria-haspopup="dialog"]')).first();
+    await expect(opener).not.toHaveAttribute("aria-controls", /.*/);
     if (mode === "Kort") await page.locator(".issue-card .issue-title").first().click();
     else await page.getByRole("button", { name: "alpha task 1", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: /alpha task 1/ });
     await expect(dialog).toBeVisible();
+    await expect(opener).toHaveAttribute("aria-controls", /.+/);
     const panel = (await dialog.boundingBox())!;
     // Press inside the panel, release over the backdrop: a text selection drag.
     await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
@@ -39,5 +42,6 @@ test("a drag from the issue popup panel to the backdrop keeps it open; a backdro
     // Press and release on the backdrop closes.
     await page.locator(".row-popup-backdrop").click({ position: { x: 4, y: 4 } });
     await expect(dialog).toHaveCount(0);
+    await expect(opener).not.toHaveAttribute("aria-controls", /.*/);
   }
 });

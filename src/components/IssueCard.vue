@@ -299,7 +299,7 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
     <!-- A separate native control keeps nested links/buttons out of its accessibility subtree. -->
     <button v-if="!inPopup" ref="openButton" type="button" class="card-open"
       :aria-label="descriptionLabel" :title="descriptionLabel"
-      :aria-expanded="popupOpen" :aria-controls="popupPanelId" aria-haspopup="dialog"
+      :aria-expanded="popupOpen" :aria-controls="popupOpen ? popupPanelId : undefined" aria-haspopup="dialog"
       @click="openPopup" />
     <button v-if="recentMove" class="movement-marker" @click="emit('read')"
       :aria-label="recentMove === 'created' ? t('Nyligen skapat i Backlog. Markera som läst') : t('Nyligen flyttad. Markera som läst')">

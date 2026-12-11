@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { X } from "@lucide/vue";
 import { useLanguage } from "../lib/i18n";
 
@@ -86,12 +86,14 @@ watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      window.addEventListener("keydown", onKeydown);
       void nextTick(() => {
         if (!props.open) return;
         lockPage();
         closeButton.value?.focus();
       });
     } else {
+      window.removeEventListener("keydown", onKeydown);
       unlockPage();
     }
   },
@@ -109,10 +111,6 @@ function onBackdropClick(event: MouseEvent) {
   pressedOnBackdrop = false;
   if (closeIt) emit("close", true);
 }
-
-onMounted(() => {
-  window.addEventListener("keydown", onKeydown);
-});
 
 onBeforeUnmount(() => {
   unlockPage();
