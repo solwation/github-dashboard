@@ -67,6 +67,15 @@
   --timeout-bg: #fff1f2;
   --timeout-text: #9f1c2a;
   --on-timeout: #fff;
+  /* Time progress fill behind In progress cards and rows (#493): calm → red → dark red at timeout,
+     painted translucent at --time-progress-strength so text keeps AA contrast. */
+  --time-progress-calm: #2f7f8a;
+  --time-progress-hot: #c8323c;
+  --time-progress-dark: #7a1020;
+  --time-progress-strength: 9%;
+  /* Remaining and overdue time on In progress cards/rows, dark enough to stay AA over the fill (#493). */
+  --overdue-text: #805500;
+  --remaining-text: #0f6b5a;
   --marker-move-bg: #dcecff;
   --marker-move-text: #175b96;
   --marker-created-bg: #d8efde;
@@ -2213,6 +2222,12 @@ button.lane-sync.syncing { cursor: progress; }
   --timeout-bg: #33191d;
   --timeout-text: var(--accent-red);
   --on-timeout: #2a0d11;
+  --time-progress-calm: #2f7f8a;
+  --time-progress-hot: #c8323c;
+  --time-progress-dark: #8f1426;
+  --time-progress-strength: 18%;
+  --overdue-text: #f3c66f;
+  --remaining-text: var(--green);
   --marker-move-bg: #1d3a5a;
   --marker-move-text: #a9cdf5;
   --marker-created-bg: #1d4532;
@@ -2396,6 +2411,16 @@ button.lane-sync.syncing { cursor: progress; }
 :root[data-theme="dark"] .issue-row.unread-move { border-color: var(--unread-move-border); background: var(--unread-move-bg); }
 :root[data-theme="dark"] .issue-row.unread-created { border-color: var(--unread-created-border); background: var(--unread-created-bg); }
 :root[data-theme="dark"] .issue-row.issue-timeout { border-color: var(--timeout-border); background: var(--timeout-bg); }
+/* Time progress (#493): a left-to-right fill over the card or row's own background colour (timeout,
+   unread). The selectors outrank the themed background shorthands so the image survives them. */
+html:root :is(.issue-card, .issue-row).time-progress,
+html:root[data-theme="dark"] :is(.issue-card, .issue-row).time-progress {
+  --time-progress-tone: color-mix(in oklab, var(--time-progress-dark) var(--time-progress-depth, 0%),
+    color-mix(in oklab, var(--time-progress-hot) var(--time-progress-warmth, 0%), var(--time-progress-calm)));
+  --time-progress-fill: color-mix(in srgb, var(--time-progress-tone) var(--time-progress-strength), transparent);
+  background-image: linear-gradient(to right, var(--time-progress-fill) calc(var(--time-progress, 0) * 100%),
+    transparent calc(var(--time-progress, 0) * 100%));
+}
 :root[data-theme="dark"] .issue-row.just-closed { animation-name: row-closed-glow-dark; }
 @keyframes row-closed-glow-dark {
   0%, 25% { border-color: #4fae78; background: #173a2b; }
@@ -3072,8 +3097,8 @@ a.sidebar-repository:focus-visible {
 .issue-points { display: inline-flex; align-items: center; flex-shrink: 0; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--green) 10%, var(--surface)); color: var(--green); font-size: 10px; font-weight: 650; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* The estimate is elapsed time against historical duration, never measured task completion (#213). */
-.issue-time-remaining { flex: 0 0 auto; color: var(--green); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.issue-time-remaining.overdue { color: #946300; }
+.issue-time-remaining { flex: 0 0 auto; color: var(--remaining-text); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.issue-time-remaining.overdue { color: var(--overdue-text); }
 /* Centre the inline label itself; a line box around its inline-flex raised overtime on phones (#480). */
 .issue-time-remaining:not(.issue-time-progress) { display: inline-flex; align-items: center; }
 .issue-time-progress { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 108px; max-width: 100%; text-align: right; }
@@ -3087,7 +3112,6 @@ a.sidebar-repository:focus-visible {
 .card-bottom > .issue-time-progress { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 .row-time { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 10px; row-gap: 4px; overflow: visible; }
 .row-time > .timer { flex: 0 0 auto; }
-:root[data-theme="dark"] .issue-time-remaining.overdue { color: #f3c66f; }
 
 /* Mobile sidebar drawer and backdrop (#379); the opener lives in the top bar, not over content (#424). */
 .sidebar-backdrop {

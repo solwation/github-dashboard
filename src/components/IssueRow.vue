@@ -19,6 +19,7 @@ import { repositoryColor, repositoryTextColor } from "../lib/repository-color";
 import { issueType, issueTypeLabel, type IssueType } from "../lib/issue-type";
 import { column, hidesWorkLabel, priority, type Issue, type IssueComment, type Rules } from "../lib/model";
 import { useWorkTime } from "../composables/useWorkTime";
+import { useTimeProgress } from "../composables/useTimeProgress";
 import type { IssueRelations } from "../lib/issue-relations";
 import type { ActivityMarker } from "../lib/activity";
 const { t, locale } = useLanguage();
@@ -128,6 +129,12 @@ onBeforeUnmount(() => {
 const col = computed(() => column(props.issue, props.rules));
 const now = useIssueClock(() => props.issue, () => col.value, () => visible.value, () => props.rules);
 const work = useWorkTime(() => props.issue, () => props.rules, now);
+// Background fill: elapsed share of the timeout threshold while In progress (#493).
+const timeProgress = useTimeProgress({
+  get issue() { return props.issue; }, get repository() { return props.repository; }, get inProgress() { return col.value === "progress"; },
+  get active() { return visible.value; }, get overrunPercent() { return props.timeoutOverrunPercent; }, get timedOut() { return props.timedOut; },
+});
+const surfaceStyle = computed(() => [repositoryStyle.value, timeProgress.style.value]);
 const rank = computed(() => priority(props.issue, props.rules));
 // Same type icon as the card, and the label it stands for is not repeated as a chip (#197, #199).
 const typeIcons = { bug: Bug, security: ShieldAlert, feature: Star, docs: FileText, question: CircleQuestionMark, help: HandHelping, chore: Wrench };
@@ -263,9 +270,9 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
     class="issue-row"
     tabindex="-1"
     :data-repository="repository"
-    :style="repositoryStyle"
+    :style="surfaceStyle"
     @click="rowClick"
-    :class="[col, { expanded, 'just-closed': celebrate && col === 'closed', 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timeout, 'pending-closure': pending }]"
+    :class="[col, { expanded, 'just-closed': celebrate && col === 'closed', 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timeout, 'time-progress': timeProgress.fraction.value !== null, 'pending-closure': pending }]"
   >
     <span class="row-heading">
     <span class="row-id"

@@ -24,6 +24,15 @@
           491,
           492
         ]
+      },
+      {
+        "text": {
+          "sv": "Pågående issue-kort och listrader fylls från vänster i takt med arbetstiden, från en lugn ton via allt rödare till mörkröd när issuet når sin timeout-gräns.",
+          "en": "In-progress issue cards and list rows fill from the left as work time passes, from a calm tone through increasingly red to dark red when the issue reaches its timeout limit."
+        },
+        "issues": [
+          493
+        ]
       }
     ]
   },

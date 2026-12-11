@@ -41,6 +41,7 @@ import {
   GitMerge,
 } from "@lucide/vue";
 import { useWorkTime } from "../composables/useWorkTime";
+import { useTimeProgress } from "../composables/useTimeProgress";
 import { useIssueRelations } from "../composables/useIssueRelations";
 import {
   column,
@@ -223,6 +224,12 @@ const col = computed(() => column(props.issue, props.rules));
 // The card's own clock: per second only while its label shows seconds, and only while on screen (#120).
 const now = useIssueClock(() => props.issue, () => col.value, () => visible.value, () => props.rules);
 const work = useWorkTime(() => props.issue, () => props.rules, now);
+// Background fill: elapsed share of the timeout threshold while In progress (#493).
+const timeProgress = useTimeProgress({
+  get issue() { return props.issue; }, get repository() { return props.repository; }, get inProgress() { return col.value === "progress"; },
+  get active() { return visible.value; }, get overrunPercent() { return props.timeoutOverrunPercent; }, get timedOut() { return props.timedOut; },
+});
+const surfaceStyle = computed(() => [repositoryStyle.value, timeProgress.style.value]);
 const typeIcons = { bug: Bug, security: ShieldAlert, feature: Star, docs: FileText, question: CircleQuestionMark, help: HandHelping, chore: Wrench };
 const type = computed<IssueType | null>(() => issueType(props.issue.labels));
 // The label the type icon stands for is not repeated as a chip on the card (#197).
@@ -286,8 +293,8 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
     tabindex="-1"
     @click="openFromSurface"
     :data-repository="repository"
-    :style="repositoryStyle"
-    :class="[col, { 'in-popup': inPopup, 'has-repository': !!repository, 'just-closed': celebrate && col === 'closed' && !inPopup, 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timedOut && col === 'progress', 'pending-closure': issue.pendingClosure }]"
+    :style="surfaceStyle"
+    :class="[col, { 'in-popup': inPopup, 'has-repository': !!repository, 'just-closed': celebrate && col === 'closed' && !inPopup, 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timedOut && col === 'progress', 'time-progress': timeProgress.fraction.value !== null, 'pending-closure': issue.pendingClosure }]"
   >
     <!-- A separate native control keeps nested links/buttons out of its accessibility subtree. -->
     <button v-if="!inPopup" ref="openButton" type="button" class="card-open"
