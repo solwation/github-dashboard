@@ -17,11 +17,12 @@
       },
       {
         "text": {
-          "sv": "Händelsehistoriken är bredare på stora skärmar och varje händelse tar mindre plats: allvarlighet, kategori, projekt och tid står på en rad, och knappen för att öppna issuet ligger bredvid texten. Filtren ryms på en rad.",
-          "en": "The event history is wider on large screens and each event takes less space: severity, category, project and time share one line, and the button that opens the issue sits beside the text. The filters fit on one row."
+          "sv": "Händelsehistoriken är bredare på stora skärmar och varje händelse tar mindre plats: allvarlighet, kategori, projekt och tid står på en rad, och knappen för att öppna issuet ligger bredvid texten, med tider och knappar i raka kolumner. Filtren ryms på en rad.",
+          "en": "The event history is wider on large screens and each event takes less space: severity, category, project and time share one line, and the button that opens the issue sits beside the text, with times and buttons in straight columns. The filters fit on one row."
         },
         "issues": [
-          491
+          491,
+          492
         ]
       }
     ]

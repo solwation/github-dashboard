@@ -1,10 +1,10 @@
 {
-  "baseCommit": "32e96bfd6ef7e4272d69eea21503b77b4f39e201",
+  "baseCommit": "0c8d8bd674f543c2a7f9c830ed88ec52ad43cfcd",
   "summary": {
-    "sv": "Händelsehistoriken är bredare och mer kompakt: varje händelse tar två rader och filtren ryms på en rad.",
-    "en": "The event history is wider and more compact: each event takes two lines and the filters fit on one row."
+    "sv": "Händelsehistorikens tider och Öppna-knappar står nu i raka kolumner på alla rader.",
+    "en": "Event history times and Open buttons now line up in straight columns on every row."
   },
   "issues": [
-    491
+    492
   ]
 }

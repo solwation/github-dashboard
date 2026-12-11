@@ -98,6 +98,16 @@ test("rows stay compact on desktop and stack on a phone (#491)", async ({ page }
   // One meta line plus the message, with the open button beside the text rather than below it.
   expect(rowBox.height).toBeLessThan(72);
   expect(openBox.x).toBeGreaterThan(text.x + text.width - 1);
+  // Times end on one straight right edge whether or not the row has an open button (#492).
+  const timeRights = await items(page).locator("time").evaluateAll(times => times.map(time => time.getBoundingClientRect().right));
+  expect(Math.max(...timeRights) - Math.min(...timeRights)).toBeLessThanOrEqual(1);
+  const openRights = await items(page).locator(".event-open-issue").evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().right));
+  expect(Math.max(...openRights) - Math.min(...openRights)).toBeLessThanOrEqual(1);
+  // The severity icon never overlaps the text column (#492).
+  for (const index of [0, 4]) {
+    const icon = (await items(page).nth(index).locator("> svg").boundingBox())!, content = (await items(page).nth(index).locator(".event-history-content").boundingBox())!;
+    expect(icon.x + icon.width).toBeLessThanOrEqual(content.x);
+  }
   // Filters share one row on desktop.
   const filterTops = await dialog(page).locator(".event-filters > label").evaluateAll(labels => labels.map(label => Math.round(label.getBoundingClientRect().top)));
   expect(new Set(filterTops).size).toBe(1);
@@ -106,5 +116,7 @@ test("rows stay compact on desktop and stack on a phone (#491)", async ({ page }
   const phoneRow = (await row.boundingBox())!, phoneOpen = (await open.boundingBox())!;
   expect(phoneOpen.y).toBeGreaterThan(phoneRow.y + 20);
   expect(phoneOpen.x + phoneOpen.width).toBeLessThanOrEqual(390);
+  const phoneIcon = (await row.locator("> svg").boundingBox())!, phoneContent = (await row.locator(".event-history-content").boundingBox())!;
+  expect(phoneIcon.x + phoneIcon.width).toBeLessThanOrEqual(phoneContent.x);
   if (evidence) await page.screenshot({ path: `${evidence}/compact-phone.png` });
 });

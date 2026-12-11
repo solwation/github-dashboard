@@ -130,7 +130,7 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 22px; }
 h3 { margin: 0 0 var(--space-3); font-size: 14px; }
 .event-history-description { color: var(--muted); font-size: 12px; margin: var(--space-2) 0; }
 .event-history-list, .event-current-errors ul { list-style: none; padding: 0; margin: 0; }
-.event-history-item { --event-color: var(--event-other); display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: start; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0 var(--space-2) var(--space-2); border-top: 1px solid var(--line); border-left: 4px solid var(--event-color); }
+.event-history-item { --event-color: var(--event-other); display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: start; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0 var(--space-2) var(--space-2); border-top: 1px solid var(--line); border-left: 4px solid var(--event-color); }
 .event-history-item[data-kind="started"] { --event-color: var(--event-started); }
 .event-history-item[data-kind="integration"] { --event-color: var(--event-integration); }
 .event-history-item[data-kind="closed"] { --event-color: var(--event-closed); }
@@ -153,7 +153,10 @@ h3 { margin: 0 0 var(--space-3); font-size: 14px; }
 .event-filter-summary { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: 12px; color: var(--muted); }
 .event-no-match { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
 .event-no-match p { margin: 0 0 var(--space-2); }
-.event-open-issue { align-self: center; white-space: nowrap; }
+/* One shared column (#492): the open button slot has the same width on every row, so times and buttons share straight right edges. */
+/* The first track also holds the row's 4px colour edge and left padding, which a subgrid places inside its edge tracks. */
+.event-history-list { --event-icon-track: calc(20px + 4px + var(--space-2)); display: grid; grid-template-columns: var(--event-icon-track) minmax(0, 1fr) auto; }
+.event-open-issue { grid-column: 3; align-self: center; justify-self: end; white-space: nowrap; }
 .event-history-item > svg { color: var(--muted); }
 .event-history-item[data-severity="error"] > svg { color: var(--accent-red); }
 .event-history-item[data-severity="warning"] > svg { color: var(--accent-amber); }
@@ -170,7 +173,7 @@ h3 { margin: 0 0 var(--space-3); font-size: 14px; }
 .event-current-errors > p { margin: var(--space-4) 0 0; font-size: 12px; color: var(--muted); }
 @media (pointer: coarse), (max-width: 650px), (max-width: 950px) and (max-height: 500px) { .event-history-dialog button, .event-filters select, .event-filters input { min-width: 44px; min-height: 44px; } }
 @media (max-width: 650px) {
-  .event-history-item { grid-template-columns: 20px minmax(0, 1fr); }
+  .event-history-list { grid-template-columns: var(--event-icon-track) minmax(0, 1fr); }
   .event-open-issue { grid-column: 2; justify-self: start; }
   .event-filters > label { flex: 1 1 9rem; }
   .event-filters > .event-filter-text { flex-basis: 100%; }
