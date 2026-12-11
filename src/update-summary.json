@@ -1,10 +1,10 @@
 {
-  "baseCommit": "0c8d8bd674f543c2a7f9c830ed88ec52ad43cfcd",
+  "baseCommit": "c0447ef0900e2b15d35d01505e59461b6414b496",
   "summary": {
-    "sv": "Händelsehistorikens tider och Öppna-knappar står nu i raka kolumner på alla rader.",
-    "en": "Event history times and Open buttons now line up in straight columns on every row."
+    "sv": "Pågående issues visar tiden som en bakgrund som fylls från vänster och blir allt rödare fram till timeout.",
+    "en": "In-progress issues show elapsed time as a background that fills from the left and turns redder until timeout."
   },
   "issues": [
-    492
+    493
   ]
 }
