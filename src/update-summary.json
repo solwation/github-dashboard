@@ -1,10 +1,10 @@
 {
-  "baseCommit": "fb9c1a7ca0ab094752c62d3779247d5d022f1634",
+  "baseCommit": "830cbc738456c50c8fe66109f2e23912ce4c219a",
   "summary": {
-    "sv": "Tidsfyllnaden på pågående issues är nu grön tills estimatet närmar sig och blir röd först vid överdrag.",
-    "en": "The time fill on in-progress issues now stays green until the estimate nears and only turns red when overrunning."
+    "sv": "En uppdatering som inte kan aktiveras visar nu ett fel i stället för att ladda om till samma gamla version.",
+    "en": "An update that cannot be activated now shows an error instead of reloading into the same old version."
   },
   "issues": [
-    495
+    496
   ]
 }

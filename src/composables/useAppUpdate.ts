@@ -98,6 +98,12 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     activationTarget?.removeEventListener("statechange", maybeFinish);
     activationTarget = null;
   }
+  /** registration.active may still be the old controlling worker, which is not an activated update. */
+  function newWorkerActivated() {
+    const current = registration?.active;
+    return activationTarget?.state === "activated" ||
+      (current?.state === "activated" && current !== loadedController);
+  }
   function maybeFinish() {
     if (
       activationRequested &&
@@ -121,7 +127,7 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
           active &&
           activationRequested &&
           !reloading &&
-          (activationTarget?.state === "activated" || registration?.active?.state === "activated")
+          newWorkerActivated()
         ) {
           finish();
         }
@@ -139,7 +145,7 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     activationTimeout = setTimeout(() => {
       maybeFinish();
       if (!reloading) {
-        if (activationTarget?.state === "activated" || registration?.active?.state === "activated") {
+        if (newWorkerActivated()) {
           finish();
         } else {
           activationFailed();

@@ -316,6 +316,17 @@ describe("app version updates", () => {
     expect(app.reload).not.toHaveBeenCalled();
     expect(app.registration.update).toHaveBeenCalledTimes(3);
   });
+  it("does not treat the old controlling worker as an activated update", async () => {
+    vi.useFakeTimers();
+    const app = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    app.registration.active = app.serviceWorker.controller as unknown as Worker;
+    app.reloadNow();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(app.applying.value).toBe(false);
+    expect(app.error.value).not.toBe("");
+    expect(app.reload).not.toHaveBeenCalled();
+  });
   it("reports activation failure and allows a retry without reloading the old app", async () => {
     vi.useFakeTimers();
     const app = setup();

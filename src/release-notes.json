@@ -34,6 +34,15 @@
           493,
           495
         ]
+      },
+      {
+        "text": {
+          "sv": "Om en uppdatering inte kan aktiveras visar appen nu ett fel i stället för att ladda om till samma gamla version om och om igen.",
+          "en": "If an update cannot be activated, the app now shows an error instead of reloading into the same old version again and again."
+        },
+        "issues": [
+          496
+        ]
       }
     ]
   },
