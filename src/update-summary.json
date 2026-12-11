@@ -1,10 +1,11 @@
 {
   "baseCommit": "830cbc738456c50c8fe66109f2e23912ce4c219a",
   "summary": {
-    "sv": "En uppdatering som inte kan aktiveras visar nu ett fel i stället för att ladda om till samma gamla version.",
-    "en": "An update that cannot be activated now shows an error instead of reloading into the same old version."
+    "sv": "Popupen stängs inte när en textmarkering slutar utanför, och en uppdatering som inte kan aktiveras visar nu ett fel i stället för att ladda om.",
+    "en": "The popup stays open when a text selection ends outside it, and an update that cannot activate now shows an error instead of reloading."
   },
   "issues": [
-    496
+    496,
+    497
   ]
 }

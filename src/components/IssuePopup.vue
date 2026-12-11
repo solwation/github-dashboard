@@ -98,6 +98,18 @@ watch(
   { flush: "sync", immediate: true },
 );
 
+// Close only when both press and release land on the backdrop, so a text selection
+// dragged from the panel out over the backdrop does not dismiss the popup.
+let pressedOnBackdrop = false;
+function onBackdropPointerdown(event: PointerEvent) {
+  pressedOnBackdrop = event.target === event.currentTarget;
+}
+function onBackdropClick(event: MouseEvent) {
+  const closeIt = pressedOnBackdrop && event.target === event.currentTarget;
+  pressedOnBackdrop = false;
+  if (closeIt) emit("close", true);
+}
+
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
 });
@@ -110,7 +122,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="modal-backdrop row-popup-backdrop" @click.self="emit('close', true)">
+    <div v-if="open" class="modal-backdrop row-popup-backdrop" @pointerdown="onBackdropPointerdown" @click="onBackdropClick">
       <div ref="dialog" :id="panelId" class="row-popup" role="dialog" aria-modal="true" :aria-label="title">
         <button
           ref="closeButton"
