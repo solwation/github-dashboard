@@ -57,7 +57,8 @@ test("classifies, filters and opens an issue from the event history", async ({ p
   await dialog(page).getByLabel("Sök i meddelanden").fill("unknown SOURCE");
   await expect(items(page)).toHaveCount(1);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("unknown");
-  // Filters reset on reopen.
+  // Filters reset on reopen. Escape in a filled search field first clears it (native), the next closes the dialog.
+  await page.keyboard.press("Escape"); await expect(dialog(page).getByLabel("Sök i meddelanden")).toHaveValue("");
   await page.keyboard.press("Escape"); await expect(dialog(page)).not.toBeVisible();
   await page.locator(".event-history-toggle").click();
   await expect(items(page)).toHaveCount(5); await expect(dialog(page).getByLabel("Sök i meddelanden")).toHaveValue("");

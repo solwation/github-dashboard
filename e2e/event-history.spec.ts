@@ -74,8 +74,11 @@ test("groups project failures, deduplicates reloads, keeps new arrivals unseen a
   await expect(historyDialog(page).locator(".event-current-error")).toHaveCount(2);
   const close = historyDialog(page).getByRole("button", { name: "Stäng händelsehistorik" });
   const lastRetry = historyDialog(page).getByRole("button", { name: "Försök igen" }).last();
-  await lastRetry.focus(); await page.keyboard.press("Tab"); await expect(close).toBeFocused();
+  // Since #490 the filters follow the current errors in tab order; the trap's wrap-around is covered in event-history-interactive.spec.ts.
+  const severity = historyDialog(page).getByLabel("Allvarlighet");
+  await lastRetry.focus(); await page.keyboard.press("Tab"); await expect(severity).toBeFocused();
   await page.keyboard.press("Shift+Tab"); await expect(lastRetry).toBeFocused();
+  await close.focus(); await page.keyboard.press("Shift+Tab"); await expect(close).not.toBeFocused();
   if (evidence) await page.screenshot({ path: `${evidence}/events-current-errors-desktop.png` });
   await expect(historyDialog(page).locator(".event-current-error").first()).toContainText("sample/alpha");
   await expect(historyButton(page).locator(".event-unseen-badge")).toHaveCount(0);
