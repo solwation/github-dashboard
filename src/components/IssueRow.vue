@@ -45,6 +45,8 @@ const props = defineProps<{
   relationsRevision?: number;
   commentsSession?: number;
   navigationRevision?: number;
+  /** Set to a request revision to open the popup, e.g. from the event history (#490). */
+  openRevision?: number;
   loadComments?: (issue: Issue) => Promise<IssueComment[]>;
 }>();
 const emit = defineEmits<{ read: [] }>();
@@ -85,6 +87,7 @@ function setExpanded(value: boolean, refocus = false, trigger?: HTMLElement | nu
 watch(() => props.navigationRevision, () => {
   if (expanded.value) setExpanded(false);
 });
+watch(() => props.openRevision, revision => { if (revision) setExpanded(true); });
 /** Pointer taps anywhere on the row's non-interactive areas open the popup; links, buttons and text selections do not. */
 function rowClick(event: MouseEvent) {
   if (event.defaultPrevented || event.button !== 0) return;
@@ -98,6 +101,7 @@ const labelsContainer = ref<HTMLElement>();
 const labelsWidth = ref(0);
 let labelsObserver: ResizeObserver | undefined;
 onMounted(() => {
+  if (props.openRevision) setExpanded(true);
   syncViewport();
   phoneViewport?.addEventListener("change", syncViewport);
   if (labelsContainer.value) {

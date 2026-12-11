@@ -681,6 +681,9 @@ const repositoryColumnLimits = ref<Record<string, number>>({});
 let issueNavigationHighlight: HTMLElement | null = null;
 let issueNavigationTimer: ReturnType<typeof setTimeout> | undefined;
 const parentNavigationRevision = ref(0);
+// A request to open one issue's shared popup after it was revealed, e.g. from the event history (#490).
+const openIssueRequest = ref<{ repository: string; number: number; revision: number } | null>(null);
+let openIssueRevision = 0;
 // Resolves true once the issue is highlighted; false when the board cannot show it (#288).
 async function revealParentIssue(repository: string, number: number): Promise<boolean> {
   parentNavigationRevision.value++;
@@ -936,6 +939,7 @@ function cardProps(lane: Lane, issue: Issue, showRepository = false) {
     newComments: activity.newComments(repo, issue, activityNow.value),
     celebrate: recentClosures.value.has(closureKey(repo, issue)),
     navigationRevision: parentNavigationRevision.value,
+    openRevision: openIssueRequest.value?.repository === repo && openIssueRequest.value.number === issue.number ? openIssueRequest.value.revision : undefined,
   };
 }
 function rowProps(lane: Lane, issue: Issue, showRepository = false) {
@@ -951,6 +955,7 @@ function rowProps(lane: Lane, issue: Issue, showRepository = false) {
     newComments: activity.newComments(repo, issue, activityNow.value),
     celebrate: recentClosures.value.has(closureKey(repo, issue)),
     navigationRevision: parentNavigationRevision.value,
+    openRevision: openIssueRequest.value?.repository === repo && openIssueRequest.value.number === issue.number ? openIssueRequest.value.revision : undefined,
   };
 }
 function readIssue(repo: string, issue: Issue) {
@@ -1090,7 +1095,7 @@ function recordIssueStateEvents(result: Lane[]) {
   const changes = issueEventTracker.update(observed, rules.value, hideCoordination.value);
   if (changes.length) {
     eventHistory.value = appendEvents(eventHistory.value, changes.map(({ repository, issue, from, to }) => ({
-      source: `issue:${repository}:${issue.id}`, severity: "info", repository,
+      source: `issue:${repository}:${issue.id}`, severity: "info", repository, issue: issue.number, from, to,
       message: t("#{number}: {title} · {from} → {to}", { number: issue.number, title: issue.title, from: eventStatusLabel(from), to: eventStatusLabel(to) }),
     })), Date.now(), dashboardForeground());
     void save();
@@ -1435,6 +1440,16 @@ const projectErrors = computed(() => contentLanes.value.filter(lane => lane.erro
 function openEventHistory(showErrors = false) {
   eventHistoryErrors.value = showErrors;
   eventHistoryOpen.value = true;
+}
+/** Closes the dialog (it makes the board inert), shows the issue in its popup, or falls back to GitHub. */
+async function openEventIssue(repository: string, number: number) {
+  eventHistoryOpen.value = false;
+  for (let i = 0; i < 3; i++) await nextTick();
+  openIssueRequest.value = { repository, number, revision: ++openIssueRevision };
+  const shown = await revealParentIssue(repository, number);
+  await nextTick();
+  openIssueRequest.value = null;
+  if (!shown) window.open(`https://github.com/${repository}/issues/${number}`, "_blank", "noopener,noreferrer");
 }
 function resetEventHistory() {
   eventHistoryOpen.value = false;
@@ -3277,7 +3292,7 @@ onMounted(async () => {
     :applying="updateApplying" :error="updateError" :summary="updateSummary" :available-version="availableBuild"
     @install="appUpdate.reloadNow()" @defer="deferUpdate" @read-more="openReleaseNotes(newNoteDays)" />
   <EventHistory :open="eventHistoryOpen" :events="eventHistory.entries" :errors="projectErrors" :show-errors="eventHistoryErrors"
-    @close="eventHistoryOpen = false" @seen="markEventsSeen" @retry="refreshFromStatus($event)" />
+    @close="eventHistoryOpen = false" @open-issue="openEventIssue" @seen="markEventsSeen" @retry="refreshFromStatus($event)" />
   <UpdateDialog :open="updateDialogOpen" :available="updateAvailable" :applying="updateApplying" :error="updateError"
     :deferred="updateDeferred" :summary="updateSummary" :available-version="availableBuild"
     @close="updateDialogOpen = false" @install="appUpdate.reloadNow()" @read-more="openReleaseNotes(newNoteDays)" />

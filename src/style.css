@@ -38,6 +38,19 @@
   --faint: #59666b;
   --accent-red: #b42332;
   --accent-amber: #946000;
+  /* Event history categories (#490); the text label always accompanies the colour. */
+  --event-started: #916010;
+  --event-integration: #6a4cb0;
+  --event-closed: #287c66;
+  --event-reopened: #2875ba;
+  --event-returned: #61727b;
+  --event-sync: #b42332;
+  --event-recovery: #25866a;
+  --event-update: #2875ba;
+  --event-cache: #946000;
+  --event-notification: #6a4cb0;
+  --event-timer: #946000;
+  --event-other: #61727b;
   /* Semantic state colours (#302); dark values in the theme section. */
   --status-backlog: #61727b;
   --status-progress: #916010;
@@ -2173,6 +2186,18 @@ button.lane-sync.syncing { cursor: progress; }
   --chart-axis: #5d7176;
   --chart-grid: #2b3a3f;
   --chart-text: #a6b5b8;
+  --event-started: var(--accent-amber);
+  --event-integration: var(--accent-purple);
+  --event-closed: var(--accent-green);
+  --event-reopened: var(--accent-blue);
+  --event-returned: var(--muted);
+  --event-sync: var(--accent-red);
+  --event-recovery: var(--accent-green);
+  --event-update: var(--accent-blue);
+  --event-cache: var(--accent-amber);
+  --event-notification: var(--accent-purple);
+  --event-timer: var(--accent-amber);
+  --event-other: var(--muted);
   --status-backlog: var(--muted);
   --status-progress: var(--accent-amber);
   --status-closed: var(--accent-green);

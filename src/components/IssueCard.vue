@@ -68,6 +68,8 @@ const props = defineProps<{
   commentsSession?: number;
   commitRetry?: number;
   navigationRevision?: number;
+  /** Set to a request revision to open the popup, e.g. from the event history (#490). */
+  openRevision?: number;
   recentMove?: ActivityMarker;
   newComments?: number;
   timedOut?: boolean;
@@ -102,6 +104,7 @@ function closePopup(refocus = false) {
 watch(() => props.navigationRevision, () => {
   if (popupOpen.value) closePopup(false);
 });
+watch(() => props.openRevision, revision => { if (revision) openPopup(); });
 function openFromSurface(event: MouseEvent) {
   if (props.inPopup || event.defaultPrevented || event.button !== 0) return;
   const target = event.target;
@@ -181,6 +184,7 @@ watch(() => props.commitRetry, () => {
   }
 });
 onMounted(() => {
+  if (props.openRevision) openPopup();
   if (!props.inPopup && labelsContainer.value && typeof ResizeObserver !== "undefined") {
     labelsObserver = new ResizeObserver(([entry]) => {
       if (!entry) return;

@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-11",
+    "summary": {
+      "sv": "Händelsehistoriken är nu interaktiv: händelser är klassificerade och färgkodade, issues går att öppna direkt och listan kan filtreras.",
+      "en": "The event history is now interactive: events are classified and colour-coded, issues open directly and the list can be filtered."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Varje händelse visar sin kategori (till exempel statusändring, synk, återhämtning eller uppdatering) som text och färg, och en issue-händelse har en knapp som stänger historiken och öppnar issuet i popupen på tavlan, eller på GitHub om det inte finns på tavlan. Filtrera på allvarlighet, kategori, projekt och text; filtren nollställs när historiken öppnas.",
+          "en": "Each event shows its category (for example status change, sync, recovery or update) as text and colour, and an issue event has a button that closes the history and opens the issue in the board's popup, or on GitHub when it is not on the board. Filter by severity, category, project and text; filters reset when the history opens."
+        },
+        "issues": [
+          490
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-09",
     "summary": {
       "sv": "Ärendekort och listrader öppnas nu alltid i en centrerad popup i stället för att expandera inline.",
