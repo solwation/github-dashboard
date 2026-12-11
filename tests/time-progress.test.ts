@@ -26,12 +26,24 @@ describe("time progress (#493)", () => {
     expect(timeProgressStep(1, 0.05)).toBe(1);
   });
 
-  it("goes from calm through red to dark red in 5 % steps", () => {
-    expect(timeProgressColor(0)).toEqual({ red: 0, deep: 0 });
-    expect(timeProgressColor(0.39)).toEqual({ red: 0.467, deep: 0 });
-    expect(timeProgressColor(0.75)).toEqual({ red: 1, deep: 0 });
-    expect(timeProgressColor(0.9)).toEqual({ red: 1, deep: 0.6 });
-    expect(timeProgressColor(1)).toEqual({ red: 1, deep: 1 });
+  it("stays calm until 80 % of the estimate, is amber at it and dark red at the timeout (#495)", () => {
+    expect(timeProgressColor(0, hour, 25)).toEqual({ caution: 0, heat: 0, deep: 0 });
+    expect(timeProgressColor(0.5 * hour, hour, 25)).toEqual({ caution: 0, heat: 0, deep: 0 });
+    expect(timeProgressColor(0.8 * hour, hour, 25)).toEqual({ caution: 0, heat: 0, deep: 0 });
+    expect(timeProgressColor(0.9 * hour, hour, 25)).toEqual({ caution: 0.5, heat: 0, deep: 0 });
+    expect(timeProgressColor(hour, hour, 25)).toEqual({ caution: 1, heat: 0, deep: 0 });
+    // 25 % overrun: red by 12.5 % over, dark red by 25 % over.
+    expect(timeProgressColor(1.1 * hour, hour, 25)).toEqual({ caution: 1, heat: 0.8, deep: 0 });
+    expect(timeProgressColor(1.15 * hour, hour, 25)).toEqual({ caution: 1, heat: 1, deep: 0.2 });
+    expect(timeProgressColor(1.25 * hour, hour, 25)).toEqual({ caution: 1, heat: 1, deep: 1 });
+    expect(timeProgressColor(3 * hour, hour, 25)).toEqual({ caution: 1, heat: 1, deep: 1 });
+  });
+
+  it("treats the estimate as the timeout without an overrun, and a timed-out issue as dark red", () => {
+    expect(timeProgressColor(0.95 * hour, hour, 0)).toEqual({ caution: 0.75, heat: 0, deep: 0 });
+    expect(timeProgressColor(hour, hour, 0)).toEqual({ caution: 1, heat: 1, deep: 1 });
+    expect(timeProgressColor(0.1 * hour, hour, 25, true)).toEqual({ caution: 1, heat: 1, deep: 1 });
+    expect(timeProgressColor(NaN, hour, 25)).toEqual({ caution: 0, heat: 0, deep: 0 });
   });
 
   it("wakes at most once a minute and stops once full", () => {

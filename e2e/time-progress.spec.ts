@@ -149,8 +149,16 @@ test("time progress follows the board clock", async ({ page }) => {
   await mode.getByRole("button", { name: "Kort", exact: true }).click();
   const half = page.locator(".issue-card").filter({ hasText: "Halfway through" });
   await expectFill(half, 0.77);
-  // Fully red from 75 %, darkening from there.
-  expect(await half.evaluate(element => element.style.getPropertyValue("--time-progress-warmth"))).toBe("100%");
+  // 29 of 30 estimated minutes (95 %): turning amber, not red yet (#495).
+  const tone = (name: string) => half.evaluate((element, name) => element.style.getPropertyValue(name), name);
+  expect(await tone("--time-progress-caution")).toBe("75%");
+  expect(await tone("--time-progress-heat")).toBe("0%");
+  // Halfway through the estimate, a card has no caution at all.
+  const early = page.locator(".issue-card").filter({ hasText: "Just started" });
+  expect(await early.evaluate(element => element.style.getPropertyValue("--time-progress-caution"))).toBe("0%");
+  // A timed-out card is fully dark red.
+  const late = page.locator(".issue-card").filter({ hasText: "Timed out work" });
+  expect(await late.evaluate(element => element.style.getPropertyValue("--time-progress-depth"))).toBe("100%");
 });
 
 // AI.md UI matrix: Cards and List, both themes, desktop and touch contexts.

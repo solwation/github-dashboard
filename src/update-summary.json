@@ -1,10 +1,10 @@
 {
-  "baseCommit": "c0447ef0900e2b15d35d01505e59461b6414b496",
+  "baseCommit": "fb9c1a7ca0ab094752c62d3779247d5d022f1634",
   "summary": {
-    "sv": "Pågående issues visar tiden som en bakgrund som fylls från vänster och blir allt rödare fram till timeout.",
-    "en": "In-progress issues show elapsed time as a background that fills from the left and turns redder until timeout."
+    "sv": "Tidsfyllnaden på pågående issues är nu grön tills estimatet närmar sig och blir röd först vid överdrag.",
+    "en": "The time fill on in-progress issues now stays green until the estimate nears and only turns red when overrunning."
   },
   "issues": [
-    493
+    495
   ]
 }

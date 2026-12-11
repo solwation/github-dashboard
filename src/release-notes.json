@@ -27,11 +27,12 @@
       },
       {
         "text": {
-          "sv": "Pågående issue-kort och listrader fylls från vänster i takt med arbetstiden, från en lugn ton via allt rödare till mörkröd när issuet når sin timeout-gräns.",
-          "en": "In-progress issue cards and list rows fill from the left as work time passes, from a calm tone through increasingly red to dark red when the issue reaches its timeout limit."
+          "sv": "Pågående issue-kort och listrader fylls från vänster i takt med arbetstiden. Fyllnaden är grön tills issuet närmar sig estimatet, amber vid estimatet och blir röd först vid överdrag, mörkröd vid timeout.",
+          "en": "In-progress issue cards and list rows fill from the left as work time passes. The fill stays green until the issue nears its estimate, is amber at it and only turns red when overrunning, dark red at timeout."
         },
         "issues": [
-          493
+          493,
+          495
         ]
       }
     ]

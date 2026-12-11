@@ -67,9 +67,11 @@
   --timeout-bg: #fff1f2;
   --timeout-text: #9f1c2a;
   --on-timeout: #fff;
-  /* Time progress fill behind In progress cards and rows (#493): calm → red → dark red at timeout,
-     painted translucent at --time-progress-strength so text keeps AA contrast. */
-  --time-progress-calm: #2f7f8a;
+  /* Time progress fill behind In progress cards and rows (#493, #495): green until near the estimate,
+     amber at the estimate, red and dark red through the overrun to the timeout, painted translucent at
+     --time-progress-strength so text keeps AA contrast. */
+  --time-progress-calm: #2e9a5e;
+  --time-progress-caution-tone: #d9961a;
   --time-progress-hot: #c8323c;
   --time-progress-dark: #7a1020;
   --time-progress-strength: 9%;
@@ -2222,7 +2224,8 @@ button.lane-sync.syncing { cursor: progress; }
   --timeout-bg: #33191d;
   --timeout-text: var(--accent-red);
   --on-timeout: #2a0d11;
-  --time-progress-calm: #2f7f8a;
+  --time-progress-calm: #3fae72;
+  --time-progress-caution-tone: #e0a43a;
   --time-progress-hot: #c8323c;
   --time-progress-dark: #8f1426;
   --time-progress-strength: 18%;
@@ -2416,7 +2419,8 @@ button.lane-sync.syncing { cursor: progress; }
 html:root :is(.issue-card, .issue-row).time-progress,
 html:root[data-theme="dark"] :is(.issue-card, .issue-row).time-progress {
   --time-progress-tone: color-mix(in oklab, var(--time-progress-dark) var(--time-progress-depth, 0%),
-    color-mix(in oklab, var(--time-progress-hot) var(--time-progress-warmth, 0%), var(--time-progress-calm)));
+    color-mix(in oklab, var(--time-progress-hot) var(--time-progress-heat, 0%),
+      color-mix(in oklab, var(--time-progress-caution-tone) var(--time-progress-caution, 0%), var(--time-progress-calm))));
   --time-progress-fill: color-mix(in srgb, var(--time-progress-tone) var(--time-progress-strength), transparent);
   background-image: linear-gradient(to right, var(--time-progress-fill) calc(var(--time-progress, 0) * 100%),
     transparent calc(var(--time-progress, 0) * 100%));

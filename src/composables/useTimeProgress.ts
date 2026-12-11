@@ -29,11 +29,13 @@ export function useTimeProgress(props: { issue: Issue; repository?: string; inPr
     return props.timedOut ? 1 : timeProgressFraction(current.spentMs, current.totalMs, props.overrunPercent);
   });
   const style = computed<StyleValue | undefined>(() => {
-    if (fraction.value === null) return undefined;
-    const color = timeProgressColor(fraction.value);
+    const current = sample(now.value);
+    if (fraction.value === null || !current) return undefined;
+    const color = timeProgressColor(current.spentMs, current.totalMs, props.overrunPercent, !!props.timedOut);
     return {
       "--time-progress": String(timeProgressStep(fraction.value, TIME_PROGRESS_WIDTH_STEP)),
-      "--time-progress-warmth": `${Math.round(color.red * 100)}%`,
+      "--time-progress-caution": `${Math.round(color.caution * 100)}%`,
+      "--time-progress-heat": `${Math.round(color.heat * 100)}%`,
       "--time-progress-depth": `${Math.round(color.deep * 100)}%`,
     };
   });
