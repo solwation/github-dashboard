@@ -1,10 +1,38 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { backlogAgeLabel, closedRowTime, closedTimeLabel, commentTimeLabel, RECENT_COMMENT_MS, RECENT_CLOSURE_MS } from "../src/lib/time";
+import { backlogAgeLabel, closedRowTime, compactAgeLabel, closedTimeLabel, commentTimeLabel, RECENT_COMMENT_MS, RECENT_CLOSURE_MS } from "../src/lib/time";
 import { compactDurationLabel, durationLabel } from "../src/lib/model";
 import { setLanguage } from "../src/lib/i18n";
 const stamp = "2026-10-15T10:00:00Z",
   closed = Date.parse(stamp);
 afterEach(() => setLanguage("auto"));
+describe("compact backlog age (#516)", () => {
+  const second = 1000, minute = 60 * second, hour = 60 * minute, day = 24 * hour;
+  const cases: [number, string, string][] = [
+    [0, "0 s", "0 s"], [45 * second, "45 s", "45 s"], [59 * second, "59 s", "59 s"],
+    [minute, "1 min", "1 min"], [59 * minute, "59 min", "59 min"],
+    [hour, "1 h", "1 h"], [23 * hour, "23 h", "23 h"],
+    [day, "1 d", "1 d"], [29 * day, "29 d", "29 d"],
+    [30 * day, "1 mån", "1 mo"], [364 * day, "12 mån", "12 mo"],
+    [365 * day, "1 år", "1 y"], [12 * 365 * day, "12 år", "12 y"],
+  ];
+  it("writes elapsed age from seconds to years without a minus sign in Swedish and English", () => {
+    for (const [elapsed, sv, en] of cases) {
+      setLanguage("sv");
+      expect(compactAgeLabel(stamp, closed + elapsed)).toBe(sv);
+      setLanguage("en");
+      expect(compactAgeLabel(stamp, closed + elapsed)).toBe(en);
+      expect(`${sv} ${en}`).not.toMatch(/[-−]/u);
+    }
+  });
+  it("treats a future creation time as 0 s and invalid dates as unknown", () => {
+    setLanguage("sv");
+    expect(compactAgeLabel(stamp, closed - 5 * minute)).toBe("0 s");
+    expect(compactAgeLabel("bad", closed)).toBe("Okänd ålder");
+    setLanguage("en");
+    expect(compactAgeLabel("", closed)).toBe("Unknown age");
+    expect(compactAgeLabel(stamp, Number.NaN)).toBe("Unknown age");
+  });
+});
 describe("backlog age", () => {
   it("counts creation age across short and long periods in both languages", () => {
     setLanguage("sv");

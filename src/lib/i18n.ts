@@ -766,6 +766,8 @@ export const english: Record<string, string> = {
   "Okänd ålder": "Unknown age",
   "Skapad {age}": "Created {age}",
   "Skapad {time}": "Created {time}",
+  "{months} mån": "{months} mo",
+  "{years} år": "{years} y",
   "Oläst aktivitet": "Unread activity",
   "Nyligen flyttad. Markera som läst": "Recently moved. Mark as read",
   "Flyttad till {column}": "Moved to {column}",

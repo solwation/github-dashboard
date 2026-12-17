@@ -28,6 +28,23 @@ export function backlogAgeLabel(timestamp: string, now: number, locale: string):
     : [Math.floor(seconds / (365 * 86400)), "year"];
   return t("Skapad {age}", { age: new Intl.RelativeTimeFormat(locale, { numeric: "always" }).format(-amount, unit) });
 }
+/**
+ * #516: the compact backlog age for list rows ("45 s", "12 min", "5 h", "3 d", "4 mån"/"4 mo", "2 år"/"2 y").
+ * Intl.RelativeTimeFormat's narrow style writes past time with a minus sign in Swedish ("−1 d"), so the row
+ * shows a unit-only elapsed age instead; the accessible name and title say it is the creation age.
+ * A creation time slightly in the future (clock skew) counts as 0 s rather than a negative age.
+ */
+export function compactAgeLabel(timestamp: string, now: number): string {
+  const created = Date.parse(timestamp);
+  if (!Number.isFinite(created) || !Number.isFinite(now)) return t("Okänd ålder");
+  const seconds = Math.max(0, Math.floor((now - created) / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h`;
+  if (seconds < 30 * 86400) return `${Math.floor(seconds / 86400)} d`;
+  if (seconds < 365 * 86400) return t("{months} mån", { months: Math.floor(seconds / (30 * 86400)) });
+  return t("{years} år", { years: Math.floor(seconds / (365 * 86400)) });
+}
 export function closedTimeLabel(
   timestamp: string,
   now: number,

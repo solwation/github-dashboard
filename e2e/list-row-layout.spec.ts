@@ -493,3 +493,49 @@ for (const scenario of matrix) test(`in-progress list unknown start is not trunc
   }
   await context.close();
 });
+
+/**
+ * #516: the backlog age in list rows is a minus-free compact age ("3 d", "3 mån"/"3 mo"); Swedish narrow relative
+ * time wrote "−3 d". It fits the time slot on every matrix width, and the accessible name and title say it is the creation age.
+ */
+for (const scenario of matrix) test(`backlog list age has no minus sign and is not truncated in Swedish and English: ${scenario.name}`, async ({ browser }) => {
+  const { context, page } = await open(browser, scenario.viewport, scenario.mobile);
+  await mode(page, "Lista");
+  for (const language of ["sv", "en"] as const) {
+    await page.evaluate(async value => { const path = "/src/lib/i18n.ts"; (await import(/* @vite-ignore */ path)).setLanguage(value); }, language);
+    for (const grouping of ["none", "split"] as BoardGrouping[]) {
+      await setBoardGrouping(page, grouping);
+      const ages = page.locator(".issue-row.backlog .row-time > time.backlog-age");
+      await expect(ages.first()).toBeVisible();
+      const times = await ages.evaluateAll(nodes => nodes.map(node => {
+        const shown = node.querySelector('[aria-hidden="true"]') as HTMLElement, slot = node.parentElement as HTMLElement;
+        return { text: shown.innerText, name: node.querySelector(".sr-only")?.textContent ?? "", title: node.getAttribute("title") ?? "", scroll: slot.scrollWidth, client: slot.clientWidth, width: shown.getBoundingClientRect().width, slot: slot.clientWidth };
+      }));
+      expect(times.length, `${scenario.name} ${language} ${grouping} backlog ages`).toBeGreaterThan(0);
+      for (const time of times) {
+        const label = `${scenario.name} ${language} ${grouping} "${time.text}"`;
+        expect(time.text, `${label} compact and minus-free`).toMatch(language === "sv" ? /^\d+ (?:s|min|h|d|mån|år)$/ : /^\d+ (?:s|min|h|d|mo|y)$/);
+        expect(time.name, `${label} accessible name`).toMatch(language === "sv" ? /^Skapad för \d+ \S+ sedan$/ : /^Created \d+ \S+ ago$/);
+        expect(time.title, `${label} title`).toMatch(language === "sv" ? /^Skapad \S/ : /^Created \S/);
+        expect(`${time.text} ${time.name} ${time.title}`, `${label} no minus sign`).not.toMatch(/[−-]\s?\d/u);
+        expect(time.scroll, `${label} not truncated`).toBeLessThanOrEqual(time.client);
+        expect(time.width, `${label} fits its slot`).toBeLessThanOrEqual(time.slot + 0.5);
+      }
+      // The fixture's backlog is days old; the widest labels the helper writes ("12 mån", "12 mo", unit-tested) also fit the slot.
+      const widest = await ages.first().evaluate((node, text) => {
+        const shown = node.querySelector('[aria-hidden="true"]') as HTMLElement, slot = node.parentElement as HTMLElement, before = shown.textContent;
+        shown.textContent = text;
+        const result = { scroll: slot.scrollWidth, client: slot.clientWidth, width: shown.getBoundingClientRect().width };
+        shown.textContent = before;
+        return result;
+      }, language === "sv" ? "12 mån" : "12 mo");
+      expect(widest.scroll, `${scenario.name} ${language} ${grouping} widest age not truncated`).toBeLessThanOrEqual(widest.client);
+      expect(widest.width, `${scenario.name} ${language} ${grouping} widest age fits`).toBeLessThanOrEqual(widest.client + 0.5);
+      if (evidence) {
+        await ages.first().scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${evidence}/${phase}-backlog-age-${scenario.name}-${grouping}-${language}.png` });
+      }
+    }
+  }
+  await context.close();
+});

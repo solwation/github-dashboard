@@ -11,7 +11,7 @@ import IssueTimeEstimate from "./IssueTimeEstimate.vue";
 import IssueWorkActivity from "./IssueWorkActivity.vue";
 import IssueImplementationTime from "./IssueImplementationTime.vue";
 import { useLanguage } from "../lib/i18n";
-import { closedRowTime, closedTimeLabel } from "../lib/time";
+import { backlogAgeLabel, closedRowTime, closedTimeLabel, compactAgeLabel } from "../lib/time";
 import { useIssueClock } from "../composables/useIssueClock";
 import { useIssueRelations } from "../composables/useIssueRelations";
 import { useRepositoryDisplayName } from "../composables/useRepositoryDisplayName";
@@ -244,19 +244,10 @@ const closedTime = computed(() => closedRowTime(props.issue.closed_at ?? "", now
 const pending = computed(() => col.value === "closed" && !!props.issue.pendingClosure);
 const status = computed(() => pending.value ? t("Verifieras") : col.value === "closed" ? t("Stängda") : col.value === "progress" ? t("Pågående") : "Backlog");
 const timeout = computed(() => props.timedOut && col.value === "progress");
-const backlogAge = computed(() => {
-  const created = Date.parse(props.issue.created_at);
-  if (!Number.isFinite(created) || !Number.isFinite(now.value)) return t("Okänd ålder");
-  const seconds = Math.floor(Math.abs(now.value - created) / 1000);
-  const [amount, unit]: [number, Intl.RelativeTimeFormatUnit] = seconds < 60 ? [seconds, "second"]
-    : seconds < 3600 ? [Math.floor(seconds / 60), "minute"]
-    : seconds < 86400 ? [Math.floor(seconds / 3600), "hour"]
-    : seconds < 30 * 86400 ? [Math.floor(seconds / 86400), "day"]
-    : seconds < 365 * 86400 ? [Math.floor(seconds / (30 * 86400)), "month"]
-    : [Math.floor(seconds / (365 * 86400)), "year"];
-  return new Intl.RelativeTimeFormat(locale.value, { numeric: "always", style: "narrow" })
-    .format(created <= now.value ? -amount : amount, unit);
-});
+// #516: a minus-free compact age; the accessible name and title say it is when the issue was created.
+const backlogAge = computed(() => compactAgeLabel(props.issue.created_at, now.value));
+const backlogAgeName = computed(() => backlogAgeLabel(props.issue.created_at, now.value, locale.value));
+const backlogAgeTitle = computed(() => t("Skapad {time}", { time: new Date(props.issue.created_at).toLocaleString(locale.value, { dateStyle: "full", timeStyle: "long" }) }));
 const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
   () => props.issue,
   () => visible.value,
@@ -371,8 +362,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
     <span class="row-times">
     <span class="row-time">
       <time v-if="col === 'backlog' && Number.isFinite(Date.parse(issue.created_at))" class="backlog-age"
-        :datetime="issue.created_at" :title="new Date(issue.created_at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'long' })"
-        >{{ backlogAge }}</time
+        :datetime="issue.created_at" :title="backlogAgeTitle"
+        ><span aria-hidden="true">{{ backlogAge }}</span><span class="sr-only">{{ backlogAgeName }}</span></time
       ><span v-else-if="col === 'backlog'" class="backlog-age">{{ t("Okänd ålder") }}</span
       ><span v-else-if="col === 'progress' && work.waiting.value" class="integration-wait" :title="work.waitingTitle.value"
         ><GitMerge :size="12" aria-hidden="true" /><span class="row-elapsed-label" aria-hidden="true">{{ t("Väntar") }}</span><span class="sr-only">{{ t("Väntar på integration") }}</span></span

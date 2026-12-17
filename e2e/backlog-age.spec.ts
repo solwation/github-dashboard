@@ -9,8 +9,8 @@ const issues = [
 ];
 
 for (const language of [
-  { locale: "en-US", age: /^3(?:d| days) ago$/, redundant: "Created ", connect: "Connect GitHub", account: "Connect account", overview: "Show overview", group: "Board view mode", list: "List" },
-  { locale: "sv-SE", age: /−3 d$/, redundant: "Skapad ", connect: "Anslut GitHub", account: "Anslut konto", overview: "Visa översikt", group: "Visningsläge för boarden", list: "Lista" },
+  { locale: "en-US", age: "3 d", name: "Created 3 days ago", title: /^Created \S/, redundant: "Created ", connect: "Connect GitHub", account: "Connect account", overview: "Show overview", group: "Board view mode", list: "List" },
+  { locale: "sv-SE", age: "3 d", name: "Skapad för 3 dagar sedan", title: /^Skapad \S/, redundant: "Skapad ", connect: "Anslut GitHub", account: "Anslut konto", overview: "Visa översikt", group: "Visningsläge för boarden", list: "Lista" },
 ]) {
   test.describe(language.locale, () => {
     test.use({ locale: language.locale });
@@ -42,12 +42,15 @@ for (const language of [
         const age = page.locator(".issue-row .backlog-age").first();
         await age.scrollIntoViewIfNeeded();
         await expect(age).toBeVisible();
-        await expect(age).toHaveText(language.age);
-        await expect(age).not.toContainText(language.redundant);
+        // #516: the visible age is minus-free and compact; the screen-reader text and title name the creation age.
+        const shown = age.locator('[aria-hidden="true"]');
+        await expect(shown).toHaveText(language.age);
+        await expect(shown).not.toContainText(language.redundant);
+        await expect(age.locator(".sr-only")).toHaveText(language.name);
         await expect(age).toHaveJSProperty("tagName", "TIME");
         const timestamp = await age.getAttribute("datetime");
         expect(Number.isFinite(Date.parse(timestamp!))).toBe(true);
-        expect(await age.getAttribute("title")).toBeTruthy();
+        await expect(age).toHaveAttribute("title", language.title);
 
         const metadataStyle = (element: Element) => {
           const style = getComputedStyle(element);
