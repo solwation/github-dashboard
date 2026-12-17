@@ -3440,8 +3440,11 @@ a.sidebar-repository:focus-visible {
 .issue-row .row-points { justify-self: start; }
 .row-meta .row-slot-repository > .row-repository { padding-block: 0; }
 .issue-row:not(.expanded) .row-title-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The Joined repository chip fits line 2's 16px chip height: its 1px border wraps a 14px icon. */
-.row-meta .row-slot-repository .project-icon { flex-basis: 14px; width: 14px; min-width: 14px; height: 14px; }
+/* The Joined repository chip fits line 2's 16px chip height while its project icon keeps the
+   16px --icon-sm size (#520): the icon is the chip's leading cap and covers the chip's top,
+   bottom and left border instead of shrinking inside it. */
+.row-meta .row-slot-repository > .row-repository { padding-inline-start: 0; }
+.row-meta .row-slot-repository .project-icon { margin-block: -1px; margin-inline-start: -1px; }
 
 /* #439: an empty column's placeholder matches the height of a real issue in its view. */
 .column-empty.matched,
