@@ -705,6 +705,7 @@ export const english: Record<string, string> = {
   "Ingen säker starttid kunde hämtas":
     "No reliable start time could be fetched",
   "Starttid okänd": "Start time unknown",
+  Okänd: "Unknown",
   Stängd: "Closed",
   "Issue stängd": "Issue closed",
   "Issue påbörjad": "Issue started",

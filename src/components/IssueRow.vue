@@ -380,7 +380,10 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
         ><Clock3 :size="12" aria-hidden="true" /><span v-if="work.compactLabel.value && work.compactLabel.value !== work.label.value" class="row-elapsed-label"
           ><span aria-hidden="true"><span class="row-elapsed-full">{{ work.label.value }}</span><span class="row-elapsed-compact">{{ work.compactLabel.value }}</span></span
           ><span class="sr-only">{{ work.label.value }}</span></span
-        ><span v-else class="row-elapsed-label">{{ work.label.value ?? t("Starttid okänd") }}</span></span
+        ><span v-else-if="work.label.value" class="row-elapsed-label">{{ work.label.value }}</span
+        ><span v-else class="row-elapsed-label row-start-unknown"
+          ><span aria-hidden="true"><span class="row-elapsed-full">{{ t("Starttid okänd") }}</span><span class="row-elapsed-compact">{{ t("Okänd") }}</span></span
+          ><span class="sr-only">{{ t("Starttid okänd") }}</span></span></span
       ><span v-else-if="pending" class="pending-closure-badge" :title="t('Väntar på att GitHub bekräftar att issuet är stängt')"
         ><Hourglass :size="12" aria-hidden="true" /><span class="pending-closure-text">{{ t("Verifieras") }}</span></span
       ><time v-else-if="issue.closed_at" class="closed-date" :datetime="issue.closed_at"
@@ -408,7 +411,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
 /* #504: recent closures keep "1h 0 min sedan" where the time column fits it; phones show the compact form. */
 .closed-relative-compact { display: none; }
 .row-elapsed-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* #506: elapsed days drop their minutes on phones ("2d 3h"); wider layouts keep "2d 3h 4m". */
+/* #506: elapsed days drop their minutes on phones ("2d 3h"); wider layouts keep "2d 3h 4m".
+   #507: an unknown start shows "Okänd" on phones; the accessible name keeps "Starttid okänd". */
 .row-elapsed-compact { display: none; }
 /* #429: the comment total is always visible, in a fixed slot at the end of line 2 (never behind the expansion). */
 .row-comments { display: flex; align-items: center; justify-self: start; width: 3.5rem; min-width: 0; }
