@@ -53,6 +53,15 @@
         "issues": [
           514
         ]
+      },
+      {
+        "text": {
+          "sv": "Det svenska gränssnittet är konsekvent: kolumnerna heter Backlog, Pågående och Stängda överallt, och inställningarna talar om issues och Ja/Nej.",
+          "en": "The Swedish interface is consistent: columns read Backlog, Pågående and Stängda everywhere, and settings speak of issues and Ja/Nej."
+        },
+        "issues": [
+          515
+        ]
       }
     ]
   },

@@ -1,11 +1,12 @@
 {
   "baseCommit": "ab13fb9e513cef4f5418cdf474bc54b8f1571637",
   "summary": {
-    "sv": "Backlog-åldern visas utan minustecken och repositoryrubriken är kompaktare på telefon.",
-    "en": "Backlog age no longer shows a minus sign and the repository heading is more compact on phones."
+    "sv": "Svenska kolumnrubriker och inställningstexter, backlog-ålder utan minustecken och kompaktare repositoryrubrik på telefon.",
+    "en": "Swedish column titles and settings texts, backlog age without a minus sign and a more compact repository heading on phones."
   },
   "issues": [
     514,
+    515,
     516
   ]
 }
