@@ -115,8 +115,8 @@ for (const fragment of ["#statistics", "#statistics-repo-1"]) {
     await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
     await expect(page.locator(".repo-lane")).toHaveCount(1);
     await openSettings(page);
-    await page.getByLabel("Visa max work items per kolumn", { exact: true }).fill("6");
-    await page.getByLabel("Visa max work items per kolumn", { exact: true }).press("Tab");
+    await page.getByLabel("Visa högst så här många issues per kolumn", { exact: true }).fill("6");
+    await page.getByLabel("Visa högst så här många issues per kolumn", { exact: true }).press("Tab");
     await page.getByRole("button", { name: "Klart", exact: true }).click();
     await page.getByRole("link", { name: "Statistik", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Statistik", exact: true })).toBeVisible();
@@ -134,7 +134,7 @@ for (const fragment of ["#statistics", "#statistics-repo-1"]) {
     await expect(page.locator(".repo-lane")).toHaveCount(1);
     await expect(page.locator("main#overview")).toBeVisible();
     await openSettings(page);
-    await expect(page.getByLabel("Visa max work items per kolumn", { exact: true })).toHaveValue("6");
+    await expect(page.getByLabel("Visa högst så här många issues per kolumn", { exact: true })).toHaveValue("6");
     await page.getByRole("button", { name: "Klart", exact: true }).click();
     await page.getByRole("link", { name: "Statistik", exact: true }).click();
     await expect(page).toHaveURL(/#statistics$/);

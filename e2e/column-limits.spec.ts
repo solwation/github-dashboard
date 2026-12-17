@@ -149,7 +149,7 @@ test("phone settings work with keyboard and translate to English", async ({ page
   await connect(page);
   await openSettings(page);
   await page.getByLabel("Språk", { exact: true }).selectOption("en");
-  const input = page.getByRole("spinbutton", { name: "Maximum work items shown per column" });
+  const input = page.getByRole("spinbutton", { name: "Maximum issues shown per column" });
   await input.fill("2");
   await input.focus();
   await page.keyboard.press("ArrowUp");
@@ -157,7 +157,7 @@ test("phone settings work with keyboard and translate to English", async ({ page
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(cards(page, 1)).toHaveCount(3);
   await page.getByRole("button", { name: "Repository properties for alpha", exact: true }).click();
-  const local = page.getByRole("spinbutton", { name: "Maximum work items shown per column" });
+  const local = page.getByRole("spinbutton", { name: "Maximum issues shown per column" });
   await expect(local).toHaveAttribute("placeholder", "Inherit global setting (3)");
   await local.fill("2");
   await local.press("Enter");

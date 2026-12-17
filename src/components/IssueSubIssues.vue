@@ -42,7 +42,7 @@ const items = computed(() => (entries.value ?? []).map(entry => {
     <ul v-if="items.length">
       <li v-for="entry in items" :key="entry.issue.id">
         <button type="button" @click="emit('childSelect', entry.repository, entry.issue.number)">{{ entry.repository.toLowerCase() === repository?.toLowerCase() ? '' : entry.repository }}#{{ entry.issue.number }} · {{ entry.issue.title }}</button>
-        <span class="sub-issue-status" :class="entry.status">{{ entry.status === 'closed' ? 'Closed' : entry.status === 'progress' ? 'In progress' : 'Backlog' }}</span>
+        <span class="sub-issue-status" :class="entry.status">{{ entry.status === 'closed' ? t('Stängda') : entry.status === 'progress' ? t('Pågående') : t('Backlog') }}</span>
       </li>
     </ul>
   </section>

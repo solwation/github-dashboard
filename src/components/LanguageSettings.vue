@@ -134,11 +134,11 @@ function changeTheme(event: Event) {
           <label for="repository-owner-display">{{ t("Visa GitHub-användarnamn i projekt") }}</label>
           <select id="repository-owner-display" :value="repositoryOwnerDisplay" :disabled="!canEditLimit" aria-describedby="repository-owner-display-help"
             @change="emit('update:repositoryOwnerDisplay', ($event.target as HTMLSelectElement).value as RepositoryOwnerDisplay)">
-            <option value="auto">Auto</option>
-            <option value="yes">Yes</option>
-            <option value="no">No</option>
+            <option value="auto">{{ t("Auto") }}</option>
+            <option value="yes">{{ t("Ja") }}</option>
+            <option value="no">{{ t("Nej") }}</option>
           </select>
-          <p id="repository-owner-display-help">{{ t("Auto behåller automatisk visning. Yes visar alltid ägare/projekt. No visar bara projektnamnet. Sparas för ditt konto.") }}</p>
+          <p id="repository-owner-display-help">{{ t("Auto behåller automatisk visning. Ja visar alltid ägare/projekt. Nej visar bara projektnamnet. Sparas för ditt konto.") }}</p>
         </div>
         <div class="settings-field">
           <ColumnLimitField id="global-column-limit" :model-value="columnLimit" :disabled="!canEditLimit"

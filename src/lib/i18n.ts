@@ -90,7 +90,9 @@ export const english: Record<string, string> = {
   "Möjligen avstannat. Ingen synlig aktivitet på ärendet på {duration}. Agenten kan ha fastnat eller kopplats från. Arbete kan också pågå utan GitHub-uppdateringar; kontrollera agenten eller samordningstråden.": "Possibly stalled. No visible issue activity for {duration}. The agent may be stuck or disconnected. Work may also continue without GitHub updates; check the agent or coordination thread.",
   "Utseende": "Appearance",
   "Visa GitHub-användarnamn i projekt": "Show GitHub username in projects",
-  "Auto behåller automatisk visning. Yes visar alltid ägare/projekt. No visar bara projektnamnet. Sparas för ditt konto.": "Auto keeps automatic display. Yes always shows owner/project. No shows only the project name. Saved for your account.",
+  "Auto behåller automatisk visning. Ja visar alltid ägare/projekt. Nej visar bara projektnamnet. Sparas för ditt konto.": "Auto keeps automatic display. Yes always shows owner/project. No shows only the project name. Saved for your account.",
+  Ja: "Yes",
+  Nej: "No",
   "Board": "Board",
   "Tidsestimat": "Time estimates",
   "Bild": "Image",
@@ -445,9 +447,9 @@ export const english: Record<string, string> = {
   "Rensa": "Clear",
   "Inga issues i {name} matchar filtren.": "No issues in {name} match the filters.",
   "Inga issues matchar filtren": "No issues match the filters",
-  "Visa max work items per kolumn": "Maximum work items shown per column",
+  "Visa högst så här många issues per kolumn": "Maximum issues shown per column",
   "Ärv global inställning ({count})": "Inherit global setting ({count})",
-  "Antal som visas först. Visa fler visar nästa omgång; kolumnens antal omfattar alla work items.": "Number shown initially. Show more reveals the next batch; column totals include all work items.",
+  "Antal som visas först. Visa fler visar nästa omgång; kolumnens antal omfattar alla issues.": "Number shown initially. Show more reveals the next batch; column totals include all issues.",
   "Lämna tomt för att ärva den globala inställningen ({count}).": "Leave empty to inherit the global setting ({count}).",
   "Ange ett heltal mellan 1 och 100.": "Enter a whole number between 1 and 100.",
   "Logga in för att spara inställningen för ditt konto, eller prova i demoläget.": "Sign in to save this setting for your account, or try it in demo mode.",
@@ -622,7 +624,7 @@ export const english: Record<string, string> = {
   "Tidigare data visas om de finns.": "Previous data is shown when available.",
   "Vissa starttider kunde inte hämtas. Tidräknaren visas när historiken är tillgänglig.":
     "Some start times could not be fetched. The timer appears when the history is available.",
-  "Svep för Backlog, In progress och Closed →":
+  "Svep för Backlog, Pågående och Stängda →":
     "Swipe for Backlog, In progress and Closed →",
   "Inget pågående arbete": "No work in progress",
   "Inga stängda issues ännu": "No closed issues yet",
@@ -952,7 +954,7 @@ export const english: Record<string, string> = {
     "The estimate's calibrated time per story point at each point in time: the median work time per point of the latest closures within 30 days. The card shows the latest value in the period.",
   "Median av faktisk tid delat med estimerad tid minus 1 för issues stängda i perioden. Positivt värde betyder att arbetet tog längre tid än estimerat.":
     "Median of actual time divided by estimated time minus 1 for issues closed in the period. A positive value means the work took longer than estimated.",
-  "Estimat följer tavlans tidsestimat. Tid per SP är estimatets kalibrerade tid per story point vid slutet av varje intervall: median av arbetstid (från In progress till stängning) per grov storlekspoäng för de senaste högst 30 stängningarna inom 30 dagar, utan extrema avbrutna körningar. Kortet visar periodens senaste värde. Avvikelse från estimat är medianen av faktisk tid ÷ estimerad tid − 1 för issues stängda i intervallet, där estimatet bygger på övriga stängningar fram till stängningen; +25 % betyder 25 % längre tid än estimerat. Mått utan underlag visas inte, och äldre intervall markeras som delvis data när 30-dagarsunderlaget börjar före hämtade händelser.":
+  "Estimat följer tavlans tidsestimat. Tid per SP är estimatets kalibrerade tid per story point vid slutet av varje intervall: median av arbetstid (från Pågående till stängning) per grov storlekspoäng för de senaste högst 30 stängningarna inom 30 dagar, utan extrema avbrutna körningar. Kortet visar periodens senaste värde. Avvikelse från estimat är medianen av faktisk tid ÷ estimerad tid − 1 för issues stängda i intervallet, där estimatet bygger på övriga stängningar fram till stängningen; +25 % betyder 25 % längre tid än estimerat. Mått utan underlag visas inte, och äldre intervall markeras som delvis data när 30-dagarsunderlaget börjar före hämtade händelser.":
     "Estimates follow the board's time estimates. Time per SP is the estimate's calibrated time per story point at the end of each interval: the median work time (from In progress to closure) per rough size point of the latest 30 closures at most within 30 days, excluding extreme interrupted runs. The card shows the latest value in the period. Deviation from estimate is the median of actual time ÷ estimated time − 1 for issues closed in the interval, with the estimate based on the other closures up to that closure; +25% means 25% longer than estimated. Metrics without a basis are not shown, and older intervals are marked as partial data when the 30-day basis starts before the collected events.",
   "Tid på underärenden avdragen: {time}": "Time spent on sub-issues deducted: {time}",
   "Tid på underärenden": "Time on sub-issues",

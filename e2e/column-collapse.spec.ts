@@ -106,7 +106,7 @@ test("collapse label is translated in English", async ({ page }) => {
   await expect(page.locator(".repo-lane")).toHaveCount(2);
   await openSettings(page);
   await page.getByLabel("Språk", { exact: true }).selectOption("en");
-  await page.getByRole("spinbutton", { name: "Maximum work items shown per column" }).fill("3");
+  await page.getByRole("spinbutton", { name: "Maximum issues shown per column" }).fill("3");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await closePhoneMenu(page);
   await boardSplit(page).uncheck();

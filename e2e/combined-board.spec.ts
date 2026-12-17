@@ -26,7 +26,7 @@ test("split defaults on; combined columns use only the main search, keep colors,
   await split.expectChecked(); await expect(page.locator(".repo-lane")).toHaveCount(3);
   const colors = await matchingColors(page);
   await openSettings(page);
-  await page.getByLabel("Visa max work items per kolumn", { exact: true }).fill("5");
+  await page.getByLabel("Visa högst så här många issues per kolumn", { exact: true }).fill("5");
   await page.getByRole("button", { name: "Klart", exact: true }).click();
   const openStat = page.locator('[data-stat="open"] strong');
   await page.getByRole("button", { name: "Filtrera issues i demo/design-system", exact: true }).click();

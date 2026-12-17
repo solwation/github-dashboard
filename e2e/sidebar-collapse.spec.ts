@@ -5,7 +5,7 @@ test("sidebar activation toggles the focused repository independently in Overvie
   await page.goto("/");
   await page.getByRole("button", { name: "Utforska en demo", exact: true }).click();
   await openSettings(page);
-  await page.getByLabel("Visa max work items per kolumn", { exact: true }).fill("1");
+  await page.getByLabel("Visa högst så här många issues per kolumn", { exact: true }).fill("1");
   await page.getByRole("button", { name: "Klart", exact: true }).click();
   const designLink = page.locator('.sidebar-repository-row[data-repository="demo/design-system"] .sidebar-repository');
   const weekendLink = page.locator('.sidebar-repository-row[data-repository="demo/weekend-project"] .sidebar-repository');

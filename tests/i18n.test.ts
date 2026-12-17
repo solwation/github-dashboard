@@ -32,6 +32,12 @@ describe("language selection", () => {
     expect(t("Repository title: {title}", { title: "Min svenska issue" })).toBe("Repository title: Min svenska issue");
     expect(t("Unknown {parameter}")).toBe("Unknown {parameter}");
   });
+  it("names board columns, sub-issue statuses and owner-display options in the selected language (#515)", () => {
+    setLanguage("sv");
+    expect(["Backlog", "Pågående", "Stängda", "Auto", "Ja", "Nej"].map(key => t(key))).toEqual(["Backlog", "Pågående", "Stängda", "Auto", "Ja", "Nej"]);
+    setLanguage("en");
+    expect(["Backlog", "Pågående", "Stängda", "Auto", "Ja", "Nej"].map(key => t(key))).toEqual(["Backlog", "In progress", "Closed", "Auto", "Yes", "No"]);
+  });
   it("still changes language when browser storage is unavailable", () => {
     vi.stubGlobal("localStorage", { setItem: () => { throw new Error("blocked"); } });
     expect(() => setLanguage("sv")).not.toThrow();

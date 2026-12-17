@@ -46,7 +46,7 @@ test("one global list mode for every repository and the combined board keeps fil
   await expect(design.locator(".issue-row")).toHaveCount(1);
   await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("");
   await openSettings(page);
-  await page.getByLabel("Visa max work items per kolumn", { exact: true }).fill("2");
+  await page.getByLabel("Visa högst så här många issues per kolumn", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Klart", exact: true }).click();
   await expect(design.locator(".closed .issue-row")).toHaveCount(2);
   await design.locator(".closed").getByRole("button", { name: "Visa fler", exact: true }).click();

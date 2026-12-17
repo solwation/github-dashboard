@@ -1149,11 +1149,8 @@ const filteredRepos = computed(() =>
 const filteredExternalRepos = computed(() =>
   externalRepos.value.filter((r) => r.full_name.toLowerCase().includes(repoQuery.value.toLowerCase())),
 );
-const columns = computed(() => [
-  { key: "backlog", title: "Backlog" },
-  { key: "progress", title: "In progress" },
-  { key: "closed", title: "Closed" },
-]);
+// Column titles follow the interface language (#515), matching the status chips and mobile navigation.
+const columns = computed(() => (["backlog", "progress", "closed"] as const).map(key => ({ key, title: mobileStatusLabel(key) })));
 // Column sort (#286): one global choice per column, shared by Cards, List, split and combined boards. Not private, so a plain preference like theme.
 const COLUMN_SORT_KEY = "issueflow-column-sort";
 function storedColumnSorts(): Record<string, ColumnSort> {
