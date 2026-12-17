@@ -2826,8 +2826,8 @@ html {
   .mobile-tools { display: contents; }
   .mobile-menu-button {
     display: inline-flex;
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
     gap: 6px;
@@ -2838,6 +2838,23 @@ html {
     color: var(--text);
   }
   .mobile-menu-label { font-size: 12px; }
+  /* #513: Menu stays in the single navigation row on portrait phones as a 44px icon button;
+     the visually hidden label keeps its accessible name. */
+  @media (max-width: 480px) {
+    .mobile-menu-button { padding: 0; }
+    .mobile-menu-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @media (max-width: 360px) {
+    .topbar { column-gap: var(--space-1); }
+  }
   .mobile-tools .topbar-right {
     display: none;
     position: fixed;

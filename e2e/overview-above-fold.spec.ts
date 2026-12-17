@@ -47,14 +47,17 @@ for (const scenario of scenarios) {
       const footer = card.querySelector(".stat-cells")!.getBoundingClientRect();
       const bounds = card.getBoundingClientRect();
       return { lefts: [label.left, figure.left, estimate.left, footer.left], contentLeft: content.left,
-        order: label.bottom <= figure.top + 1 && figure.bottom <= estimate.top + 1 && estimate.bottom <= footer.top + 1,
+        // Phones (#513) put the label beside the figure; desktop keeps it above.
+        order: (matchMedia("(max-width: 650px), (max-width: 950px) and (max-height: 500px)").matches
+          ? Math.abs((label.top + label.bottom) / 2 - (figure.top + figure.bottom) / 2) <= 8
+          : label.bottom <= figure.top + 1) && figure.bottom <= estimate.top + 1 && estimate.bottom <= footer.top + 1,
         fits: card.scrollWidth <= card.clientWidth && footer.bottom <= bounds.bottom,
         height: bounds.height, font: getComputedStyle(card.querySelector("strong")!).fontSize };
     }));
     for (const card of geometry) {
       expect(card.order).toBe(true);
       expect(card.fits).toBe(true);
-      expect(card.font).toBe("27px");
+      expect(card.font).toBe(mobile ? "22px" : "27px");
       if (!mobile) for (const left of card.lefts) expect(Math.abs(left - card.contentLeft)).toBeLessThanOrEqual(1);
     }
     await testInfo.attach("summary-geometry", { body: JSON.stringify(geometry), contentType: "application/json" });

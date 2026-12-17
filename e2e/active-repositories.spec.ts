@@ -46,7 +46,7 @@ test('repository summary counts active projects independently of text search and
   await expect(page.locator('.sidebar-inactive-group .sidebar-repository-row')).toHaveCount(4);
   await expect(activeRows).toHaveCount(3);
   await expect(active).toHaveText('3 aktiva');
-  await expect(active).toHaveAttribute('title', /Backlog.*In progress.*laddas.*enbart stängda.*Fritextfilter/);
+  await expect(active).toHaveAttribute('title', /Backlog eller Pågående.*laddas.*enbart stängda.*Fritextfilter/);
   await expect(active).toHaveAttribute('aria-label', /^3 aktiva projekt\./);
   await page.getByRole('textbox', { name: 'Sök issues', exact: true }).fill('no matching issue');
   await expect(page.locator('.issue-card')).toHaveCount(0);

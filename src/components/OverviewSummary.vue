@@ -105,7 +105,7 @@ const closedTitle = computed(() => [
   ...(closedMedian.value ? [t("Mediantid i arbete för {count} stängda issues med känd starttid: {time}", { count: closedSummary.value.measured, time: estimateLabel(closedSummary.value.medianMs!) })] : []),
 ].map(part => part.replace(/[.]$/, "")).join(". ") + ".");
 const secondary = computed(() => summarizeOverviewSecondary(props.lanes, props.rules, current(), props.hideCoordination, { query: props.query, repositoryQueries: props.repositoryQueries }, props.repositories, props.inactiveGraceMs));
-const activeDefinition = computed(() => t("Aktiva projekt har minst ett issue i Backlog eller In progress, eller håller på att laddas. Färdigladdade projekt med enbart stängda issues är inaktiva. Samma indelning används i sidomenyn. Anpassade arbetslabels och koordinationsfiltret respekteras. Fritextfilter påverkar inte antalet."));
+const activeDefinition = computed(() => t("Aktiva projekt har minst ett issue i Backlog eller Pågående, eller håller på att laddas. Färdigladdade projekt med enbart stängda issues är inaktiva. Samma indelning används i sidomenyn. Anpassade arbetslabels och koordinationsfiltret respekteras. Fritextfilter påverkar inte antalet."));
 const todayDefinition = computed(() => t("Inlästa issues i valda repositories som nu är stängda och har senaste stängning idag, i din lokala tidszon. Fritextfilter påverkar inte dagsuppgiften. Detta är inte en komplett historik över stängningar."));
 interface SummaryCell { key: SecondaryKey; text: string; className?: string; title?: string }
 const cards = computed(() => [
@@ -216,13 +216,39 @@ const announcement = computed(() => [
 .overview-time { color: var(--text); }
 .stat-today { color: #286b51; }
 :root[data-theme="dark"] .stat-today { color: #72c89f; }
+/* Phones (#513): a compact card keeps the same grouping in less height. Icon, figure and label
+   share the first row, then the estimate and observed activity; the divided sub-values stay at
+   the bottom of the card. */
 @media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
-  .stat-content { width: 100%; }
-  .stat strong, .overview-estimate { justify-content: center; }
-  .stat-cell { text-align: center; }
+  .stat {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto 1fr;
+    align-items: center;
+    gap: 0 var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    text-align: left;
+  }
+  .stat-content { display: contents; }
+  .stat-icon { grid-area: 1 / 1; width: 28px; height: 28px; }
+  .stat strong { grid-area: 1 / 2; font-size: 22px; justify-content: flex-start; }
+  .stat-label { grid-area: 1 / 3 / 2 / -1; min-width: 0; padding-right: 0; line-height: 1.2; overflow-wrap: anywhere; }
+  .overview-estimate { grid-area: 2 / 1 / 3 / -1; justify-content: flex-start; margin-top: var(--space-1); }
+  .repository-activity { grid-area: 3 / 1 / 4 / -1; margin-top: var(--space-1); }
+  .stat-cells { grid-area: 4 / 1 / 5 / -1; align-self: end; margin-top: var(--space-1); padding-top: var(--space-1); }
+  .stat-cell { text-align: left; }
 }
 @media (pointer: coarse), (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
   .repository-stat-action { min-width: 44px; min-height: 44px; top: var(--space-1); right: var(--space-1); }
 }
+@media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
+  /* The action ends the activity row, or the estimate row without activity, so "Repositories"
+     keeps its row; negative margins keep the 44px target from making the card taller. */
+  .repository-stat-action { grid-area: 2 / 4; position: static; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0; }
+  .repository-stat:has(.repository-activity) .repository-stat-action { grid-row: 3; }
+  .repository-stat:has(.repository-stat-action) .repository-activity,
+  .repository-stat:has(.repository-stat-action):not(:has(.repository-activity)) .overview-estimate { grid-column: 1 / 4; }
+}
+@media (max-width: 360px) { .stat-icon { display: none; } }
 @media (prefers-reduced-motion: reduce) { .stat { transition: none; } .cell-delta { animation: none; transform: none; } }
 </style>

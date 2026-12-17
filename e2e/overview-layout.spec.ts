@@ -28,28 +28,35 @@ async function connect(page: Page) {
   await expect(page.locator(".board-toolbar")).toHaveAttribute("data-busy", "false");
 }
 
-// Preserve #338's responsive alignment and whole-field wrapping with the restored hierarchy.
+// Keep #346's grouping (figure, label, estimate, divided footer) in #513's compact phone card:
+// icon, figure and label share the first row and the rows below start at the same left edge.
 async function expectStructuredSummary(page: Page) {
   const cards = await page.locator(".stats .stat").evaluateAll(items => items.map(card => {
     const box = card.getBoundingClientRect();
-    const centre = box.left + box.width / 2;
-    const parts = [".stat-icon", ".stat-label", "strong", ".overview-estimate", ".stat-cells"]
+    const [icon, label, figure, estimate, footer] = [".stat-icon", ".stat-label", "strong", ".overview-estimate", ".stat-cells"]
       .map(selector => card.querySelector(selector)!.getBoundingClientRect());
+    const middle = (rect: DOMRect) => rect.top + rect.height / 2;
     return {
       right: box.right,
+      // The repository card's observed-activity trigger keeps its own 44px row; cards beside it stretch.
+      maxHeight: document.querySelector(".stats .repository-activity") ? 140 : 110,
       height: box.height,
-      offsets: parts.map(rect => rect.left + rect.width / 2 - centre),
+      firstRow: [icon, label].map(rect => Math.abs(middle(rect) - middle(figure))),
+      sequence: icon.right <= figure.left && figure.right <= label.left && figure.bottom <= estimate.top + 1 && estimate.bottom <= footer.top + 1,
+      lefts: [estimate.left, footer.left].map(left => Math.abs(left - icon.left)),
       footerBorder: getComputedStyle(card.querySelector(".stat-cells")!).borderTopWidth,
       font: getComputedStyle(card.querySelector("strong")!).fontSize,
     };
   }));
   expect(cards).toHaveLength(4);
   for (const card of cards) {
-    expect(card.height).toBeGreaterThan(140);
+    expect(card.height).toBeLessThanOrEqual(card.maxHeight);
     expect(card.right).toBeLessThanOrEqual(375);
-    expect(card.font).toBe("27px");
+    expect(card.font).toBe("22px");
     expect(card.footerBorder).toBe("1px");
-    for (const offset of card.offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1);
+    expect(card.sequence).toBe(true);
+    for (const offset of card.firstRow) expect(offset).toBeLessThanOrEqual(8);
+    for (const offset of card.lefts) expect(offset).toBeLessThanOrEqual(1);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 }
