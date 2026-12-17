@@ -377,7 +377,10 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
       ><span v-else-if="col === 'progress' && work.waiting.value" class="integration-wait" :title="work.waitingTitle.value"
         ><GitMerge :size="12" aria-hidden="true" /><span class="row-elapsed-label" aria-hidden="true">{{ t("Väntar") }}</span><span class="sr-only">{{ t("Väntar på integration") }}</span></span
       ><span v-else-if="col === 'progress'" class="timer" :title="work.timerTitle.value"
-        ><Clock3 :size="12" aria-hidden="true" /><span class="row-elapsed-label">{{ work.label.value ?? t("Starttid okänd") }}</span></span
+        ><Clock3 :size="12" aria-hidden="true" /><span v-if="work.compactLabel.value && work.compactLabel.value !== work.label.value" class="row-elapsed-label"
+          ><span aria-hidden="true"><span class="row-elapsed-full">{{ work.label.value }}</span><span class="row-elapsed-compact">{{ work.compactLabel.value }}</span></span
+          ><span class="sr-only">{{ work.label.value }}</span></span
+        ><span v-else class="row-elapsed-label">{{ work.label.value ?? t("Starttid okänd") }}</span></span
       ><span v-else-if="pending" class="pending-closure-badge" :title="t('Väntar på att GitHub bekräftar att issuet är stängt')"
         ><Hourglass :size="12" aria-hidden="true" /><span class="pending-closure-text">{{ t("Verifieras") }}</span></span
       ><time v-else-if="issue.closed_at" class="closed-date" :datetime="issue.closed_at"
@@ -405,6 +408,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
 /* #504: recent closures keep "1h 0 min sedan" where the time column fits it; phones show the compact form. */
 .closed-relative-compact { display: none; }
 .row-elapsed-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* #506: elapsed days drop their minutes on phones ("2d 3h"); wider layouts keep "2d 3h 4m". */
+.row-elapsed-compact { display: none; }
 /* #429: the comment total is always visible, in a fixed slot at the end of line 2 (never behind the expansion). */
 .row-comments { display: flex; align-items: center; justify-self: start; width: 3.5rem; min-width: 0; }
 .row-comments :deep(.comment-count) { position: relative; max-width: 100%; min-height: var(--space-4); min-width: 0; gap: var(--space-1); padding: 0 var(--space-1); font-size: 10px; line-height: 1.4; }
@@ -491,6 +496,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
   /* #504: "1h 0 min sedan" (73–77px) overflows the 72px phone slot; "1h 0m" fits down to the 44px one. */
   .closed-relative { display: none; }
   .closed-relative-compact { display: inline; }
+  .row-elapsed-full { display: none; }
+  .row-elapsed-compact { display: inline; }
 }
 /* #435: portrait phones (≤480px) keep the one-line badge before the title. Beside a square, Joined
    rows with a long closed time and actual time leave line 2 no room for the repository chip
@@ -520,6 +527,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
   .closed-clock { display: none; }
   /* Narrow phones keep the icon badge; the full status stays in screen-reader text and the card (#392). */
   .integration-wait .row-elapsed-label { display: none; }
+  /* #506: the clock icon and its gap leave "1h 10m" 28 of its 31px in the 44px slot; the amber timer keeps it apart from the estimate. */
+  .row-time > .timer > svg { display: none; }
   /* Narrow phones let the actual/forecast text keep its width rather than clipping it in a fixed 5rem slot. */
   .row-outcome { width: auto; max-width: none; overflow: visible; font-size: 10px; }
   .row-outcome .issue-time-estimate,

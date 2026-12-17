@@ -1,5 +1,5 @@
 import { computed, type Ref } from "vue";
-import { activeWorkMs, activeWorkStart, awaitsIntegration, durationLabel, type Issue, type Rules } from "../lib/model";
+import { activeWorkMs, activeWorkStart, awaitsIntegration, compactDurationLabel, durationLabel, type Issue, type Rules } from "../lib/model";
 import { locale, t } from "../lib/i18n";
 
 /**
@@ -11,6 +11,7 @@ export function useWorkTime(issue: () => Issue, rules: () => Rules, now: Ref<num
   const waiting = computed(() => awaitsIntegration(issue(), rules()));
   const activeStart = computed(() => activeWorkStart(issue(), rules()));
   const label = computed(() => activeStart.value ? durationLabel(now.value - Date.parse(activeStart.value)) : null);
+  const compactLabel = computed(() => activeStart.value ? compactDurationLabel(now.value - Date.parse(activeStart.value)) : null);
   const timerTitle = computed(() => {
     const current = issue();
     if (!current.startedAt) return t("Ingen säker starttid kunde hämtas");
@@ -24,5 +25,5 @@ export function useWorkTime(issue: () => Issue, rules: () => Rules, now: Ref<num
       ? t("Väntar på integration. Aktiv arbetstid {duration}; väntan räknas inte som arbete.", { duration: durationLabel(active) })
       : t("Väntar på integration. Väntan räknas inte som arbete.");
   });
-  return { waiting, activeStart, label, timerTitle, waitingTitle };
+  return { waiting, activeStart, label, compactLabel, timerTitle, waitingTitle };
 }

@@ -397,6 +397,16 @@ export function durationLabel(ms: number) {
       ? `${hours}h ${minutes}m`
       : `${minutes}m ${seconds % 60}s`;
 }
+/**
+ * #506: the elapsed time phone list rows show in their 72px (44px at ≤360px) time slot. Days drop the
+ * minutes ("2d 3h"); shorter times are already compact ("1h 10m", "12m 34s"). The full label stays
+ * in the accessible name.
+ */
+export function compactDurationLabel(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(seconds / 86400);
+  return days ? `${days}d ${Math.floor((seconds % 86400) / 3600)}h` : durationLabel(ms);
+}
 export function workflow(labels: Label[]) {
   return labels.some((l) => normalize(l.name).startsWith("priority "))
     ? t("Prioritetslabels")

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { backlogAgeLabel, closedRowTime, closedTimeLabel, commentTimeLabel, RECENT_COMMENT_MS, RECENT_CLOSURE_MS } from "../src/lib/time";
+import { compactDurationLabel, durationLabel } from "../src/lib/model";
 import { setLanguage } from "../src/lib/i18n";
 const stamp = "2026-10-15T10:00:00Z",
   closed = Date.parse(stamp);
@@ -109,5 +110,23 @@ describe("comment timestamps", () => {
     expect(commentTimeLabel(stamp, closed - 1, "en-GB")).toBe(new Date(stamp).toLocaleString("en-GB"));
     expect(commentTimeLabel(stamp, NaN, "en-GB")).toBe(new Date(stamp).toLocaleString("en-GB"));
     expect(commentTimeLabel("invalid", closed, "en-GB")).toBe("Unknown time");
+  });
+});
+
+describe("compactDurationLabel (#506)", () => {
+  const minute = 60_000, hour = 60 * minute, day = 24 * hour;
+  it("keeps the already compact elapsed labels under a day", () => {
+    for (const ms of [0, 34_000, 12 * minute + 34_000, hour + 10 * minute, 23 * hour + 59 * minute])
+      expect(compactDurationLabel(ms)).toBe(durationLabel(ms));
+    expect(compactDurationLabel(hour + 10 * minute + 5_000)).toBe("1h 10m");
+  });
+  it("drops the minutes once the elapsed time spans days", () => {
+    expect(durationLabel(2 * day + 3 * hour + 4 * minute)).toBe("2d 3h 4m");
+    expect(compactDurationLabel(2 * day + 3 * hour + 4 * minute)).toBe("2d 3h");
+    expect(compactDurationLabel(day)).toBe("1d 0h");
+  });
+  it("clamps negative and partial values like durationLabel", () => {
+    expect(compactDurationLabel(-5_000)).toBe("0m 0s");
+    expect(compactDurationLabel(999)).toBe("0m 0s");
   });
 });

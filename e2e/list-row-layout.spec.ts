@@ -416,3 +416,40 @@ for (const view of commentViews) test(`list comment control opens comments in pl
   }
   await context.close();
 });
+
+/**
+ * #506: the in-progress elapsed time ("1h 10m") is not clipped beside the estimate in phone list rows, whose
+ * time slot is 72px (44px at ≤360px); wider layouts keep the timer as before. The title keeps the start time.
+ * Elapsed days ("2d 3h 4m") show "2d 3h" on phones (unit-tested in tests/time.test.ts).
+ */
+for (const scenario of matrix) test(`in-progress list elapsed time is not truncated in Swedish and English: ${scenario.name}`, async ({ browser }) => {
+  const { context, page } = await open(browser, scenario.viewport, scenario.mobile);
+  await mode(page, "Lista");
+  for (const language of ["sv", "en"] as const) {
+    await page.evaluate(async value => { const path = "/src/lib/i18n.ts"; (await import(/* @vite-ignore */ path)).setLanguage(value); }, language);
+    for (const grouping of ["none", "split"] as BoardGrouping[]) {
+      await setBoardGrouping(page, grouping);
+      const timers = page.locator(".issue-row.progress .row-time > .timer");
+      await expect(timers.first()).toBeVisible();
+      const times = await timers.evaluateAll(nodes => nodes.map(node => {
+        const label = node.querySelector(".row-elapsed-label") as HTMLElement, slot = node.parentElement as HTMLElement;
+        return { text: label.innerText, icon: getComputedStyle(node.querySelector("svg")!).display !== "none", title: node.getAttribute("title") ?? "", scroll: label.scrollWidth, client: label.clientWidth, width: node.getBoundingClientRect().width, slot: slot.clientWidth };
+      }));
+      const elapsed = times.filter(time => /^\d+h \d+m$/.test(time.text));
+      expect(elapsed.length, `${scenario.name} ${language} ${grouping} elapsed timers`).toBeGreaterThan(0);
+      for (const time of elapsed) {
+        const label = `${scenario.name} ${language} ${grouping} "${time.text}"`;
+        expect(time.scroll, `${label} not truncated`).toBeLessThanOrEqual(time.client);
+        expect(time.width, `${label} fits its slot`).toBeLessThanOrEqual(time.slot + 0.5);
+        expect(time.title, `${label} title`).toMatch(language === "sv" ? /^Arbetslabel satt / : /^Work label applied /);
+        // ≤360px phones drop the decorative clock icon to fit the 44px slot; wider layouts keep it.
+        expect(time.icon, `${label} clock icon`).toBe(scenario.viewport.width > 360);
+      }
+      if (evidence) {
+        await timers.first().scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${evidence}/${phase}-progress-${scenario.name}-${grouping}-${language}.png` });
+      }
+    }
+  }
+  await context.close();
+});
