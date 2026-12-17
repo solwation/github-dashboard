@@ -1,10 +1,11 @@
 {
   "baseCommit": "ab13fb9e513cef4f5418cdf474bc54b8f1571637",
   "summary": {
-    "sv": "Svenska kolumnrubriker, tydligare tider, listrader utan upprepad status och kompaktare repositoryrubrik på telefon.",
-    "en": "Swedish column titles, clearer times, list rows without repeated status and a more compact repository heading on phones."
+    "sv": "Tavlan syns direkt på telefon, svenska kolumnrubriker, tydligare tider och listrader utan upprepad status.",
+    "en": "The board shows right away on phones, Swedish column titles, clearer times and list rows without repeated status."
   },
   "issues": [
+    513,
     514,
     515,
     516,

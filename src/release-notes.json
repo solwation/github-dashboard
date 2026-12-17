@@ -80,6 +80,15 @@
         "issues": [
           517
         ]
+      },
+      {
+        "text": {
+          "sv": "På telefon syns tavlan direkt: sammanfattningskorten är kompakta med tal och etikett på en rad, och menyknappen ligger i topraden.",
+          "en": "On phones the board shows right away: summary cards are compact with number and label on one row, and the menu button sits in the top bar."
+        },
+        "issues": [
+          513
+        ]
       }
     ]
   },
