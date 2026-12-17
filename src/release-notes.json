@@ -108,6 +108,15 @@
         "issues": [
           519
         ]
+      },
+      {
+        "text": {
+          "sv": "Projektikonen i repositorychipet på listrader i Samlad har rätt storlek, 16 px, och initialer som LO klipps inte längre.",
+          "en": "The project icon in the repository chip of Joined list rows has its proper 16 px size, and initials such as LO are no longer clipped."
+        },
+        "issues": [
+          520
+        ]
       }
     ]
   },

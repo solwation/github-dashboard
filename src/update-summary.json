@@ -1,10 +1,11 @@
 {
   "baseCommit": "b516e4d3f141434357b8d0596f7ae50f730274b9",
   "summary": {
-    "sv": "Tavlans tidsestimat bygger konsekvent på de senaste 30 dagarna och försvinner inte plötsligt vid synk.",
-    "en": "Board time estimates consistently use the last 30 days and no longer vanish suddenly at sync."
+    "sv": "Tavlans tidsestimat försvinner inte plötsligt vid synk, och projektikonen i listrader har rätt storlek.",
+    "en": "Board time estimates no longer vanish at sync, and the project icon in list rows has its proper size."
   },
   "issues": [
-    519
+    519,
+    520
   ]
 }
