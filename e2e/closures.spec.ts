@@ -153,11 +153,12 @@ test("animates newly closed cards, shows time, notifies only subscribed reposito
       configurable: true,
     }),
   );
-  states.alpha = { state: "closed", closed_at: "2026-10-15T13:45:56Z" };
+  // Re-closures stay relative to now: the board drops closures older than 30 days (#505).
+  states.alpha = { state: "closed", closed_at: new Date(Date.parse(closedAt) + 1000).toISOString() };
   await page.clock.fastForward(301000);
   await expect.poll(() => count(page)).toBe(2);
   await repositoryNotification(page, "alpha", async toggle => { await toggle.click(); await expect(toggle).not.toBeChecked(); });
-  states.alpha = { state: "closed", closed_at: "2026-10-15T14:45:56Z" };
+  states.alpha = { state: "closed", closed_at: new Date(Date.parse(closedAt) + 2000).toISOString() };
   await page.keyboard.press("Control+r");
   await expect(page.locator(".closed-date").first()).toHaveAttribute(
     "datetime",
