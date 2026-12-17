@@ -209,7 +209,9 @@ explanatory texts follow the new rule.
 
 The largest losses are one repository's `all` segment (−1.1 pp, one forecast of 92) and one
 private repository's holdout (−1.6 pp, one forecast of 61), both within the 2 pp rule. The
-history line recorded after the change is the authoritative after-value.
+history line recorded after the change (model `1932475`, a few more closed issues) is the
+authoritative after-value: total 53.3 % within ×2 (holdout 51.4 %, median error ×1.96, median
+bias +5.2 %), the dashboard repository 38.2 % (holdout 38.0 %).
 
 **Limits.** The improvement is modest: within ×2 is still about one forecast in two, and the
 dashboard repository, whose work ranges from one-minute chores to multi-hour UI changes with
