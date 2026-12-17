@@ -1,12 +1,10 @@
 {
-  "baseCommit": "830cbc738456c50c8fe66109f2e23912ce4c219a",
+  "baseCommit": "f0c83be54b3bac4862104c12fecff315a1aab051",
   "summary": {
-    "sv": "Popupen stängs inte när en textmarkering slutar utanför, och en uppdatering som inte kan aktiveras visar nu ett fel i stället för att ladda om.",
-    "en": "The popup stays open when a text selection ends outside it, and an update that cannot activate now shows an error instead of reloading."
+    "sv": "Filnamn som bara nämns i text eller kod visas inte längre som trasiga bilder i bildkarusellen.",
+    "en": "File names merely mentioned in text or code no longer appear as broken images in the image carousel."
   },
   "issues": [
-    496,
-    497,
-    498
+    501
   ]
 }

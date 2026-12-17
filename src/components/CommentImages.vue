@@ -200,8 +200,13 @@ const carouselImages = computed<CarouselItem[]>(() => {
         loading,
         failed,
         reason,
+        mention: item.mention,
       };
-    }).filter(item => item.src || item.loading || item.failed);
+    })
+    // A path merely named in text is shown only once it loads (#501): a private repository answers a missing
+    // file with 404 just as it does missing Contents access, so a failure is no image to point out.
+    .filter(item => item.mention ? Boolean(item.src && !item.failed) : Boolean(item.src || item.loading || item.failed))
+    .map(({ mention: _mention, ...item }) => item);
 });
 
 const gallery = ref<GalleryImage[]>([]);

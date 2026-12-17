@@ -44,6 +44,8 @@ export interface DetectedImage {
   ref?: string;
   repository?: string;
   isInline?: boolean;
+  /** Only named as a path in text or a code span, not an explicit image or link: shown once it loads. */
+  mention?: boolean;
 }
 
 export interface ReleaseAssetRef {
@@ -148,6 +150,16 @@ export function normalizeRepoPath(rawPath: string | null | undefined): string | 
   if (!resolved.length) return null;
   const normalized = resolved.join("/");
   return IMAGE_EXTENSIONS.test(normalized) ? normalized : null;
+}
+
+// A concrete file path as written in prose: no template placeholders (`<name>.png`), globs or spaces.
+const CONCRETE_MENTION_PATH = /^[\p{L}\p{N}_.\-/@+~]+$/u;
+
+/** The repository path a text or code-span mention names, or null when it is no concrete image path. */
+export function mentionedImagePath(text: string): string | null {
+  const decoded = decodeHtmlEntities(text).trim();
+  if (!CONCRETE_MENTION_PATH.test(decoded)) return null;
+  return normalizeRepoPath(decoded);
 }
 
 export function basename(pathOrUrl: string): string {
@@ -546,7 +558,12 @@ export function extractCommentImages(html: string, t: Translate): { cleanHtml: s
 
   function addImage(item: DetectedImage) {
     const id = item.path ? `path:${item.path}` : `src:${item.src}`;
-    if (seen.has(id)) return;
+    if (seen.has(id)) {
+      // An explicit image or link to a path also mentioned in text keeps its explicit handling.
+      const existing = images.find(image => (image.path ? `path:${image.path}` : `src:${image.src}`) === id);
+      if (existing?.mention && !item.mention) Object.assign(existing, item, { mention: undefined });
+      return;
+    }
     seen.add(id);
     images.push(item);
   }
@@ -554,9 +571,9 @@ export function extractCommentImages(html: string, t: Translate): { cleanHtml: s
   // 1. Code tags mentioning relative image paths (e.g. `docs/dancers/olaf.gif`)
   for (const match of preparedHtml.matchAll(/<code\b[^>]*>(.*?)<\/code>/gi)) {
     const text = match[1]!.replace(/<[^>]+>/g, "").trim();
-    const cleanPath = normalizeRepoPath(text);
+    const cleanPath = mentionedImagePath(text);
     if (cleanPath) {
-      addImage({ key: `path:${cleanPath}`, name: basename(cleanPath), alt: basename(cleanPath), path: cleanPath });
+      addImage({ key: `path:${cleanPath}`, name: basename(cleanPath), alt: basename(cleanPath), path: cleanPath, mention: true });
     }
   }
 
@@ -590,9 +607,9 @@ export function extractCommentImages(html: string, t: Translate): { cleanHtml: s
   for (const match of stripped.matchAll(TEXT_IMAGE_PATH)) {
     const found = match[1];
     if (found) {
-      const cleanPath = normalizeRepoPath(found);
+      const cleanPath = mentionedImagePath(found);
       if (cleanPath) {
-        addImage({ key: `path:${cleanPath}`, name: basename(cleanPath), alt: basename(cleanPath), path: cleanPath });
+        addImage({ key: `path:${cleanPath}`, name: basename(cleanPath), alt: basename(cleanPath), path: cleanPath, mention: true });
       }
     }
   }

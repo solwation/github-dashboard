@@ -612,6 +612,8 @@ test("comment image carousel displays mentioned repo images in comments and open
     "- Uppdaterade GIF:ar:",
     "  - `docs/dancers/olaf.gif`",
     "Alla tester i `scripts/test.js` passerar.",
+    // Template names and missing files are no images (#501).
+    "Slutbilder heter `<namn>.png`; jämför lokala `cars-frost000.png`.",
   ].join("\n");
 
   await connect(page, async route => {
@@ -652,6 +654,8 @@ test("comment image carousel displays mentioned repo images in comments and open
   await expect(warDogBtn).toBeVisible();
   await expect(olafBtn).toBeVisible();
   await expect(carousel.getByText("test.js")).toHaveCount(0);
+  await expect(carousel.getByText("cars-frost000.png")).toHaveCount(0);
+  await expect(dialog.locator(".image-placeholder")).toHaveCount(0);
 
   await warDogBtn.click();
   const viewer = page.getByRole("dialog", { name: "Bildvisare", exact: true });

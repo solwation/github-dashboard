@@ -31,6 +31,27 @@ describe("comment image detection and carousel extraction (#442)", () => {
     expect(issueRepository({})).toBeUndefined();
   });
 
+  it("ignores template placeholders and other non-path text in code spans and prose (#501)", () => {
+    const html = renderMarkdown([
+      "Tickade bilder (`<id>-<datum>-snowNNN-frostNNN-ticked.png`), slutbilder (`<namn>.png`), `shots/*.png`, `a b.png` och `${dir}/x.png`.",
+      "Jämför `cars-frost000.png` med `renders/cars-2026-06-21-snow000-frost000-ticked.png`.",
+    ].join("\n\n"));
+    const { images } = extractCommentImages(html, t);
+    expect(images.map(image => [image.path, image.mention])).toEqual([
+      ["cars-frost000.png", true],
+      ["renders/cars-2026-06-21-snow000-frost000-ticked.png", true],
+    ]);
+  });
+
+  it("keeps an explicit image explicit when its path is also mentioned in text (#501)", () => {
+    const html = renderMarkdown("Se `docs/shot.png`.\n\n![Skott](docs/shot.png)\n\nOch [länk](docs/linked.png), texten docs/linked.png.");
+    const { images } = extractCommentImages(html, t);
+    expect(images.map(image => [image.path, image.mention, image.alt])).toEqual([
+      ["docs/shot.png", undefined, "Skott"],
+      ["docs/linked.png", undefined, "länk"],
+    ]);
+  });
+
   it("extracts relative image file paths mentioned in code spans and text without breaking text", () => {
     const rawMarkdown = [
       "Slutfört med realistiska danskaraktärer:",
@@ -51,6 +72,7 @@ describe("comment image detection and carousel extraction (#442)", () => {
     expect(cleanHtml).not.toContain("<img"); // No breaking inline images inserted inside lists
 
     // Only actual image files are extracted
+    expect(images.every(img => img.mention)).toBe(true);
     expect(images.map(img => img.path)).toEqual([
       "assets/wardogs-dancer.png",
       "assets/bf6-dancer.png",

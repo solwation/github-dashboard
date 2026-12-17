@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-17",
+    "summary": {
+      "sv": "Filnamn som bara nämns i text eller kod visas inte längre som trasiga bilder.",
+      "en": "File names merely mentioned in text or code no longer appear as broken images."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Bildkarusellen visar en fil som bara nämns i text eller kod först när den faktiskt går att läsa in. Mallnamn som <namn>.png och filer som saknas i repot ger inga trasiga platshållare.",
+          "en": "The image carousel shows a file merely mentioned in text or code only once it actually loads. Template names such as <name>.png and files missing from the repository no longer leave broken placeholders."
+        },
+        "issues": [
+          501
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-11",
     "summary": {
       "sv": "Händelsehistoriken är nu interaktiv: händelser är klassificerade och färgkodade, issues går att öppna direkt och listan kan filtreras.",
