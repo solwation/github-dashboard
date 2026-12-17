@@ -1,11 +1,12 @@
 {
   "baseCommit": "6b1fb1f6f10be87e54f7a1fbbcf3e58df422c2de",
   "summary": {
-    "sv": "Stängda listrader visar hela stängningstiden, och tider i listrader klipps inte längre på telefon.",
-    "en": "Closed list rows show the full closing time, and list row times no longer clip on phones."
+    "sv": "Tider i listrader visas hela även på telefon och engelska, och antal i listsimbanor visas som Visar X av Y.",
+    "en": "List row times show in full on phones and in English, and list swimlane counts read Showing X of Y."
   },
   "issues": [
     502,
+    503,
     504,
     506
   ]

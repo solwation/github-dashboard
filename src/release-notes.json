@@ -2,8 +2,8 @@
   {
     "date": "2026-12-17",
     "summary": {
-      "sv": "Trasiga bildträffar för filnamn är borta, och stängda listrader visar hela stängningstiden.",
-      "en": "Broken image hits for file names are gone, and closed list rows show the full closing time."
+      "sv": "Trasiga bildträffar är borta, tider i listrader visas hela och simbanornas antal har tydliga etiketter.",
+      "en": "Broken image hits are gone, list row times show in full and swimlane counts have clear labels."
     },
     "sections": [
       {
@@ -24,6 +24,15 @@
           502,
           504,
           506
+        ]
+      },
+      {
+        "text": {
+          "sv": "I listsimbanor står det nu till exempel Visar 3 av 965 ovanför en kolumn som inte visar alla issues, i stället för ett ensamt tal.",
+          "en": "List swimlanes now say, for example, Showing 3 of 965 above a column that does not show every issue, instead of a bare number."
+        },
+        "issues": [
+          503
         ]
       }
     ]
