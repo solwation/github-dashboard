@@ -208,6 +208,7 @@ Listed order is execution order.
 | Prepare publication | `delivery`: app changes, after integration | Keep `needs-deploy` as technical metadata on the completed, closed story without active/owner/blocked labels; update `src/update-summary.json` against the public baseline ([release](#questions-and-release)) | Traceable prepared delta and separate publication status; never bypass the Actions gate |
 | Check Action | `delivery`: every push to `main` that includes an app change (skip for technical changes) | Inspect the Build and deploy Pages run; distinguish a publication from a legitimately skipped deploy | Actual run outcome linked |
 | Complete issue | `delivery`/`follow-up`: every tracked change, after verified integration and before closure | Post [completion evidence](shared/ORCHESTRA.md#follow-up) with outcome, revision, local checks, evidence and limits; UI changes include the reviewed screenshots (embedded or linked) or state why capture/upload was unavailable; close immediately, then remove the worktree ([cleanup](#capacity-ownership-and-progress)). Follow publication separately and append Pages evidence/remove `needs-deploy` after publication | Story is Closed without work/owner labels; unfinished acceptance stays open. Publication wait never moves a completed story to Backlog |
+| Estimate audit | `review`: session review or empty-queue project review when the newest entry in `docs/estimate-history.jsonl` is at least 7 days old (UTC), and after any delivery changing `src/lib/estimates.ts`, `src/lib/story-points.ts` or `src/lib/statistics-estimates.ts` | [Weekly estimate audit](#weekly-estimate-audit): `node scripts/audit-estimates.mjs --record` | New history line committed as a technical change; regressions beyond the threshold filed as issues; otherwise the comparison noted in the status |
 
 ## Queue intake hooks
 
@@ -233,6 +234,27 @@ evidence and live Pages behavior that has not yet been reviewed in its final sta
 Reuse valid final-state evidence; do not blindly repeat green tests. Reopen an affected
 issue (clearing stale work/`needs-deploy` labels) or create a scoped priority-assessed
 issue for actual defects/gaps, then continue work.
+
+### Weekly estimate audit
+
+Requested by the user 2026-12-17 (#511). Not every review: run it during the session
+review or the empty-queue project review only when the newest line in
+`docs/estimate-history.jsonl` is at least 7 days old (UTC), and always after a delivery
+that changes the estimate model (`src/lib/estimates.ts`, `src/lib/story-points.ts`,
+`src/lib/statistics-estimates.ts`). Weekly keeps the busiest example projects
+comparable without spending GitHub API quota on every review; monthly would be too
+sparse to tie a regression to one change. Run `node scripts/audit-estimates.mjs --record`
+(all readable `solwation` repositories, aggregates only, private repositories pooled
+without names; see [docs/estimate-calibration.md](../docs/estimate-calibration.md)).
+Commit the appended line as a [technical change](../AI.md#implementation-and-git) under
+a tracked issue (create or reuse one per audit), after a local `npm run build`.
+
+Compare with the previous line. When the within-factor-2 share for the holdout or the
+last 30 days drops by more than 5 percentage points for a repository, or for the pooled
+total, with at least 30 evaluated forecasts, file a priority-assessed issue linking both
+lines and the model revisions between them. Smaller movement is ordinary variation:
+record it in the history and the status comment only. A failed or partial audit run
+(rate limit, unreadable repository) appends nothing and is retried at the next review.
 
 Only after the final work is solved, published, verified and reviewed without findings,
 start the 60-minute idle watch. This project-specific trigger overrides the shared
