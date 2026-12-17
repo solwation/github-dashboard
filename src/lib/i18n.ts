@@ -206,6 +206,8 @@ export const english: Record<string, string> = {
   "En gemensam lista med en kolumn per repository": "One combined list with a column per repository",
   "Simbanor per repository": "Swimlanes by repository",
   "{status}: {count}": "{status}: {count}",
+  "Visar {shown} av {total}": "Showing {shown} of {total}",
+  "{status}: visar {shown} av {total}": "{status}: showing {shown} of {total}",
   "Hoppa till repository eller status": "Jump to repository or status",
   "Snabbnavigering mellan repositories och status": "Quick navigation between repositories and statuses",
   "Välj repository": "Choose repository",

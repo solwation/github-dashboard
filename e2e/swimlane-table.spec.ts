@@ -68,7 +68,7 @@ test("List cell counters appear only while the display limit hides issues", asyn
   };
   await setLimit("1");
   await expect(counters).toHaveCount(3);
-  for (const counter of await counters.all()) await expect(counter).toHaveText("2");
+  for (const counter of await counters.all()) await expect(counter).toHaveText("Visar 1 av 2");
   await expect(table.locator('tbody[data-status="progress"] .swimlane-cell-count')).toHaveCount(0);
   const alpha = table.locator('tbody[data-status="backlog"] td[data-repository="sample/alpha"]');
   await alpha.getByRole("button", { name: "Visa fler", exact: true }).press("Enter");
@@ -85,7 +85,7 @@ test("List cell counters appear only while the display limit hides issues", asyn
   await expect(table.locator('tbody[data-status="backlog"] .swimlane-table-status .column-count')).toHaveText("6");
 });
 
-test("List cell counters sit in the status row above their column without pushing rows down (#441)", async ({ browser }) => {
+test("List cell counters show a labelled count above their column without pushing rows down (#441, #503)", async ({ browser }) => {
   test.setTimeout(120000);
   if (evidence) await mkdir(evidence, { recursive: true });
   for (const viewport of sizes) {
@@ -97,7 +97,10 @@ test("List cell counters sit in the status row above their column without pushin
     const band = page.locator('.swimlane-table tbody[data-status="backlog"]');
     await expect(band.locator(".swimlane-table-status .swimlane-cell-count")).toHaveCount(3);
     await expect(band.locator(".swimlane-table-status-cells .swimlane-cell-count")).toHaveCount(0);
-    await expect(band.locator(".swimlane-cell-count-label")).toHaveText(["Backlog: 2", "Backlog: 2", "Backlog: 2"]);
+    await expect(band.locator(".swimlane-table-status .swimlane-cell-count")).toHaveText(Array(3).fill("Visar 1 av 2"));
+    // #503: the visible label is aria-hidden; the sr-only cell label alone carries the accessible text.
+    await expect(band.locator(".swimlane-status-counts")).toHaveAttribute("aria-hidden", "true");
+    await expect(band.locator(".swimlane-cell-count-label")).toHaveText(Array(3).fill("Backlog: visar 1 av 2"));
     for (const step of ["start", "end"]) {
       if (step === "end") await page.locator(".swimlane-table thead th").last().scrollIntoViewIfNeeded();
       const layout = await band.evaluate(band => {
@@ -106,21 +109,26 @@ test("List cell counters sit in the status row above their column without pushin
         return {
           viewport: { left: viewport.left, right: viewport.right },
           status: r(band.querySelector(".swimlane-table-status th")!),
-          counts: [...band.querySelectorAll(".swimlane-table-status .swimlane-cell-count")].map(e => ({ repo: e.getAttribute("data-repository")!, ...r(e) })),
+          counts: [...band.querySelectorAll(".swimlane-table-status .swimlane-cell-count")].map(e => ({ repo: e.getAttribute("data-repository")!, clipped: e.scrollWidth > e.clientWidth, ...r(e) })),
           cells: [...band.querySelectorAll(".swimlane-table-cell")].map(e => ({ repo: e.getAttribute("data-repository")!, ...r(e) })),
           rows: [...band.querySelectorAll(".swimlane-table-cell .issue-row")].map(e => r(e).top),
           heading: r(band.querySelector(".swimlane-table-status .column-heading")!),
           sort: r(band.querySelector(".swimlane-table-status .column-sort-button")!),
+          statusHeight: band.querySelector(".swimlane-table-status")!.getBoundingClientRect().height,
         };
       });
       expect(Math.max(...layout.rows) - Math.min(...layout.rows)).toBeLessThanOrEqual(1);
+      expect(layout.statusHeight).toBeLessThanOrEqual(96); // phone: 44px sort target plus one label line
       for (const count of layout.counts) {
         const cell = layout.cells.find(cell => cell.repo === count.repo)!;
         expect(count.top).toBeGreaterThanOrEqual(layout.status.top); expect(count.bottom).toBeLessThanOrEqual(layout.status.bottom);
         expect(Math.abs((count.left + count.right) / 2 - (cell.left + cell.right) / 2)).toBeLessThanOrEqual(1);
-        // Only counts visible in the scroll viewport must clear the sticky status label and sort control.
+        // #503: the whole label fits inside its own repository column.
+        expect(count.left).toBeGreaterThanOrEqual(cell.left); expect(count.right).toBeLessThanOrEqual(cell.right); expect(count.clipped, `${viewport.width}x${viewport.height} ${count.repo}`).toBe(false);
+        // Only counts visible in the scroll viewport must clear the sticky status label (with its estimate) and sort control;
+        // phone-width columns put the labels on their own line below them (#503).
         if (count.right <= layout.viewport.left || count.left >= layout.viewport.right) continue;
-        for (const other of [layout.heading, layout.sort]) expect(count.right <= other.left || count.left >= other.right, `${viewport.width}x${viewport.height} ${step} ${count.repo}`).toBe(true);
+        for (const other of [layout.heading, layout.sort]) expect(count.right <= other.left || count.left >= other.right || count.bottom <= other.top || count.top >= other.bottom, `${viewport.width}x${viewport.height} ${step} ${count.repo}`).toBe(true);
       }
       if (evidence) await page.screenshot({ path: `${evidence}/counts-${viewport.width}x${viewport.height}-${step}.png` });
     }

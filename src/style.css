@@ -3213,10 +3213,15 @@ a.sidebar-repository:focus-visible {
 .swimlane-table-cell .cards { padding: var(--space-2); gap: var(--space-1); }
 .swimlane-table-cell .column-empty { min-height: 0; }
 .swimlane-table-status th { position: relative; }
-/* #441: one slot per repository column, centred between the sticky status label and the sort control. */
+/* #441/#503: one "Showing X of Y" label per repository column, centred between the sticky status label and the sort control. */
 .swimlane-status-counts { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--project-count), minmax(0, 1fr)); align-items: center; pointer-events: none; }
 .swimlane-status-count-slot { display: flex; justify-content: center; min-width: 0; }
-.swimlane-cell-count { color: var(--muted); font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; }
+.swimlane-cell-count { overflow: hidden; max-width: 100%; padding-inline: var(--space-1); color: var(--muted); font-size: 11px; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* Phone-width columns leave no gap between the sticky status title and sort control: the labels take their own line below them. */
+@container (max-width: 480px) {
+  .swimlane-status-counts { position: static; }
+  .swimlane-status-counts:has(.swimlane-cell-count) { padding-bottom: var(--space-2); }
+}
 .swimlane-table-cell .row-slot-status { display: none; }
 /* #444: In dashboard list swimlanes, centre the comment bubble vertically across the entire row and push it to the right edge. */
 :is(.swimlane-board.list-mode, .swimlane-table-cell) .issue-row {
