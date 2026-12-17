@@ -522,7 +522,7 @@ test('shared time column stays empty when repository history is insufficient', a
   const rows = page.locator('.issue-row');
   await expect(rows).toHaveCount(4);
   await expect(page.locator('.issue-time-estimate,.issue-time-remaining')).toHaveCount(0);
-  await expect(rows.first().locator('.row-time')).toContainText(/−3 d/);
+  await expect(rows.first().locator('.row-time')).toContainText(/^3 d/);
   expect((await rows.first().boundingBox())!.height).toBeLessThanOrEqual(60);
 });
 
