@@ -35,6 +35,15 @@
         "issues": [
           503
         ]
+      },
+      {
+        "text": {
+          "sv": "Backlog-åldern i listrader visas kort utan minustecken, till exempel 3 d, och skärmläsare och tooltip säger när issuet skapades.",
+          "en": "Backlog age in list rows reads compactly without a minus sign, for example 3 d, and screen readers and the tooltip say when the issue was created."
+        },
+        "issues": [
+          516
+        ]
       }
     ]
   },
