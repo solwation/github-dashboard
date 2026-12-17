@@ -385,27 +385,36 @@ export function closedWorkMs(issue: Issue): number {
 export function duration(start: string, now: number) {
   return durationLabel(now - Date.parse(start));
 }
-/** The same compact label as `duration` for a measured length, such as active working time (#392). */
+/**
+ * The same compact label as `duration` for a measured length, such as active working time (#392).
+ * #518: a trailing zero component is dropped ("1h", not "1h 0m", whose zero reads as "Om"); zeros in the middle
+ * stay ("2d 0h 5m"), and so does a zero leading unit ("0m 5s", "0m 0s").
+ */
 export function durationLabel(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  return days
-    ? `${days}d ${hours}h ${minutes}m`
+  return durationParts(days
+    ? [[days, "d"], [hours, "h"], [minutes, "m"]]
     : hours
-      ? `${hours}h ${minutes}m`
-      : `${minutes}m ${seconds % 60}s`;
+      ? [[hours, "h"], [minutes, "m"]]
+      : [[minutes, "m"], [seconds % 60, "s"]]);
+}
+/** #518: joins "2d 3h 0m" as "2d 3h"; a zero leading unit keeps its parts ("0m 0s"). */
+function durationParts(parts: [number, string][]) {
+  if (parts[0][0]) while (parts.length > 1 && !parts[parts.length - 1][0]) parts.pop();
+  return parts.map(([value, unit]) => `${value}${unit}`).join(" ");
 }
 /**
  * #506: the elapsed time phone list rows show in their 72px (44px at ≤360px) time slot. Days drop the
- * minutes ("2d 3h"); shorter times are already compact ("1h 10m", "12m 34s"). The full label stays
- * in the accessible name.
+ * minutes ("2d 3h", "2d" on whole days, #518); shorter times are already compact ("1h 10m", "12m 34s"). The full
+ * label stays in the accessible name.
  */
 export function compactDurationLabel(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   const days = Math.floor(seconds / 86400);
-  return days ? `${days}d ${Math.floor((seconds % 86400) / 3600)}h` : durationLabel(ms);
+  return days ? durationParts([[days, "d"], [Math.floor((seconds % 86400) / 3600), "h"]]) : durationLabel(ms);
 }
 export function workflow(labels: Label[]) {
   return labels.some((l) => normalize(l.name).startsWith("priority "))

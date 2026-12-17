@@ -107,7 +107,9 @@ describe("closed time in list rows (#502)", () => {
     const cases: [number, string, string, string][] = [
       [45000, "45 s", "45 sekunder sedan", "45 seconds ago"],
       [12 * 60000, "12 min", "12 min sedan", "12 min ago"],
-      [60 * 60000, "1h 0m", "1h 0 min sedan", "1h 0 min ago"],
+      [60 * 60000, "1h", "1h sedan", "1h ago"],
+      [65 * 60000, "1h 5m", "1h 5 min sedan", "1h 5 min ago"],
+      [4 * 60 * 60000, "4h", "4h sedan", "4h ago"],
       [RECENT_CLOSURE_MS - 60000, "5h 59m", "5h 59 min sedan", "5h 59 min ago"],
     ];
     for (const [elapsed, compact, sv, en] of cases) {
@@ -151,7 +153,23 @@ describe("compactDurationLabel (#506)", () => {
   it("drops the minutes once the elapsed time spans days", () => {
     expect(durationLabel(2 * day + 3 * hour + 4 * minute)).toBe("2d 3h 4m");
     expect(compactDurationLabel(2 * day + 3 * hour + 4 * minute)).toBe("2d 3h");
-    expect(compactDurationLabel(day)).toBe("1d 0h");
+    expect(compactDurationLabel(day)).toBe("1d");
+    expect(compactDurationLabel(day + 5 * minute)).toBe("1d");
+  });
+  it("drops a trailing zero component but keeps zeros in the middle (#518)", () => {
+    expect(durationLabel(hour)).toBe("1h");
+    expect(durationLabel(4 * hour)).toBe("4h");
+    expect(durationLabel(hour + 5 * minute)).toBe("1h 5m");
+    expect(durationLabel(hour + 30_000)).toBe("1h");
+    expect(durationLabel(5 * minute)).toBe("5m");
+    expect(durationLabel(5 * minute + 7_000)).toBe("5m 7s");
+    expect(durationLabel(2 * day)).toBe("2d");
+    expect(durationLabel(2 * day + 3 * hour)).toBe("2d 3h");
+    expect(durationLabel(2 * day + 5 * minute)).toBe("2d 0h 5m");
+    expect(durationLabel(34_000)).toBe("0m 34s");
+    expect(durationLabel(0)).toBe("0m 0s");
+    expect(compactDurationLabel(2 * day + 3 * hour)).toBe("2d 3h");
+    expect(compactDurationLabel(hour)).toBe("1h");
   });
   it("clamps negative and partial values like durationLabel", () => {
     expect(compactDurationLabel(-5_000)).toBe("0m 0s");

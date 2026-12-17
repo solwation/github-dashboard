@@ -61,6 +61,8 @@ export function closedTimeLabel(
         : t("{seconds} sekunder sedan", { seconds });
     const minutes = Math.floor(seconds / 60);
     if (minutes < 60) return t("{minutes} min sedan", { minutes });
+    // #518: whole hours drop the zero minutes ("1h sedan", not "1h 0 min sedan").
+    if (minutes % 60 === 0) return t("{hours}h sedan", { hours: minutes / 60 });
     return t("{hours}h {minutes} min sedan", {
       hours: Math.floor(minutes / 60),
       minutes: minutes % 60,
@@ -75,7 +77,7 @@ const closedDateFormat = (locale: string) =>
  * already states. Recent closures keep their relative label in `date` and an empty `time`; older
  * ones split into the day ("16 Dec"), the separator and the clock ("08:04") so the narrowest phones
  * can drop the clock.
- * #504: recent closures also carry `compact` ("45 s", "12 min", "1h 0m"), the unit-only form phones
+ * #504: recent closures also carry `compact` ("45 s", "12 min", "1h 5m", "1h" on whole hours, #518), the unit-only form phones
  * show in their 72px (44px at ≤360px) time slot; the full relative label stays in `date`.
  */
 export function closedRowTime(
@@ -98,5 +100,6 @@ function compactElapsed(elapsed: number): string {
   const seconds = Math.floor(elapsed / 1000);
   if (seconds < 60) return `${seconds} s`;
   const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return `${minutes} min`;
+  return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
 }

@@ -239,7 +239,8 @@ for (const scenario of matrix) test(`list rows and cards in the ${scenario.name}
 
 /**
  * #502: closed rows show the closing time without the section's "Stängd/Closed" prefix, unclipped, in both languages.
- * #504: recent closures ("1h 0 min sedan") show a compact "1h 0m" on phones, whose time slot is 72px (44px at ≤360px).
+ * #504: recent closures ("1h 5 min sedan") show a compact "1h 5m" on phones, whose time slot is 72px (44px at ≤360px).
+ * #518: whole hours drop the zero minutes ("1h sedan", compact "1h").
  */
 for (const scenario of matrix) test(`closed list times are not truncated in Swedish and English: ${scenario.name}`, async ({ browser }) => {
   test.setTimeout(120_000);
@@ -276,8 +277,8 @@ for (const scenario of matrix) test(`closed list times are not truncated in Swed
       // Recent closures: the full relative label where the time column fits it, the compact form on phones.
       const phone = scenario.mobile;
       for (const time of recent) {
-        expect(time.name, `${scenario.name} ${language} recent name`).toMatch(language === "sv" ? /^\d+h \d+ min sedan$/ : /^\d+h \d+ min ago$/);
-        if (phone) expect(time.shown, `${scenario.name} ${language} compact "${time.name}"`).toBe(time.name.replace(/ min (sedan|ago)$/, "m"));
+        expect(time.name, `${scenario.name} ${language} recent name`).toMatch(language === "sv" ? /^\d+h( [1-9]\d* min)? sedan$/ : /^\d+h( [1-9]\d* min)? ago$/);
+        if (phone) expect(time.shown, `${scenario.name} ${language} compact "${time.name}"`).toBe(time.name.replace(/ min (sedan|ago)$/, "m").replace(/ (sedan|ago)$/, ""));
         else expect(time.shown, `${scenario.name} ${language} full relative`).toBe(time.name);
       }
       if (evidence) {
@@ -435,7 +436,7 @@ for (const scenario of matrix) test(`in-progress list elapsed time is not trunca
         const label = node.querySelector(".row-elapsed-label") as HTMLElement, slot = node.parentElement as HTMLElement;
         return { text: label.innerText, icon: getComputedStyle(node.querySelector("svg")!).display !== "none", title: node.getAttribute("title") ?? "", scroll: label.scrollWidth, client: label.clientWidth, width: node.getBoundingClientRect().width, slot: slot.clientWidth };
       }));
-      const elapsed = times.filter(time => /^\d+h \d+m$/.test(time.text));
+      const elapsed = times.filter(time => /^\d+h( [1-9]\d*m)?$/.test(time.text));
       expect(elapsed.length, `${scenario.name} ${language} ${grouping} elapsed timers`).toBeGreaterThan(0);
       for (const time of elapsed) {
         const label = `${scenario.name} ${language} ${grouping} "${time.text}"`;

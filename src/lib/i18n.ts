@@ -475,6 +475,7 @@ export const english: Record<string, string> = {
   "{seconds} sekunder sedan": "{seconds} seconds ago",
   "{minutes} min sedan": "{minutes} min ago",
   "{hours}h {minutes} min sedan": "{hours}h {minutes} min ago",
+  "{hours}h sedan": "{hours}h ago",
   "Stängd {time}": "Closed {time}",
   "För commit-information i privata projekt behövs även läsrättighet till Contents och Pull requests.":
     "For commit information in private projects, also grant read access to Contents and Pull requests.",
