@@ -1,10 +1,10 @@
 {
-  "baseCommit": "f0c83be54b3bac4862104c12fecff315a1aab051",
+  "baseCommit": "6b1fb1f6f10be87e54f7a1fbbcf3e58df422c2de",
   "summary": {
-    "sv": "Filnamn som bara nämns i text eller kod visas inte längre som trasiga bilder i bildkarusellen.",
-    "en": "File names merely mentioned in text or code no longer appear as broken images in the image carousel."
+    "sv": "Stängda listrader visar hela stängningstiden utan det upprepade ordet Stängd.",
+    "en": "Closed list rows show the full closing time without the repeated word Closed."
   },
   "issues": [
-    501
+    502
   ]
 }
