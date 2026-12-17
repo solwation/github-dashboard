@@ -178,15 +178,9 @@ for (const scenario of scenarios) {
           const timeoutRow = rows.filter({ hasText: "Dashboard timeout overrun task" }).first();
           const dashboardRow = rows.filter({ hasText: "Dashboard second backlog task" }).first();
 
-          // Status alignment (Medium, Timeout row, Dashboard row, Booster row)
-          const statusXs = await Promise.all([
-            boosterRow.locator(".row-status").boundingBox().then(b => Math.round(b!.x)),
-            mediumRow.locator(".row-status").boundingBox().then(b => Math.round(b!.x)),
-            timeoutRow.locator(".row-status").boundingBox().then(b => Math.round(b!.x)),
-            dashboardRow.locator(".row-status").boundingBox().then(b => Math.round(b!.x)),
-          ]);
-          const uniqueStatusXs = new Set(statusXs);
-          expect(uniqueStatusXs.size, `Status X positions: ${statusXs}`).toBe(1);
+          // #517: the status headings name the status, so no row repeats it as a chip.
+          await expect(rows.locator(".row-status")).toHaveCount(0);
+          await expect(boosterRow.locator(".row-status-name")).toHaveCount(1);
 
           // Priority alignment (across open rows)
           const priorityXs = await Promise.all([

@@ -122,11 +122,10 @@ test("combined-list repository chips keep row content aligned at every card/list
       expect(chipBox.width, `${scenario.name} chip width`).toBeLessThanOrEqual(scenario.mobile && scenario.width <= 360 ? 68 : 164);
       if (!scenario.mobile) {
         await expect(row.locator(".row-meta > .row-meta-repository")).toHaveCount(1);
-        const statusBox = (await row.locator(".row-status").boundingBox())!;
         const priorityBox = (await row.locator(".row-slot-priority").boundingBox())!;
-        // #426: line 2 reads priority, repository chip, then status.
+        // #426: line 2 reads priority, then the repository chip; #517: no status chip repeats the section heading.
+        await expect(row.locator(".row-status")).toHaveCount(0);
         expect(priorityBox.x).toBeLessThan(chipBox.x);
-        expect(chipBox.x).toBeLessThan(statusBox.x);
       } else await expect(row.locator(".row-mobile-summary .row-repository")).toHaveCount(1);
 
       if (scenario.theme === "light") {

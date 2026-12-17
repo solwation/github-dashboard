@@ -31,7 +31,9 @@ test("one global list mode for every repository and the combined board keeps fil
   await expect(progress).toHaveCount(1);
   await expect(progress.locator(".row-number")).toHaveText("#119");
   await expect(progress.locator(".row-title")).toHaveText("Samla färger i gemensamma designtokens");
-  await expect(progress.locator(".row-status")).toHaveText("Pågående");
+  // #517: the In progress heading names the status; the row keeps it for screen readers only.
+  await expect(progress.locator(".row-status")).toHaveCount(0);
+  await expect(progress.locator(".row-status-name")).toHaveText("Pågående");
   await expect(progress.locator(".timer")).toBeVisible();
   // #198/#199: neither the in-progress label nor the type label (shown as the icon) is repeated in the row.
   await expect(progress.locator(".label")).toHaveCount(0);

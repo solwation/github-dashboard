@@ -297,6 +297,9 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
     ></button>
     </span>
     <span class="row-points"><IssuePoints :issue="issue" :repository="repository" :in-progress="col === 'progress'" :active="visible" /></span>
+    <!-- #517: the list's status heading already names Backlog/In progress/Closed, so only the informative
+         pending state keeps a visible chip; screen readers still hear the status on every layout. -->
+    <span v-if="!pending" class="row-status-name sr-only">{{ status }}</span>
     <span v-if="isPhone" class="row-mobile-summary">
       <span v-if="col !== 'closed'" class="row-mobile-priority" :class="['high', 'medium', 'low'][rank]" role="img"
         :aria-label="t('Prioritet: ') + [t('hög'), 'medium', t('låg')][rank]" :title="t('Prioritet: ') + [t('hög'), 'medium', t('låg')][rank]">
@@ -326,7 +329,7 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
         ><component :is="[ArrowUp, Minus, ArrowDown][rank]" :size="12" aria-hidden="true" />{{ [t("Hög"), "Medium", t("Låg")][rank] }}</span
       ></span>
       <span v-if="showRepository" class="row-slot row-slot-repository row-meta-repository"><span class="row-repository" :title="repository"><ProjectIcon :repository="repository" /><span class="row-repository-name" aria-hidden="true">{{ repositoryLabel }}</span><span class="sr-only">{{ repository }}</span></span></span>
-      <span class="row-status-group"><span class="row-slot row-slot-status"><span class="row-status" :class="[col, { pending }]">{{ status }}</span></span><span class="row-slot row-slot-timeout"><span v-if="timeout && work.label.value" class="row-timeout"
+      <span class="row-status-group"><span v-if="pending" class="row-slot row-slot-status"><span class="row-status" :class="[col, { pending }]">{{ status }}</span></span><span class="row-slot row-slot-timeout"><span v-if="timeout && work.label.value" class="row-timeout"
         :title="t('Pågående i {duration}, över estimatet {estimate} plus {percent} %.', { duration: work.label.value, estimate: estimateLabel(timeoutEstimateMs ?? 0), percent: timeoutOverrunPercent ?? 25 })"
         >{{ t("Timeout") }}</span></span></span>
       <span v-if="isSubtask && parentIssue" class="row-marker row-subtask-badge"

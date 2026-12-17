@@ -86,13 +86,13 @@ for (const theme of ["light", "dark"]) {
     await expect(page.locator(".issue-row .issue-time-remaining")).toHaveCount(1);
     const columns: Record<string, string> = {
       // #426: SP and the time stack belong to the fixed left block; the empty new-comment slot collapses.
-      number: ".row-number", points: ".issue-points", title: ".row-title", meta: ".row-meta", status: ".row-status",
+      number: ".row-number", points: ".issue-points", title: ".row-title", meta: ".row-meta",
       priority: ".row-slot-priority", label: ".row-meta .label", commentIcon: ".row-comments .comment-count svg",
       commentCount: ".row-comments .comment-count-value", time: ".row-time", outcome: ".row-outcome",
     };
     for (const [name, selector] of Object.entries(columns)) {
-      // #426: Closed lists have no priority, so their line 2 starts with status; compare status and labels per section.
-      for (const section of ["status", "label"].includes(name) ? ["backlog", "progress", "closed"] : [""]) {
+      // #426: Closed lists have no priority, so their line 2 starts with labels; compare labels per section.
+      for (const section of name === "label" ? ["backlog", "progress", "closed"] : [""]) {
         const edges = new Set<number>();
         for (let index = 0; index < await rows.count(); index++) {
           const row = rows.nth(index), classes = (await row.getAttribute("class"))!;
@@ -103,6 +103,12 @@ for (const theme of ["light", "dark"]) {
         expect(edges.size, `${name} ${section} left edges ${[...edges]}`).toBe(1);
       }
     }
+    // #517: the section heading names the status, so rows show no status chip; screen readers still hear it.
+    await expect(page.locator(".issue-row .row-status")).toHaveCount(0);
+    for (const [section, name] of [["backlog", "Backlog"], ["progress", "Pågående"], ["closed", "Stängda"]]) {
+      for (const text of await page.locator(`.issue-row.${section} .row-status-name`).allTextContents()) expect(text).toBe(name);
+      await expect(page.locator(`.issue-row.${section} .row-status-name`)).toHaveCount(await page.locator(`.issue-row.${section}`).count());
+    }
     // The new-comment marker icon also starts at one x position regardless of digit count.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // Absolute x of the comment icon is identical in every section, not only relative to the row.
@@ -111,12 +117,17 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
-test("compact layout keeps status in its line-2 slot without page overflow", async ({ page }) => {
+test("compact layout leaves no empty status slot on line 2 without page overflow", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
   await fixture(page);
-  // #426: every desktop/tablet width keeps the same fixed status slot on line 2 instead of a wrapping flow.
-  const slot = page.locator(".issue-row").first().locator(".row-slot-status");
-  expect(await slot.evaluate(node => getComputedStyle(node).display)).toBe("flex");
+  // #517: no status slot is reserved; labels follow priority with only the regular chip gap.
+  const row = page.locator(".issue-row").filter({ has: page.getByRole("button", { name: "Backlog one", exact: true }) });
+  await expect(row.locator(".row-slot-status")).toHaveCount(0);
+  await expect(row.locator(".row-status-group")).toBeHidden();
+  const priority = (await row.locator(".row-slot-priority").boundingBox())!;
+  const label = (await row.locator(".row-meta .label").first().boundingBox())!;
+  expect(label.x - (priority.x + priority.width)).toBeGreaterThanOrEqual(0);
+  expect(label.x - (priority.x + priority.width)).toBeLessThanOrEqual(9);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -131,7 +142,7 @@ for (const combined of [false, true]) {
     const row = page.locator(".issue-row").filter({ has: page.getByRole("button", { name: "Backlog one", exact: true }) });
     const geometry = () => row.evaluate(element => {
       const box = element.getBoundingClientRect();
-      const cells = [".row-status", ".priority", ".row-time"].map(selector => {
+      const cells = [".row-labels", ".priority", ".row-time"].map(selector => {
         const cell = element.querySelector(selector)!.getBoundingClientRect();
         return { x: cell.x - box.x, y: cell.y - box.y, height: cell.height };
       });
@@ -150,9 +161,9 @@ for (const combined of [false, true]) {
     expect(active.height).toBeCloseTo(before.height, 0);
     for (let index = 0; index < before.cells.length; index++) expect(active.cells[index]!.x).toBeCloseTo(before.cells[index]!.x, 0);
     const marker = (await moved.boundingBox())!;
-    const status = (await row.locator(".row-status").boundingBox())!;
+    const status = (await row.locator(".priority").boundingBox())!;
     const rowBox = (await row.boundingBox())!;
-    // #426: unread markers end line 2 (after status and labels) instead of preceding status.
+    // #426: unread markers end line 2 (after priority and labels) instead of preceding them.
     expect(marker.x).toBeGreaterThanOrEqual(status.x + status.width);
     expect(marker.y + marker.height / 2).toBeCloseTo(status.y + status.height / 2, 0);
     expect(marker.y).toBeGreaterThan(rowBox.y + rowBox.height / 2 - 4);
@@ -172,7 +183,7 @@ for (const combined of [false, true]) {
       await page.setViewportSize({ width, height: 1000 });
       const beforeRead = (await fresh.boundingBox())!;
       const badge = (await created.boundingBox())!;
-      const status = (await fresh.locator(".row-status").boundingBox())!;
+      const status = (await fresh.locator(".priority").boundingBox())!;
       expect(badge.x).toBeGreaterThanOrEqual(status.x + status.width);
       expect(badge.y + badge.height / 2).toBeCloseTo(status.y + status.height / 2, 0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -191,7 +202,7 @@ for (const combined of [false, true]) {
       await expect(comments).toBeVisible();
       const active = await geometry();
       const badge = (await moved.boundingBox())!;
-      const status = (await row.locator(".row-status").boundingBox())!;
+      const status = (await row.locator(".priority").boundingBox())!;
       const commentBox = (await comments.boundingBox())!;
       expect(badge.x).toBeGreaterThanOrEqual(status.x + status.width);
       expect(badge.y + badge.height / 2).toBeCloseTo(status.y + status.height / 2, 0);
@@ -336,7 +347,7 @@ for (const combined of [false, true]) test(`timeout keeps its own slot with long
   const snapshot = () => row.evaluate(element => {
     const row = element.getBoundingClientRect();
     // #426: the timeout chip no longer reserves an empty slot; priority and status stay put, labels follow it.
-    return { height: row.height, slots: ['.row-status', '.row-slot-priority', '.row-labels'].map(selector => {
+    return { height: row.height, slots: ['.row-meta', '.row-slot-priority', '.row-labels'].map(selector => {
       const box = element.querySelector(selector)!.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height };
     }) };
   });
@@ -352,7 +363,7 @@ for (const combined of [false, true]) test(`timeout keeps its own slot with long
     await page.setViewportSize({ width, height: 1000 });
     const geometry = await snapshot();
     const timeout = (await row.locator('.row-timeout').boundingBox())!;
-    const status = (await row.locator('.row-status').boundingBox())!;
+    const status = (await row.locator('.row-slot-priority').boundingBox())!;
     const moved = (await row.locator('.row-movement-marker').boundingBox())!;
     expect(timeout.x).toBeGreaterThanOrEqual(status.x + status.width);
     expect(moved.x).toBeGreaterThanOrEqual(timeout.x + timeout.width);
