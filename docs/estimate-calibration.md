@@ -1,5 +1,7 @@
 # Historical estimate audit, 2026-10-28 (#351)
 
+> Review routine: this audit runs weekly (newest history line at least 7 days old) and after estimate-model changes; see [the weekly estimate audit](../.orchestra/project.md#weekly-estimate-audit) (#511).
+
 The local text heuristic now returns 1–3 points. Explicit point labels retain every
 supported positive safe integer. Repository timing still uses up to 30 closures in
 30 days, at least three usable observations, median duration per point and the
