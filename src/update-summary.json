@@ -1,11 +1,12 @@
 {
   "baseCommit": "6b1fb1f6f10be87e54f7a1fbbcf3e58df422c2de",
   "summary": {
-    "sv": "Stängda listrader visar hela stängningstiden, och nyss stängda issues visas kort på telefon.",
-    "en": "Closed list rows show the full closing time, and recent closures read compactly on phones."
+    "sv": "Stängda listrader visar hela stängningstiden, och tider i listrader klipps inte längre på telefon.",
+    "en": "Closed list rows show the full closing time, and list row times no longer clip on phones."
   },
   "issues": [
     502,
-    504
+    504,
+    506
   ]
 }

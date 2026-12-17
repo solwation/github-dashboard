@@ -17,12 +17,13 @@
       },
       {
         "text": {
-          "sv": "Stängda rader i listan visar stängningstiden utan det upprepade ordet Stängd, så att hela datumet och klockslaget syns även på engelska. På telefon visas nyss stängda issues kort, till exempel 1h 0m.",
-          "en": "Closed list rows show the closing time without the repeated word Closed, so the full date and time fit in English too. On phones, recent closures read compactly, for example 1h 0m."
+          "sv": "Stängda rader i listan visar stängningstiden utan det upprepade ordet Stängd, så att hela datumet syns även på engelska. På telefon visas nyss stängda issues och pågående arbetstid kort, till exempel 1h 0m, utan att klippas.",
+          "en": "Closed list rows show the closing time without the repeated word Closed, so the full date fits in English too. On phones, recent closures and in-progress work time read compactly, for example 1h 0m, without clipping."
         },
         "issues": [
           502,
-          504
+          504,
+          506
         ]
       }
     ]
