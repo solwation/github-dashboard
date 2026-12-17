@@ -27,10 +27,13 @@ async function fixture(page: Page) {
       { k: 6, title: "Stängt arbete med faktisk arbetstid och en lång titel som annars trunkeras hårt i smala simbanor", state: "closed", labels: [label("enhancement")], started: 60 + 236 },
       { k: 7, title: "Stängt utan typ", state: "closed", labels: [], started: 64 },
     ];
-    const history = [91, 92, 93].map(k => ({ k, title: "Historik", state: "closed", labels: [] as ReturnType<typeof label>[], started: 60 * 24 * 3 + 20, closedAgo: 60 * 24 * 3 }));
+    // #502: history closes at least three days ago on a two-digit day at 22:04, the widest closing time.
+    const wide = new Date(now - 3 * 86_400_000); if (wide.getDate() < 10) wide.setDate(0); wide.setHours(22, 4, 0, 0);
+    const wideAgo = Math.ceil((now - wide.getTime()) / 60_000);
+    const history = [91, 92, 93].map(k => ({ k, title: "Historik", state: "closed", labels: [] as ReturnType<typeof label>[], started: wideAgo + 20, closedAgo: wideAgo }));
     return [...plan, ...history].map(item => ({
       id: repo.id * 1000 + item.k, number: n(item.k), title: item.title, body: "Fictional row layout fixture.", comments: item.k === 2 ? 3 : item.k === 1 ? 1234 : item.k === 4 ? 98765 : 0, state: item.state,
-      created_at: iso(60 * 24 * (item.k + 1)), updated_at: iso(30), closed_at: item.state === "closed" ? iso("closedAgo" in item ? item.closedAgo as number : 60) : null,
+      created_at: iso(60 * 24 * (item.k + 1)), updated_at: iso(30), closed_at: item.state === "closed" ? ("closedAgo" in item ? wide.toISOString() : iso(60)) : null,
       startedAt: item.state === "closed" && item.started ? iso(item.started) : undefined,
       html_url: `${repo.html_url}/issues/${n(item.k)}`, labels: item.labels, assignees: [], repoIndex: r, started: item.started,
     }));
@@ -231,6 +234,47 @@ for (const scenario of matrix) test(`list rows and cards in the ${scenario.name}
     }
   }
   if (evidence) await writeFile(`${evidence}/${phase}-measure-${scenario.name}.json`, JSON.stringify(out, null, 1));
+  await context.close();
+});
+
+/** #502: closed rows show the closing time without the section's "Stängd/Closed" prefix, unclipped, in both languages. */
+for (const scenario of matrix) test(`closed list times are not truncated in Swedish and English: ${scenario.name}`, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { context, page } = await open(browser, scenario.viewport, scenario.mobile);
+  await mode(page, "Lista");
+  for (const language of ["sv", "en"] as const) {
+    await page.evaluate(async value => { const path = "/src/lib/i18n.ts"; (await import(/* @vite-ignore */ path)).setLanguage(value); }, language);
+    const prefix = language === "sv" ? "Stängd " : "Closed ";
+    for (const grouping of ["none", "split", "swimlanes"] as BoardGrouping[]) {
+      await setBoardGrouping(page, grouping);
+      const dates = page.locator(".issue-row.closed .closed-date");
+      await expect(dates.first()).toBeVisible();
+      // Joined lists the six recent closures first; Show more reveals the dated history.
+      for (let round = 0; round < 5 && await page.locator(".show-more:visible").count(); round++) await page.locator(".show-more:visible").first().click();
+      const times = await dates.evaluateAll(nodes => nodes.map(node => ({
+        visible: node.querySelector(".closed-date-text")!.textContent!, clock: getComputedStyle(node.querySelector(".closed-clock") ?? node).display !== "none",
+        name: node.querySelector(".sr-only")!.textContent!, scroll: node.scrollWidth, client: node.clientWidth, slot: (node.parentElement as HTMLElement).clientWidth })));
+      const dated = times.filter(time => time.name.startsWith(prefix));
+      expect(dated.length, `${scenario.name} ${language} ${grouping} dated closures`).toBeGreaterThan(0);
+      // Recent closures keep their relative label ("1h 0 min sedan"); this checks the dated ones.
+      for (const time of dated) {
+        const label = `${scenario.name} ${language} ${grouping} "${time.visible}"`;
+        expect(time.scroll, `${label} not truncated`).toBeLessThanOrEqual(time.client);
+        expect(time.client, `${label} fits its slot`).toBeLessThanOrEqual(time.slot);
+      }
+      for (const time of dated) {
+        expect(time.visible.startsWith(prefix.trim()), `${time.visible} without prefix`).toBe(false);
+        // The visible day and clock are the accessible name without the prefix; ≤360px phones show the day only.
+        expect(time.clock, `${scenario.name} clock shown`).toBe(scenario.viewport.width > 360);
+        if (time.clock) expect(time.visible).toBe(time.name.slice(prefix.length));
+        else expect(time.name.slice(prefix.length).startsWith(time.visible)).toBe(true);
+      }
+      if (evidence) {
+        await dates.last().scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${evidence}/${phase}-closed-${scenario.name}-${grouping}-${language}.png` });
+      }
+    }
+  }
   await context.close();
 });
 

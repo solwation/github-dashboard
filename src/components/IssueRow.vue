@@ -11,7 +11,7 @@ import IssueTimeEstimate from "./IssueTimeEstimate.vue";
 import IssueWorkActivity from "./IssueWorkActivity.vue";
 import IssueImplementationTime from "./IssueImplementationTime.vue";
 import { useLanguage } from "../lib/i18n";
-import { closedTimeLabel } from "../lib/time";
+import { closedRowTime, closedTimeLabel } from "../lib/time";
 import { useIssueClock } from "../composables/useIssueClock";
 import { useIssueRelations } from "../composables/useIssueRelations";
 import { useRepositoryDisplayName } from "../composables/useRepositoryDisplayName";
@@ -239,6 +239,8 @@ const hiddenLabelsAria = computed(() =>
     names: hiddenLabelsTitle.value,
   })
 );
+// #502: the closed section already says "Closed", so the row shows only the time; the full label stays in the accessible name.
+const closedTime = computed(() => closedRowTime(props.issue.closed_at ?? "", now.value, locale.value));
 const pending = computed(() => col.value === "closed" && !!props.issue.pendingClosure);
 const status = computed(() => pending.value ? t("Verifieras") : col.value === "closed" ? t("Stängda") : col.value === "progress" ? t("Pågående") : "Backlog");
 const timeout = computed(() => props.timedOut && col.value === "progress");
@@ -380,7 +382,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
         ><Hourglass :size="12" aria-hidden="true" /><span class="pending-closure-text">{{ t("Verifieras") }}</span></span
       ><time v-else-if="issue.closed_at" class="closed-date" :datetime="issue.closed_at"
         :title="new Date(issue.closed_at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'long' })"
-        >{{ closedTimeLabel(issue.closed_at, now, locale) }}</time
+        ><span class="closed-date-text" aria-hidden="true">{{ closedTime.date }}<span v-if="closedTime.time" class="closed-clock">{{ closedTime.separator }}{{ closedTime.time }}</span></span
+        ><span class="sr-only">{{ closedTimeLabel(issue.closed_at, now, locale) }}</span></time
       >
     </span>
     <span class="row-outcome">
@@ -428,7 +431,7 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
    comment total. */
 .issue-row {
   /* The square is exactly the two 18px + 16px lines tall and fits 99999 (123456 tightened) at 10px;
-     times fit "Stängd 30 nov. 22:04"; SP fits "≈ 21 SP". */
+     times fit "Stängd 30 nov. 22:04" (#502: closed rows show "30 Sept, 22:04" without the prefix); SP fits "≈ 21 SP". */
   --row-badge: 2.125rem; --row-times: 5.75rem; --row-points: 3rem;
   grid-template-columns: var(--row-badge) var(--row-times) var(--row-points) minmax(0, 1fr) auto;
   grid-template-areas: "id time title title title" "id outcome points meta comments";
@@ -508,6 +511,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
   .row-mobile-priority svg { width: 9px; height: 9px; }
   .row-mobile-activity { padding: 0; }
   .row-time { max-width: 2.75rem; }
+  /* #502: the 44px time slot fits the closing day; the clock stays in the title and accessible name. */
+  .closed-clock { display: none; }
   /* Narrow phones keep the icon badge; the full status stays in screen-reader text and the card (#392). */
   .integration-wait .row-elapsed-label { display: none; }
   /* Narrow phones let the actual/forecast text keep its width rather than clipping it in a fixed 5rem slot. */

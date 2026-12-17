@@ -49,12 +49,28 @@ export function closedTimeLabel(
       minutes: minutes % 60,
     });
   }
-  return t("Stängd {time}", {
-    time: new Date(closed).toLocaleString(locale, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
-  });
+  return t("Stängd {time}", { time: closedDateFormat(locale).format(closed) });
+}
+const closedDateFormat = (locale: string) =>
+  new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+/**
+ * #502: the closed time for list rows, without the "Stängd/Closed" prefix the closed section
+ * already states. Recent closures keep their relative label in `date` and an empty `time`; older
+ * ones split into the day ("16 Dec"), the separator and the clock ("08:04") so the narrowest phones
+ * can drop the clock.
+ */
+export function closedRowTime(
+  timestamp: string,
+  now: number,
+  locale: string,
+): { date: string; separator: string; time: string } {
+  const closed = Date.parse(timestamp);
+  const elapsed = now - closed;
+  if (!Number.isFinite(closed) || (elapsed >= 0 && elapsed < RECENT_CLOSURE_MS))
+    return { date: closedTimeLabel(timestamp, now, locale), separator: "", time: "" };
+  const parts = closedDateFormat(locale).formatToParts(closed);
+  const hour = parts.findIndex((part) => part.type === "hour");
+  const head = parts.slice(0, hour < 0 ? parts.length : hour).map((part) => part.value).join("");
+  const date = head.replace(/[\s,]+$/u, "");
+  return { date, separator: head.slice(date.length), time: hour < 0 ? "" : parts.slice(hour).map((part) => part.value).join("") };
 }

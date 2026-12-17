@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { backlogAgeLabel, closedTimeLabel, commentTimeLabel, RECENT_COMMENT_MS, RECENT_CLOSURE_MS } from "../src/lib/time";
+import { backlogAgeLabel, closedRowTime, closedTimeLabel, commentTimeLabel, RECENT_COMMENT_MS, RECENT_CLOSURE_MS } from "../src/lib/time";
 import { setLanguage } from "../src/lib/i18n";
 const stamp = "2026-10-15T10:00:00Z",
   closed = Date.parse(stamp);
@@ -52,6 +52,27 @@ describe("live closure timestamp", () => {
     expect(closedTimeLabel("bad", closed, "en-GB")).toBe(
       "Unknown closure time",
     );
+  });
+});
+
+describe("closed time in list rows (#502)", () => {
+  const late = "2026-12-16T08:04:00Z", day = 86400000;
+  it("drops the Stängd/Closed prefix and splits day and clock in both languages", () => {
+    for (const [language, locale, prefix] of [["sv", "sv-SE", "Stängd "], ["en", "en-GB", "Closed "]] as const) {
+      setLanguage(language);
+      const row = closedRowTime(late, Date.parse(late) + 3 * day, locale);
+      const full = closedTimeLabel(late, Date.parse(late) + 3 * day, locale);
+      expect(full.startsWith(prefix)).toBe(true);
+      expect(row.date + row.separator + row.time).toBe(full.slice(prefix.length));
+      expect(row.date).toMatch(/^1[67] [A-Za-z]{3}/);
+      expect(row.date).not.toMatch(/[\s,]$/);
+      expect(row.time).toMatch(/^\d{2}[:.]\d{2}$/);
+    }
+  });
+  it("keeps recent and invalid closures as one label", () => {
+    setLanguage("en");
+    expect(closedRowTime(stamp, closed + 90000, "en-GB")).toEqual({ date: "1 min ago", separator: "", time: "" });
+    expect(closedRowTime("bad", closed, "en-GB")).toEqual({ date: "Unknown closure time", separator: "", time: "" });
   });
 });
 
