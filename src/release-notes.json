@@ -89,6 +89,16 @@
         "issues": [
           513
         ]
+      },
+      {
+        "text": {
+          "sv": "Tidsestimaten träffar bättre: tiden växer nu med kvadratroten av storleken i stället för linjärt, och kalibreringen använder de senaste 40 stängningarna. Uppmätt träffsäkerhet inom faktor 2 ökade från 51 till 53 %.",
+          "en": "Time estimates are more accurate: time now grows with the square root of the size instead of linearly, and calibration uses the latest 40 closures. Measured accuracy within a factor of 2 rose from 51 to 53%."
+        },
+        "issues": [
+          509,
+          510
+        ]
       }
     ]
   },

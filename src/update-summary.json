@@ -1,10 +1,12 @@
 {
   "baseCommit": "ab13fb9e513cef4f5418cdf474bc54b8f1571637",
   "summary": {
-    "sv": "Tavlan syns direkt på telefon, svenska kolumnrubriker, tydligare tider och listrader utan upprepad status.",
-    "en": "The board shows right away on phones, Swedish column titles, clearer times and list rows without repeated status."
+    "sv": "Träffsäkrare tidsestimat, tavlan syns direkt på telefon, svenska kolumnrubriker och tydligare tider i listrader.",
+    "en": "More accurate time estimates, the board shows right away on phones, Swedish column titles and clearer list row times."
   },
   "issues": [
+    509,
+    510,
     513,
     514,
     515,
