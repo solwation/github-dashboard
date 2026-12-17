@@ -456,7 +456,7 @@ for (const scenario of matrix) test(`in-progress list elapsed time is not trunca
 
 /**
  * #507: an in-progress row without a known start shows "Okänd"/"Unknown" on phones, where "Starttid okänd"
- * clipped to "Starttid …"; wider layouts keep the full text. The accessible name keeps the full text and the
+ * clipped to "Starttid …"; wider layouts keep the full text, in English the shorter "Start unknown". The accessible name keeps the full text and the
  * title stays "Ingen säker starttid kunde hämtas".
  */
 for (const scenario of matrix) test(`in-progress list unknown start is not truncated in Swedish and English: ${scenario.name}`, async ({ browser }) => {
@@ -465,7 +465,7 @@ for (const scenario of matrix) test(`in-progress list unknown start is not trunc
   const phone = scenario.mobile;
   for (const language of ["sv", "en"] as const) {
     await page.evaluate(async value => { const path = "/src/lib/i18n.ts"; (await import(/* @vite-ignore */ path)).setLanguage(value); }, language);
-    const full = language === "sv" ? "Starttid okänd" : "Start time unknown", short = language === "sv" ? "Okänd" : "Unknown";
+    const full = language === "sv" ? "Starttid okänd" : "Start unknown", short = language === "sv" ? "Okänd" : "Unknown";
     const title = language === "sv" ? "Ingen säker starttid kunde hämtas" : "No reliable start time could be fetched";
     for (const grouping of ["none", "split"] as BoardGrouping[]) {
       await setBoardGrouping(page, grouping);
@@ -482,8 +482,8 @@ for (const scenario of matrix) test(`in-progress list unknown start is not trunc
         expect(time.name, `${label} accessible name`).toBe(full);
         expect(time.title, `${label} title`).toBe(title);
         expect(time.scroll, `${label} not truncated`).toBeLessThanOrEqual(time.client);
-        // Desktop keeps the full text unchanged (the English text is wider than the 92px desktop slot, not covered here).
-        if (phone) expect(time.width, `${label} fits its slot`).toBeLessThanOrEqual(time.slot + 0.5);
+        // #507: "Start unknown" also fits the 92px desktop slot, where "Start time unknown" (110px) clipped.
+        expect(time.width, `${label} fits its slot`).toBeLessThanOrEqual(time.slot + 0.5);
       }
       if (evidence) {
         await unknown.first().scrollIntoViewIfNeeded();

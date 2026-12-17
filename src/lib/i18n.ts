@@ -704,7 +704,7 @@ export const english: Record<string, string> = {
   "Arbetslabel satt ": "Work label applied ",
   "Ingen säker starttid kunde hämtas":
     "No reliable start time could be fetched",
-  "Starttid okänd": "Start time unknown",
+  "Starttid okänd": "Start unknown",
   Okänd: "Unknown",
   Stängd: "Closed",
   "Issue stängd": "Issue closed",
