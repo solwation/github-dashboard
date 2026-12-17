@@ -1,10 +1,11 @@
 {
   "baseCommit": "ab13fb9e513cef4f5418cdf474bc54b8f1571637",
   "summary": {
-    "sv": "Backlog-åldern i listrader visas utan förvirrande minustecken.",
-    "en": "Backlog age in list rows no longer shows a confusing minus sign."
+    "sv": "Backlog-åldern visas utan minustecken och repositoryrubriken är kompaktare på telefon.",
+    "en": "Backlog age no longer shows a minus sign and the repository heading is more compact on phones."
   },
   "issues": [
+    514,
     516
   ]
 }

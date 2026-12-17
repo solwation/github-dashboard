@@ -44,6 +44,15 @@
         "issues": [
           516
         ]
+      },
+      {
+        "text": {
+          "sv": "På telefon är repositoryrubriken kompaktare: beskrivning, uppdateringstid och sök delar en rad.",
+          "en": "On phones the repository heading is more compact: description, sync time and search share one row."
+        },
+        "issues": [
+          514
+        ]
       }
     ]
   },
