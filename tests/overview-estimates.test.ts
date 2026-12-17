@@ -78,12 +78,13 @@ it("keeps the overview horizon calibrated to normal work despite an interrupted 
 });
 
 it("deducts sub-issue time from the parent in the overview badge without counting the child twice (#279)", () => {
-  const parent = issue(20, 3), child = progress(21, 20 * minute);
+  // 4 points take √4 × 30 min = 1 h (#510).
+  const parent = issue(20, 4), child = progress(21, 20 * minute);
   const selection = groups([lane([...history(), parent, child])]);
   expect(overviewTimeEstimate(selection, "progress", now)).toMatchObject({ remainingMs: 10 * minute });
   const children = new Map([[parent.id, [{ issue: child }]]]);
-  expect(overviewTimeEstimate(selection, "progress", now, children)).toMatchObject({ remainingMs: 70 * minute, counting: true });
-  expect(overviewTimeEstimate(selection, "open", now, children)).toMatchObject({ remainingMs: 70 * minute });
+  expect(overviewTimeEstimate(selection, "progress", now, children)).toMatchObject({ remainingMs: 40 * minute, counting: true });
+  expect(overviewTimeEstimate(selection, "open", now, children)).toMatchObject({ remainingMs: 40 * minute });
 });
 
 it("groups story points like the time: absorbed sub-issues once, the group in the column its time is in (#281)", () => {

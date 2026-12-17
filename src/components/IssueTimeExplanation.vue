@@ -61,7 +61,7 @@ const subIssueSpent = computed(() => props.column !== "closed" && estimate.value
         </dd></div>
       </dl>
       <p>{{ t("Story points är en grov storleksindikator, inte uppmätt komplexitet. En entydig poängetikett används först; annars uppskattas storleken lokalt från titel och beskrivning.") }}</p>
-      <p v-if="basis?.samples && basis.msPerPoint">{{ t("Tidsestimatet är ungefärligt: punktstorlek multipliceras med median tid per poäng från {count} användbara stängningar i detta repository under {days} dagar.", { count: basis.samples, days: basis.windowDays }) }}</p>
+      <p v-if="basis?.samples && basis.msPerPoint">{{ t("Tidsestimatet är ungefärligt: kvadratroten av punktstorleken multipliceras med median tid per poäng från {count} användbara stängningar i detta repository under {days} dagar.", { count: basis.samples, days: basis.windowDays }) }}</p>
       <p v-if="comparison">{{ t("Om en pil visas betyder ↑ längre och ↓ kortare faktisk arbetstid än ett estimat som räknas nu från andra nyligen stängda ärenden. Det är inte ett sparat ursprungligt löfte.") }}</p>
       <p v-if="column === 'progress'">{{ t("Förfluten tid räknas från den registrerade starten. Kvar är total uppskattning minus förfluten tid; när den passerats visas över uppskattning.") }}</p>
       <p v-if="subIssueSpent">{{ t("Kvar räknas för huvudärendet och dess underärenden som en grupp: tid som redan lagts på underärenden (pågående eller stängda inom fönstret) dras också av, som i kolumnens uppskattning.") }}</p>

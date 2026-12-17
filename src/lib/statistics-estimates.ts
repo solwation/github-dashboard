@@ -12,8 +12,8 @@ import type { StatisticsData, StatisticsEvent, StatisticsIssue } from "./statist
  * - Time per story point (`timePerPoint`, hours): the `msPerPoint` that `repositoryEstimate`
  *   would have calibrated at the end of each chart bucket (clamped to now), from the closings
  *   known at that moment: rolling ESTIMATE_WINDOW_DAYS window, at most MAX_HISTORY_SAMPLES most
- *   recent closings, extreme-duration filter and median per point. Its total is the latest
- *   defined bucket value in the period.
+ *   recent closings, extreme-duration filter and the median of duration ÷ √points, i.e. the time
+ *   of a 1-point issue (#510). Its total is the latest defined bucket value in the period.
  * - Estimate deviation (`estimateDeviation`, %): for every closing in a bucket,
  *   `closedIssueOutcome` compares the actual start → close duration with the estimate from the
  *   other closings known at that closing time (the issue never calibrates itself).

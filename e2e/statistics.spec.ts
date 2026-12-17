@@ -302,7 +302,7 @@ test("Statistics shows estimate time per SP and deviation as chart metrics only 
   await expect(card(estimates, "Avvikelse från estimat").locator("strong")).toHaveText("−50 %");
   const time = metricButton(design, /^Tid per SP/);
   await expect(time).toHaveAttribute("aria-pressed", "false");
-  await expect(time).toHaveAccessibleDescription(/kalibrerade tid per story point/);
+  await expect(time).toHaveAccessibleDescription(/kalibrerade tid för en story point/);
   await time.click();
   await metricButton(design, /^Avvikelse från estimat/).click();
   // A third unit replaces the oldest one (#283): hours stay on the left, the deviation gets the right axis.

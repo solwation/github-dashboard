@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  sizeWeight,
   calibrationSamples,
   closedIssueOutcome,
   closedIssueGroupOutcome,
@@ -169,11 +170,12 @@ describe("duration label", () => {
 
 describe("recent point-calibrated forecasts", () => {
   const sized = (points: number) => ({ name: `points: ${points}`, color: "000000" });
-  it("caps calibration to the latest 30 eligible closures regardless of input order", () => {
-    const history = Array.from({ length: 40 }, (_, index) => done(index < 30 ? hour : 100 * hour, index * hour));
+  it("caps calibration to the latest 40 eligible closures regardless of input order", () => {
+    expect(MAX_HISTORY_SAMPLES).toBe(40);
+    const history = Array.from({ length: 50 }, (_, index) => done(index < 40 ? hour : 100 * hour, index * hour));
     const samples = historySamples([...history].reverse(), now);
     expect(samples).toHaveLength(MAX_HISTORY_SAMPLES);
-    expect(samples.map(sample => sample.issue.id)).toEqual(history.slice(0, 30).map(issue => issue.id));
+    expect(samples.map(sample => sample.issue.id)).toEqual(history.slice(0, 40).map(issue => issue.id));
     expect(repositoryEstimate([...history, issue("backlog")], now).basis.msPerPoint).toBe(hour);
   });
   it("keeps the exact window edge, excludes invalid/future/zero durations and wakes after expiry", () => {
@@ -213,7 +215,7 @@ describe("recent point-calibrated forecasts", () => {
       { ...done(30 * min, 3 * day), labels: [sized(1)] },
       // 10-second misclosure: < 60s and < 0.1 * median (25 min * 0.1 = 2.5 min = 150s)
       { ...done(10 * 1000, 2 * day), labels: [sized(1)] },
-      // 200-hour interrupted run: > 4 * median
+      // 200-hour interrupted run: > 6 * median
       { ...done(200 * hour, day), labels: [sized(1)] },
     ];
     const raw = historySamples(samples, now);
@@ -222,24 +224,35 @@ describe("recent point-calibrated forecasts", () => {
     expect(retained).toHaveLength(3);
     expect(retained.map(s => s.durationMs)).toEqual([30 * min, 25 * min, 20 * min]);
   });
-  it("learns a robust time per point, then sizes each issue before subtracting elapsed work", () => {
+  it("learns a robust time per point, then sizes each issue by the square root of its points (#510)", () => {
+    expect(sizeWeight(1)).toBe(1);
+    expect(sizeWeight(4)).toBe(2);
+    expect(sizeWeight(9)).toBe(3);
+    expect(sizeWeight(0)).toBe(0);
+    // Rates per weight unit: 1 h, 1 h, 1 h and an excluded 100 h interruption.
     const history = [
       { ...done(hour, 20 * day), labels: [sized(1)] },
-      { ...done(3 * hour, 10 * day), labels: [sized(3)] },
-      { ...done(5 * hour, 5 * day), labels: [sized(5)] },
+      { ...done(2 * hour, 10 * day), labels: [sized(4)] },
+      { ...done(3 * hour, 5 * day), labels: [sized(9)] },
       { ...done(100 * hour, day), labels: [sized(1)] },
     ];
     const small = repositoryEstimate([...history, issue("backlog", { labels: [sized(1)] })], now);
-    const large = repositoryEstimate([...history, issue("backlog", { labels: [sized(8)] })], now);
-    expect(small.basis.typicalMs).toBe(3 * hour);
+    const large = repositoryEstimate([...history, issue("backlog", { labels: [sized(16)] })], now);
+    expect(small.basis.typicalMs).toBe(2 * hour);
     expect(small.basis.msPerPoint).toBe(hour);
-    expect(large.backlog!.remainingMs / small.backlog!.remainingMs).toBe(8);
+    // 16 points take √16 = 4 times as long as 1 point, not 16 times.
+    expect(large.backlog!.remainingMs / small.backlog!.remainingMs).toBe(4);
+    expect(large.backlog!.points).toBe(16);
+    // The backlog adds each group's own weighted time: √4 + √9 = 5 h, not √13.
+    const both = repositoryEstimate([...history, issue("backlog", { labels: [sized(4)] }), issue("backlog", { labels: [sized(9)] })], now);
+    expect(both.basis.parallelism).toBe(1);
+    expect(both.backlog).toEqual({ count: 2, points: 13, remainingMs: 5 * hour });
     const progress = repositoryEstimate([...history,
-      issue("progress", { labels: [{ name: "in-progress", color: "" }, sized(5)], startedAt: iso(now - 30 * min) }),
-      issue("progress", { labels: [{ name: "in-progress", color: "" }, sized(3)] }),
+      issue("progress", { labels: [{ name: "in-progress", color: "" }, sized(25)], startedAt: iso(now - 30 * min) }),
+      issue("progress", { labels: [{ name: "in-progress", color: "" }, sized(9)] }),
       issue("progress", { labels: [{ name: "in-progress", color: "" }, sized(1)], startedAt: iso(now - 2 * hour) }),
     ], now).progress!;
-    expect(progress).toMatchObject({ points: 9, remainingMs: 4.5 * hour, overdue: 1, unknownStart: 1 });
+    expect(progress).toMatchObject({ points: 35, remainingMs: 4.5 * hour, overdue: 1, unknownStart: 1 });
     expect(progress.items.map(item => item.remainingMs)).toEqual([4.5 * hour, 3 * hour, 0]);
   });
 });
@@ -248,7 +261,7 @@ describe("recent point-calibrated forecasts", () => {
 describe("individual issue forecasts", () => {
   it("shares the repository's point calibration and counts down without changing total", () => {
     const active = running(10 * min);
-    active.labels.push({ name: "points: 3", color: "" });
+    active.labels.push({ name: "points: 9", color: "" });
     const estimate = repositoryEstimate([done(hour), done(hour), done(hour), active], now);
     const initial = issueEstimate(active, estimate.basis.msPerPoint, now, true)!;
     expect(initial).toEqual({ totalMs: 3 * hour, remainingMs: 170 * min, overdue: false });
@@ -323,7 +336,8 @@ describe("extreme duration exclusion", () => {
     expect(closedIssueOutcome(target, historySamples([...list, target], now), now)?.estimatedMs).toBe(hour);
   });
   it("normalizes by points and keeps large proportional work, ordinary overruns and the exact threshold", () => {
-    const list = [sized(1, hour), sized(3, 3 * hour), sized(5, 5 * hour), sized(13, 13 * hour), sized(1, 4 * hour), sized(1, 4 * hour + 1)];
+    // Rates per √point: 1, 1, 1, 1 h, then an ordinary 6 h overrun at the exact 6× threshold and one just above it.
+    const list = [sized(1, hour), sized(4, 2 * hour), sized(9, 3 * hour), sized(16, 4 * hour), sized(1, 6 * hour), sized(1, 6 * hour + 1)];
     expect(calibrationSamples(historySamples(list, now)).map(sample => sample.issue.id)).toEqual(historySamples(list.slice(0, -1), now).map(sample => sample.issue.id));
     expect(repositoryEstimate(list, now).basis).toMatchObject({ samples: 5, msPerPoint: hour });
   });
@@ -371,22 +385,23 @@ describe("sub-issue time deduction (#279)", () => {
   const tree = (entries: [Issue, Issue[]][]) => new Map(entries.map(([parent, children]) => [parent.id, children.map(child => ({ issue: child }))]));
 
   it("deducts the parent's own elapsed time and never goes negative", () => {
-    const parent = sized("progress", 2, { startedAt: iso(now - 30 * min) });
+    const parent = sized("progress", 4, { startedAt: iso(now - 30 * min) });
     expect(repositoryEstimate([...history(), parent], now).progress).toMatchObject({ remainingMs: 90 * min, overdue: 0 });
     const late = sized("progress", 1, { startedAt: iso(now - 3 * hour) });
     expect(repositoryEstimate([...history(), late], now).progress).toMatchObject({ remainingMs: 0, overdue: 1 });
   });
 
   it("deducts a running child and a closed child from an in-progress parent", () => {
-    const parent = sized("progress", 5, { startedAt: iso(now - hour) });
+    // 25 points take √25 = 5 h at 1 h per point.
+    const parent = sized("progress", 25, { startedAt: iso(now - hour) });
     const child = running(30 * min), closed = offBoardClosed(45 * min);
     const estimate = repositoryEstimate([...history(), parent, child], now, { children: tree([[parent, [child, closed]]]) });
-    expect(estimate.progress).toMatchObject({ count: 1, points: 5, remainingMs: 5 * hour - hour - 30 * min - 45 * min, overdue: 0 });
+    expect(estimate.progress).toMatchObject({ count: 1, points: 25, remainingMs: 5 * hour - hour - 30 * min - 45 * min, overdue: 0 });
     expect(estimate.progress!.items[0]).toMatchObject({ issue: parent, subIssueSpentMs: 75 * min, subIssues: 2, counting: true });
   });
 
   it("deducts closed and running children from a backlog parent and moves the group into progress while work runs", () => {
-    const parent = sized("backlog", 5), child = running(30 * min), closed = offBoardClosed(hour);
+    const parent = sized("backlog", 25), child = running(30 * min), closed = offBoardClosed(hour);
     const other = sized("backlog", 1);
     const estimate = repositoryEstimate([...history(), parent, child, other], now, { children: tree([[parent, [child, closed]]]) });
     expect(estimate.progress).toMatchObject({ count: 1, remainingMs: 5 * hour - hour - 30 * min, unknownStart: 0 });
@@ -394,18 +409,18 @@ describe("sub-issue time deduction (#279)", () => {
     expect(estimate.backlog).toMatchObject({ count: 1, points: 1, remainingMs: 3.5 * hour + hour });
     const waiting = repositoryEstimate([...history(), parent], now, { children: tree([[parent, [closed]]]) });
     expect(waiting.progress).toBeNull();
-    expect(waiting.backlog).toMatchObject({ count: 1, points: 5, remainingMs: 4 * hour });
+    expect(waiting.backlog).toMatchObject({ count: 1, points: 25, remainingMs: 4 * hour });
   });
 
   it("counts each child once: absorbed, deduplicated and nested children do not reduce twice", () => {
-    const parent = sized("progress", 5, { startedAt: iso(now - hour) });
-    const child = sized("progress", 3, { startedAt: iso(now - 20 * min) });
+    const parent = sized("progress", 25, { startedAt: iso(now - hour) });
+    const child = sized("progress", 9, { startedAt: iso(now - 20 * min) });
     const grandchild = running(10 * min);
     const without = repositoryEstimate([...history(), parent, child, grandchild], now);
     expect(without.progress).toMatchObject({ count: 3, remainingMs: 4 * hour });
     const children = tree([[parent, [child, child]], [child, [grandchild]]]);
     const estimate = repositoryEstimate([...history(), parent, child, grandchild], now, { children });
-    expect(estimate.progress).toMatchObject({ count: 1, points: 5, remainingMs: 5 * hour - hour - 20 * min - 10 * min });
+    expect(estimate.progress).toMatchObject({ count: 1, points: 25, remainingMs: 5 * hour - hour - 20 * min - 10 * min });
     expect(estimate.progress!.items[0]).toMatchObject({ subIssueSpentMs: 30 * min, subIssues: 2 });
     // Sub-issue time beyond the parent estimate is overdue, not negative.
     const big = repositoryEstimate([...history(), parent], now, { children: tree([[parent, [offBoardClosed(5 * hour)]]]) });
@@ -413,7 +428,7 @@ describe("sub-issue time deduction (#279)", () => {
   });
 
   it("ignores backlog children, closures outside the window and closed parents", () => {
-    const parent = sized("progress", 2, { startedAt: iso(now - 30 * min) });
+    const parent = sized("progress", 4, { startedAt: iso(now - 30 * min) });
     const old = offBoardClosed(hour, 40 * day), idle = issue("backlog");
     const estimate = repositoryEstimate([...history(), parent, idle], now, { children: tree([[parent, [old, idle]]]) });
     expect(estimate.progress).toMatchObject({ count: 1, remainingMs: 90 * min });
@@ -440,7 +455,7 @@ describe("parent card forecast with sub-issue groups (#281)", () => {
   };
 
   it("matches the badge for an in-progress parent with running and closed sub-issues", () => {
-    const parent = sized("progress", 5, { startedAt: iso(now - hour) });
+    const parent = sized("progress", 25, { startedAt: iso(now - hour) });
     const child = running(30 * min), closed = offBoardClosed(45 * min);
     const { estimate, forecast } = card(parent, [...history(), parent, child], tree([[parent, [child, closed]]]), true);
     expect(forecast).toMatchObject({ totalMs: 5 * hour, remainingMs: 5 * hour - hour - 75 * min, overdue: false,
@@ -451,7 +466,7 @@ describe("parent card forecast with sub-issue groups (#281)", () => {
   });
 
   it("gives a backlog parent the group's countdown only once sub-issue work has started", () => {
-    const parent = sized("backlog", 5), child = running(30 * min), closed = offBoardClosed(hour);
+    const parent = sized("backlog", 25), child = running(30 * min), closed = offBoardClosed(hour);
     const board = [...history(), parent, child], children = tree([[parent, [child, closed]]]);
     const { estimate, forecast } = card(parent, board, children, false);
     expect(forecast).toMatchObject({ remainingMs: 5 * hour - 90 * min, ownSpentMs: 0, subIssueSpentMs: 90 * min, counting: true });
@@ -466,9 +481,9 @@ describe("parent card forecast with sub-issue groups (#281)", () => {
   });
 
   it("counts nested sub-issues once and reports overtime instead of negative time", () => {
-    // Group size max(2, 3 + 1) = 4 points (#472): 3 h of own time + 70 min of sub-issue time is 10 min over.
-    const parent = sized("progress", 2, { startedAt: iso(now - 3 * hour) });
-    const child = sized("progress", 3, { startedAt: iso(now - 50 * min) }), grandchild = running(20 * min);
+    // Group size max(4, 15 + 1) = 16 points (#472), √16 = 4 h: 3 h of own time + 70 min of sub-issue time is 10 min over.
+    const parent = sized("progress", 4, { startedAt: iso(now - 3 * hour) });
+    const child = sized("progress", 15, { startedAt: iso(now - 50 * min) }), grandchild = running(20 * min);
     const children = tree([[parent, [child, child]], [child, [grandchild]]]);
     const { estimate, forecast } = card(parent, [...history(), parent, child, grandchild], children, true);
     expect(forecast).toMatchObject({ subIssueSpentMs: 70 * min, subIssues: 2, remainingMs: 0, overdue: true,
@@ -486,10 +501,10 @@ describe("consistent sub-issue groups (#287)", () => {
   const tree = (entries: [Issue, Issue[]][]) => new Map(entries.map(([parent, children]) => [parent.id, children.map(child => ({ issue: child }))]));
 
   it("derives each column's count and points from the same groups", () => {
-    const parent = sized("backlog", 5), first = sized("progress", 2, { startedAt: iso(now - 10 * min) });
+    const parent = sized("backlog", 25), first = sized("progress", 2, { startedAt: iso(now - 10 * min) });
     const second = sized("progress", 2, { startedAt: iso(now - 20 * min) }), other = sized("backlog", 1);
     const estimate = repositoryEstimate([...history(), parent, first, second, other], now, { children: tree([[parent, [first, second]]]) });
-    expect(estimate.progress).toMatchObject({ count: 1, points: 5 });
+    expect(estimate.progress).toMatchObject({ count: 1, points: 25 });
     // The promoted parent is counted where its points are: In progress, not also in the Backlog.
     expect(estimate.backlog).toMatchObject({ count: 1, points: 1 });
     // Only promoted groups waiting: the Backlog column still finishes with them, with nothing of its own.
@@ -498,12 +513,12 @@ describe("consistent sub-issue groups (#287)", () => {
   });
 
   it("absorbs a member reached through a sub-issue outside the list, so its time counts once", () => {
-    const parent = sized("progress", 5, { startedAt: iso(now - hour) });
+    const parent = sized("progress", 25, { startedAt: iso(now - hour) });
     const middle = sized("progress", 2, { startedAt: iso(now - 20 * min) }), grandchild = running(10 * min);
     const children = tree([[parent, [middle]], [middle, [grandchild]]]);
     // `middle` belongs to another repository's list; `grandchild` is on this one.
     const estimate = repositoryEstimate([...history(), parent, grandchild], now, { children });
-    expect(estimate.progress).toMatchObject({ count: 1, points: 5, remainingMs: 5 * hour - hour - 20 * min - 10 * min });
+    expect(estimate.progress).toMatchObject({ count: 1, points: 25, remainingMs: 5 * hour - hour - 20 * min - 10 * min });
   });
 
   it("deducts each sub-issue at most once across repositories on a combined board", () => {
@@ -538,14 +553,15 @@ describe("consistent sub-issue groups (#287)", () => {
 
 
 it("carries arbitrary explicit sizes into calibration, column totals and individual time forecasts (#340)", () => {
-  const history = [1, 2, 3].map(i => ({ ...done(4 * hour, i * day), labels: [{ name: "sp-4", color: "" }] }));
+  // sp-4 closures of 2 h: √4 = 2 weight units, so 1 h per unit.
+  const history = [1, 2, 3].map(i => ({ ...done(2 * hour, i * day), labels: [{ name: "sp-4", color: "" }] }));
   const backlog = issue("backlog", { labels: [{ name: "sp-4", color: "" }] });
-  const active = issue("progress", { startedAt: iso(now - hour), labels: [{ name: "in-progress", color: "" }, { name: "SP: 5", color: "" }] });
+  const active = issue("progress", { startedAt: iso(now - hour), labels: [{ name: "in-progress", color: "" }, { name: "SP: 25", color: "" }] });
   const estimate = repositoryEstimate([...history, backlog, active], now);
   expect(estimate.basis.msPerPoint).toBe(hour);
-  expect(estimate.progress).toMatchObject({ points: 5, remainingMs: 4 * hour });
+  expect(estimate.progress).toMatchObject({ points: 25, remainingMs: 4 * hour });
   expect(estimate.backlog?.points).toBe(4);
-  expect(issueEstimate(backlog, estimate.basis.msPerPoint, now, false)?.totalMs).toBe(4 * hour);
+  expect(issueEstimate(backlog, estimate.basis.msPerPoint, now, false)?.totalMs).toBe(2 * hour);
   expect(issueEstimate(active, estimate.basis.msPerPoint, now, true)).toMatchObject({ totalMs: 5 * hour, remainingMs: 4 * hour });
   const largest = issue("backlog", { labels: [{ name: `sp-${Number.MAX_SAFE_INTEGER}`, color: "" }] });
   expect(Number.isFinite(issueEstimate(largest, hour, now, false)!.totalMs)).toBe(true);
@@ -561,26 +577,26 @@ describe("parent group size is the sum of its sub-issues (#472)", () => {
 
   it("sizes a small parent by its sub-issues, so working through them is not overdue", () => {
     const parent = sized("progress", 1, { startedAt: iso(now - 2 * hour) });
-    const first = sized("progress", 2, { startedAt: iso(now - 30 * min) }), second = sized("backlog", 2), third = sized("backlog", 2);
+    const first = sized("progress", 7, { startedAt: iso(now - 30 * min) }), second = sized("backlog", 1), third = sized("backlog", 8);
     const children = tree([[parent, [first, second, third]]]);
     const estimate = repositoryEstimate([...history(), parent, first, second, third], now, { children });
-    // Own size alone (1 point = 1 h) would already be overdue after 2 h 30 min of work.
-    expect(estimate.progress).toMatchObject({ count: 1, points: 6, overdue: 0, remainingMs: 6 * hour - 2 * hour - 30 * min });
+    // Own size alone (1 point = 1 h) would already be overdue after 2 h 30 min of work; 16 points take √16 = 4 h.
+    expect(estimate.progress).toMatchObject({ count: 1, points: 16, overdue: 0, remainingMs: 4 * hour - 2 * hour - 30 * min });
     expect(estimate.backlog).toMatchObject({ count: 0, points: 0 });
     const members = new Map([parent, first, second, third].map(entry => [entry.id, entry] as const));
     const work = subIssueGroupWork(parent, members, now, {}, 30, children);
-    expect(work.size).toEqual({ points: 6, source: "label" });
-    expect(issueGroupEstimate(parent, hour, now, true, work)).toMatchObject({ totalMs: 6 * hour, remainingMs: 3.5 * hour, overdue: false });
+    expect(work.size).toEqual({ points: 16, source: "label" });
+    expect(issueGroupEstimate(parent, hour, now, true, work)).toMatchObject({ totalMs: 4 * hour, remainingMs: 1.5 * hour, overdue: false });
     // A waiting parent counts its group size in the Backlog.
     const waiting = sized("backlog", 1);
     expect(repositoryEstimate([...history(), waiting, second, third], now, { children: tree([[waiting, [second, third]]]) }).backlog)
-      .toMatchObject({ count: 1, points: 4, remainingMs: 4 * hour });
+      .toMatchObject({ count: 1, points: 9, remainingMs: 3 * hour });
   });
 
   it("keeps an explicitly larger parent and counts each sub-issue once", () => {
-    const epic = sized("progress", 10, { startedAt: iso(now - hour) }), child = sized("progress", 2, { startedAt: iso(now - 10 * min) });
+    const epic = sized("progress", 16, { startedAt: iso(now - hour) }), child = sized("progress", 2, { startedAt: iso(now - 10 * min) });
     const children = tree([[epic, [child, child]]]);
-    expect(repositoryEstimate([...history(), epic, child], now, { children }).progress).toMatchObject({ points: 10, remainingMs: 10 * hour - 70 * min });
+    expect(repositoryEstimate([...history(), epic, child], now, { children }).progress).toMatchObject({ points: 16, remainingMs: 4 * hour - 70 * min });
     const nested = sized("progress", 1, { startedAt: iso(now - hour) }), middle = sized("backlog", 3), leaf = sized("backlog", 4);
     const deep = tree([[nested, [middle, leaf]], [middle, [leaf]]]);
     expect(repositoryEstimate([...history(), nested, middle, leaf], now, { children: deep }).progress).toMatchObject({ points: 7 });
@@ -588,10 +604,10 @@ describe("parent group size is the sum of its sub-issues (#472)", () => {
 
   it("counts closed sub-issues only while their time is deducted", () => {
     const parent = sized("progress", 1, { startedAt: iso(now - 30 * min) });
-    const recent = sized("closed", 3, { startedAt: iso(now - 3 * hour), closed_at: iso(now - 2 * hour) });
+    const recent = sized("closed", 4, { startedAt: iso(now - 3 * hour), closed_at: iso(now - 2 * hour) });
     const old = sized("closed", 5, { startedAt: iso(now - 41 * day), closed_at: iso(now - 40 * day) });
     const estimate = repositoryEstimate([...history(), parent], now, { children: tree([[parent, [recent, old]]]) });
-    expect(estimate.progress).toMatchObject({ points: 3, remainingMs: 3 * hour - 30 * min - hour });
+    expect(estimate.progress).toMatchObject({ points: 4, remainingMs: 2 * hour - 30 * min - hour });
   });
 
   it("is exact only when every summed size is explicit", () => {
@@ -606,8 +622,9 @@ describe("parent group size is the sum of its sub-issues (#472)", () => {
   it("compares a closed parent with its group size", () => {
     const history = [done(hour, 20 * day), done(hour, 10 * day), done(hour, 5 * day)].map(sample => ({ issue: sample, startedMs: 0, closedMs: 0, durationMs: hour }));
     const parent = sized("closed", 1, { startedAt: iso(now - 5 * hour), closed_at: iso(now - hour) });
-    const first = sized("closed", 2, { startedAt: iso(now - 4 * hour), closed_at: iso(now - 3 * hour) });
-    const second = sized("closed", 3, { startedAt: iso(now - 3 * hour), closed_at: iso(now - 2 * hour) });
-    expect(closedIssueGroupOutcome(parent, [first, second], history, now)).toMatchObject({ estimatedMs: 5 * hour });
+    const first = sized("closed", 7, { startedAt: iso(now - 4 * hour), closed_at: iso(now - 3 * hour) });
+    const second = sized("closed", 9, { startedAt: iso(now - 3 * hour), closed_at: iso(now - 2 * hour) });
+    // Group size 16 points, √16 = 4 h.
+    expect(closedIssueGroupOutcome(parent, [first, second], history, now)).toMatchObject({ estimatedMs: 4 * hour });
   });
 });

@@ -50,7 +50,7 @@ const metricNames: Record<StatisticsMetric, string> = {
 // Level metrics (#280) carry their unit in the chart legend and a definition for screen readers.
 const chartNames: Partial<Record<StatisticsMetric, string>> = { timePerPoint: "Tid per SP (timmar)", estimateDeviation: "Avvikelse från estimat (%)" };
 const metricDescriptions: Partial<Record<StatisticsMetric, string>> = {
-  timePerPoint: "Estimatets kalibrerade tid per story point vid varje tidpunkt: median av arbetstid per poäng för de senaste stängningarna inom 30 dagar. Kortet visar periodens senaste värde.",
+  timePerPoint: "Estimatets kalibrerade tid för en story point vid varje tidpunkt: median av arbetstid delat med kvadratroten av poängen för de senaste stängningarna inom 30 dagar. Kortet visar periodens senaste värde.",
   estimateDeviation: "Median av faktisk tid delat med estimerad tid minus 1 för issues stängda i perioden. Positivt värde betyder att arbetet tog längre tid än estimerat.",
 };
 // Totals are grouped by subject; each metric card toggles its series in the chart (#170).

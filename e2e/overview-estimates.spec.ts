@@ -14,7 +14,8 @@ async function fixture(page: Page, expiry = false, futureStart = false) {
         created_at: iso(base - 5 * day), updated_at: iso(base - day), closed_at: closed ? iso(end) : null,
         workStartedAt: closed ? iso(end - 30 * minute) : undefined, html_url: `${repo.html_url}/issues/${number}` };
     };
-    return repo.id === repos[0]!.id ? [item(1, 1, false, true), item(2, 1, false, true), item(3, 1, false, true), item(4, 2), item(5, 3),
+    // Sizes 4 and 9 take √4 and √9 times the 30 min of a 1-point closure (#510).
+    return repo.id === repos[0]!.id ? [item(1, 1, false, true), item(2, 1, false, true), item(3, 1, false, true), item(4, 4), item(5, 9),
       { ...item(8, 13), labels: [{ name: "orkester", color: "" }, { name: "points: 13", color: "" }] }].map(issue => issue.number === 5 ? { ...issue, labels: [...issue.labels, { name: "in-progress", color: "" }] } : issue)
       : [item(4, 5), item(6, 1, true)];
   };
@@ -45,12 +46,12 @@ test("summary estimates share the count scope, disclose partial time coverage, u
   const open = tile(page, "open"), progress = tile(page, "progress");
   await expect(open.locator("strong")).toHaveText(/4/);
   await expect(progress.locator("strong")).toHaveText(/2/);
-  await expect(open.locator(".overview-points")).toHaveText("11 SP");
-  await expect(progress.locator(".overview-points")).toHaveText("4 SP");
+  await expect(open.locator(".overview-points")).toHaveText("19 SP");
+  await expect(progress.locator(".overview-points")).toHaveText("10 SP");
   await expect(open.locator(".overview-time")).toHaveText("≈ 2 h 20 min kvar");
   await expect(progress.locator(".overview-time")).toHaveText("≈ 1 h 20 min kvar");
   await expect(open.locator(".overview-coverage")).toHaveText("Tid för 1 av 2 repos");
-  await expect(open.locator(".overview-estimate")).toHaveAttribute("aria-label", /Story points från labels: 11.*samma filtrerade issues.*Tid för 1 av 2 repos/);
+  await expect(open.locator(".overview-estimate")).toHaveAttribute("aria-label", /Story points från labels: 19.*samma filtrerade issues.*Tid för 1 av 2 repos/);
   await page.locator(".stats").screenshot({ path: testInfo.outputPath("overview-desktop.png") });
   // Prevent normal background synchronization from contributing legitimate root renders.
   await page.evaluate(() => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }));
@@ -85,7 +86,7 @@ test("summary estimates share the count scope, disclose partial time coverage, u
   await page.getByLabel("Språk", { exact: true }).selectOption("en");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(open.locator(".overview-coverage")).toHaveText("Time for 1 of 2 repos");
-  await expect(open.locator(".overview-estimate")).toHaveAttribute("aria-label", /Story points from labels: 11.*Points cover the same filtered issues.*Time for 1 of 2 repos/);
+  await expect(open.locator(".overview-estimate")).toHaveAttribute("aria-label", /Story points from labels: 19.*Points cover the same filtered issues.*Time for 1 of 2 repos/);
 });
 
 test("summary points follow global and per-repository queries, combined view and hidden coordination", async ({ page }) => {
@@ -94,18 +95,18 @@ test("summary points follow global and per-repository queries, combined view and
   await page.getByRole("button", { name: "Filtrera issues i sample/calibrated", exact: true }).click();
   const search = page.getByRole("textbox", { name: "Filtrera issues i sample/calibrated", exact: true });
   await search.fill("#5");
-  await expect(open.locator(".overview-points")).toHaveText("9 SP");
+  await expect(open.locator(".overview-points")).toHaveText("15 SP");
   await expect(open.locator(".overview-time")).toHaveCount(0);
   await boardSplit(page).uncheck();
-  await expect(open.locator(".overview-points")).toHaveText("11 SP");
+  await expect(open.locator(".overview-points")).toHaveText("19 SP");
   await expect(open.locator(".overview-time")).toHaveText("≈ 2 h 20 min kvar");
   await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("#5");
   await expect(open.locator("strong")).toHaveText(/1/);
-  await expect(open.locator(".overview-points")).toHaveText("3 SP");
+  await expect(open.locator(".overview-points")).toHaveText("9 SP");
   await expect(open.locator(".overview-time")).toHaveCount(0);
   await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("");
   await setHideCoordination(page, false);
-  await expect(open.locator(".overview-points")).toHaveText("24 SP");
+  await expect(open.locator(".overview-points")).toHaveText("32 SP");
 });
 
 test("expired history removes summary time while retaining summed points", async ({ page }) => {
@@ -116,7 +117,7 @@ test("expired history removes summary time while retaining summed points", async
   await page.clock.fastForward(2000);
   await expect(open.locator(".overview-time")).toHaveCount(0);
   await expect(open.locator(".overview-coverage")).toHaveCount(0);
-  await expect(open.locator(".overview-points")).toHaveText("11 SP");
+  await expect(open.locator(".overview-points")).toHaveText("19 SP");
 });
 
 

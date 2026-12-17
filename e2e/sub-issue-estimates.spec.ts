@@ -5,7 +5,7 @@ const minute = 60000, day = 86400000, base = Date.parse("2026-10-20T12:00:00Z");
 const iso = (at: number) => new Date(at).toISOString();
 const repo = { id: 2790, name: "parent-estimates", full_name: "sample/parent-estimates", private: true, html_url: "https://github.com/sample/parent-estimates", owner: { login: "sample" } };
 
-async function fixture(page: Page, parentInProgress: boolean, { parentPoints = 5, runningPoints = 1, parentStartMinutes = 10 } = {}) {
+async function fixture(page: Page, parentInProgress: boolean, { parentPoints = 25, runningPoints = 1, parentStartMinutes = 10 } = {}) {
   const item = (number: number, points: number, extra: Record<string, unknown> = {}) => ({
     id: repo.id * 100 + number, number, title: `Fixture work ${number}`, body: "", comments: 0, state: "open",
     labels: [{ name: `points: ${points}`, color: "000000" }], assignees: [], created_at: iso(base - 5 * day), updated_at: iso(base - day),
@@ -42,7 +42,7 @@ async function fixture(page: Page, parentInProgress: boolean, { parentPoints = 5
 }
 
 for (const [name, parentInProgress, expected] of [
-  // 5 points × 30 min − 10 min parent − 10 min running child − 30 min closed child.
+  // 25 points take √25 × 30 min = 150 min (#510) − 10 min parent − 10 min running child − 30 min closed child.
   ["parent in progress", true, "≈ 1 h 40 min kvar"],
   // Backlog parent: 150 − 10 min running child − 30 min closed child; the group counts as in progress.
   ["parent in backlog", false, "≈ 1 h 50 min kvar"],
@@ -59,9 +59,9 @@ for (const [name, parentInProgress, expected] of [
   await page.locator(".stats").screenshot({ path: testInfo.outputPath(`overview-${parentInProgress ? "progress" : "backlog"}-parent.png`) });
   await page.locator(".board-column.progress").first().screenshot({ path: testInfo.outputPath(`column-${parentInProgress ? "progress" : "backlog"}-parent.png`) });
   await page.screenshot({ path: testInfo.outputPath(`board-${parentInProgress ? "progress" : "backlog"}-parent.png`) });
-  // Story points follow the same grouping (#281): the whole group's 5 points, not the child's 1.
-  await expect(page.locator('.stats [data-stat="progress"] .overview-points')).toHaveText("5 SP");
-  await expect(page.locator('.stats [data-stat="open"] .overview-points')).toHaveText("5 SP");
+  // Story points follow the same grouping (#281): the whole group's 25 points, not the child's 1.
+  await expect(page.locator('.stats [data-stat="progress"] .overview-points')).toHaveText("25 SP");
+  await expect(page.locator('.stats [data-stat="open"] .overview-points')).toHaveText("25 SP");
   if (!parentInProgress) await expect(page.locator('.stats [data-stat="progress"] .overview-estimate'))
     .toHaveAttribute("aria-label", /räknas en gång, med huvudärendets poäng/);
   // The column header counts cards, the estimate counts the group; the tooltip says so (#287).
@@ -120,32 +120,32 @@ for (const [viewport, width, height, touch] of [["desktop", 1600, 1000, false], 
   });
 }
 
-// A parent is sized by its sub-issues (#472): 1 own point, sub-issues 1 + 3 points. Timed against its
-// own 30 min (+25 %) it timed out after 50 min of work; timed against the group's 2 h it does not.
+// A parent is sized by its sub-issues (#472): 1 own point, sub-issues 1 + 15 points. Timed against its
+// own 30 min (+25 %) it timed out after 50 min of work; timed against the group's √16 × 30 min = 2 h it does not.
 for (const [viewport, width, height, touch] of [["desktop", 1600, 1000, false], ["phone", 390, 844, true]] as const) {
   test(`a small parent is sized and timed by its sub-issues (${viewport})`, async ({ browser }, testInfo) => {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, locale: "sv-SE" });
     const page = await context.newPage();
     try {
-      await fixture(page, true, { parentPoints: 1, runningPoints: 3, parentStartMinutes: 50 });
+      await fixture(page, true, { parentPoints: 1, runningPoints: 15, parentStartMinutes: 50 });
       const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
       await mode.getByRole("button", { name: "Kort", exact: true }).click();
       const card = page.locator(".issue-card").filter({ hasText: "Parent with sub-issues" });
       const points = card.locator(".issue-points");
-      await expect(points).toHaveText("4 SP");
+      await expect(points).toHaveText("16 SP");
       await expect(points).toHaveAttribute("data-summed", "true");
-      await expect(points).toHaveAttribute("title", /Story points summerade från underärenden: 4 \(egna: 1\)/);
-      // 4 points × 30 min − 50 min own − 10 min running child − 30 min closed child.
+      await expect(points).toHaveAttribute("title", /Story points summerade från underärenden: 16 \(egna: 1\)/);
+      // √16 × 30 min − 50 min own − 10 min running child − 30 min closed child.
       await expect(card.locator(".issue-time-remaining-label")).toHaveText("≈ 30 min kvar");
       await expect(card).not.toHaveClass(/issue-timeout/);
       await expect(page.locator(".issue-card.issue-timeout")).toHaveCount(0);
-      await expect(page.locator('.stats [data-stat="progress"] .overview-points')).toHaveText("4 SP");
+      await expect(page.locator('.stats [data-stat="progress"] .overview-points')).toHaveText("16 SP");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await card.scrollIntoViewIfNeeded();
       await card.screenshot({ path: testInfo.outputPath(`summed-card-${viewport}.png`) });
       await mode.getByRole("button", { name: "Lista", exact: true }).click();
       const row = page.locator(".issue-row").filter({ hasText: "Parent with sub-issues" });
-      await expect(row.locator(".issue-points")).toHaveText("4 SP");
+      await expect(row.locator(".issue-points")).toHaveText("16 SP");
       await expect(row).not.toHaveClass(/issue-timeout/);
       expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       await row.scrollIntoViewIfNeeded();

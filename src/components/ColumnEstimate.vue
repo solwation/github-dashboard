@@ -41,7 +41,7 @@ function estimateAt(at: number) {
     const [only] = repositories;
     const value = only && (props.column === "progress" ? only.progress : only.backlog);
     if (!only || !value || only.basis.msPerPoint === null) return null;
-    return { value, overdue: only.progress?.overdue ?? 0, counting: counting(only.progress), basis: pointBasis(value.points, grouped(), size.source === "label") + " " + t("Median {time} per poäng från de senaste {count} användbara stängningarna inom {days} dagar (högst {max}).", {
+    return { value, overdue: only.progress?.overdue ?? 0, counting: counting(only.progress), basis: pointBasis(value.points, grouped(), size.source === "label") + " " + t("Median {time} per poäng från de senaste {count} användbara stängningarna inom {days} dagar (högst {max}); varje ärende räknas med kvadratroten av sina poäng.", {
       time: estimateLabel(only.basis.msPerPoint).replace(/^≈\s*/, ""), count: only.basis.samples, days: only.basis.windowDays, max: MAX_HISTORY_SAMPLES,
     }) + (props.column === "backlog" ? " " + t("Backlog delas med {parallel} samtidigt pågående i snitt.", { parallel: only.basis.parallelism.toFixed(1) }) : "") };
   }
@@ -50,7 +50,7 @@ function estimateAt(at: number) {
   if (!combined || !value) return null;
   const rates = repositories.flatMap(repo => repo.basis.msPerPoint === null ? [] : [repo.basis.msPerPoint]);
   const low = estimateLabel(Math.min(...rates)).replace(/^≈\s*/, ""), high = estimateLabel(Math.max(...rates)).replace(/^≈\s*/, "");
-  return { value, overdue: combined.progress?.overdue ?? 0, counting: repositories.some((r) => counting(r.progress)), basis: pointBasis(value.points, grouped(), size.source === "label") + " " + t("Median per repository: {time} per poäng från {count} användbara stängningar i {repositories} repositories inom {days} dagar, högst {max} senaste per repository. Långsammaste repository avgör.", {
+  return { value, overdue: combined.progress?.overdue ?? 0, counting: repositories.some((r) => counting(r.progress)), basis: pointBasis(value.points, grouped(), size.source === "label") + " " + t("Median per repository: {time} per poäng från {count} användbara stängningar i {repositories} repositories inom {days} dagar, högst {max} senaste per repository. Varje ärende räknas med kvadratroten av sina poäng. Långsammaste repository avgör.", {
     time: low === high ? low : low + "–" + high, count: combined.samples, repositories: combined.repositories, days: combined.windowDays, max: MAX_HISTORY_SAMPLES,
   }) };
 }

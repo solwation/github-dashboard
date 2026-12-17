@@ -131,8 +131,9 @@ it('uses retained history for warning thresholds instead of learning interrupted
 it('times a parent against its group size when one is supplied (#472)', () => {
   const tracker = makeTracker(), parent = issue(5);
   expect(tracker.scan([lane([parent])], {}, settings, now).active.map(entry => entry.issue.id)).toEqual([5]);
-  const sizes = (_repo: string, value: Issue) => value.id === 5 ? 3 : 1;
+  // A group of 4 points is timed against √4 × 30 min = 1 h (#510).
+  const sizes = (_repo: string, value: Issue) => value.id === 5 ? 4 : 1;
   expect(tracker.scan([lane([parent])], {}, settings, now, { sizes }).active).toEqual([]);
-  expect(nextTimeout([lane([parent])], {}, settings, now, undefined, sizes)).toBe(Date.parse(start) + 90 * 60000 + 1);
+  expect(nextTimeout([lane([parent])], {}, settings, now, undefined, sizes)).toBe(Date.parse(start) + 60 * 60000 + 1);
 });
 

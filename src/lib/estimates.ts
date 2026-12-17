@@ -7,13 +7,17 @@ import { activeWorkMs, activeWorkStart, awaitsIntegration, closedWorkMs, column,
  * issues they already show, after their own filters (hidden coordination, search), plus `now`.
  *
  * Model:
- * - History: the most recent 30 positive start → close durations within 30 days, with a known
+ * - History: the most recent 40 positive start → close durations within 30 days, with a known
  *   workStartedAt (falling back to startedAt), minus integration waits (#392). Unknown/future/invalid
  *   closures never calibrate.
  * - Size: approximatePoints supplies explicit label values or conservative local 1–3 point scores, not measured complexity.
- * - Calibration: discard durations per point above 4× the raw sample median, then use the
- *   retained median per repository; fewer than MIN_SAMPLES retained gives no estimate.
- * - In progress: max(0, points × calibrated time per point − spent). The longest remaining item
+ * - Time weight (#510): an issue of p points takes sizeWeight(p) = √p times the time of a 1-point
+ *   issue. Replays showed work time grows much more slowly than the point size (#509), so a linear
+ *   weight made 1-point forecasts too short and 3-point forecasts too long.
+ * - Calibration: rate = duration ÷ sizeWeight(points). Discard rates above 6× the raw sample median,
+ *   then use the retained median per repository (`msPerPoint`, the time of a 1-point issue); fewer
+ *   than MIN_SAMPLES retained gives no estimate.
+ * - In progress: max(0, sizeWeight(points) × msPerPoint − spent). The longest remaining item
  *   decides. Past-due items count as zero (never negative) and unknown starts need their full
  *   point-based duration.
  * - Sub-issues (#279): an open parent in the estimated issues forms a group with its sub-issues
@@ -42,8 +46,8 @@ import { activeWorkMs, activeWorkStart, awaitsIntegration, closedWorkMs, column,
  *   progress, over the window: sum of in-progress durations (history plus current in-progress
  *   issues, clipped to the window) divided by the length of their union. Idle periods such as
  *   nights do not dilute it. Never below 1.
- * - Backlog: in-progress remaining time + backlog points × time per point ÷ parallelism, since backlog
- *   work starts when capacity frees up.
+ * - Backlog: in-progress remaining time + Σ backlog group durations (sizeWeight(points) × msPerPoint,
+ *   minus spent sub-issue time) ÷ parallelism, since backlog work starts when capacity frees up.
  * - Combined board: repositories work independently in parallel, so each column finishes when
  *   the slowest repository finishes (maximum per column). Repositories without an estimate are
  *   skipped.
@@ -51,11 +55,21 @@ import { activeWorkMs, activeWorkStart, awaitsIntegration, closedWorkMs, column,
 export const ESTIMATE_WINDOW_DAYS = 30;
 export const MAX_ESTIMATE_WINDOW_DAYS = 90;
 export const MIN_SAMPLES = 3;
-export const MAX_HISTORY_SAMPLES = 30;
-export const EXTREME_DURATION_MULTIPLIER = 4;
+export const MAX_HISTORY_SAMPLES = 40;
+export const EXTREME_DURATION_MULTIPLIER = 6;
 export const MIN_CALIBRATION_DURATION_MS = 60000;
 export const MIN_CALIBRATION_RATE_MULTIPLIER = 0.1;
 const DAY_MS = 86400000;
+
+/**
+ * Relative work time of an issue of `points` (#510): √points, so a 1-point issue weighs 1 and a 4-point
+ * issue 2. Story points shown on the board stay unchanged; only the time calculation uses the weight.
+ */
+export function sizeWeight(points: number): number {
+  return points > 0 ? Math.sqrt(points) : 0;
+}
+/** Time per weight unit of one closure: its duration divided by the weight of its size. */
+const sampleRate = (sample: HistorySample) => sample.durationMs / sizeWeight(approximatePoints(sample.issue));
 
 export interface HistorySample {
   issue: Issue;
@@ -68,7 +82,10 @@ export interface EstimateBasis {
   samples: number;
   /** Median retained duration for existing consumers; forecasts use msPerPoint. */
   typicalMs: number | null;
-  /** Median positive duration divided by approximate issue points. */
+  /**
+   * Calibrated time of a 1-point issue: the median of duration ÷ sizeWeight(points). An issue of p
+   * points is forecast as sizeWeight(p) × msPerPoint (#510).
+   */
   msPerPoint: number | null;
   windowDays: number;
   /** Average concurrent in-progress issues, at least 1. */
@@ -187,7 +204,7 @@ export function median(values: number[]): number | null {
  */
 export function calibrationSamples(samples: HistorySample[]): HistorySample[] {
   if (samples.length < MIN_SAMPLES) return samples;
-  const rates = samples.map(sample => sample.durationMs / approximatePoints(sample.issue));
+  const rates = samples.map(sampleRate);
   const center = median(rates)!;
   return samples.filter((sample, index) => {
     const rate = rates[index]!;
@@ -254,7 +271,7 @@ export function repositoryEstimate(
     }
   }
   const typicalMs = typicalDuration(samples);
-  const msPerPoint = samples.length < MIN_SAMPLES ? null : median(samples.map(sample => sample.durationMs / approximatePoints(sample.issue)));
+  const msPerPoint = samples.length < MIN_SAMPLES ? null : median(samples.map(sampleRate));
   const active = list.filter((issue) => column(issue, rules) === "progress");
   const waiting = list.filter((issue) => column(issue, rules) === "backlog");
   const basis: EstimateBasis = {
@@ -267,7 +284,7 @@ export function repositoryEstimate(
   if (msPerPoint === null) return { basis, progress: null, backlog: null };
   const groups = subIssueGroups([...active, ...waiting], now, rules, windowDays, options.children, options.external);
   const items = groups.filter(group => group.inProgress).map(({ root: issue, ownProgress, spentMs, running, descendants, size }): ProgressItemEstimate => {
-    const points = size.points, durationMs = points * msPerPoint;
+    const points = size.points, durationMs = sizeWeight(points) * msPerPoint;
     const own = ownWork(issue, rules, now);
     // Unknown start means the full estimate is assumed; deducted sub-issue time makes it neither full nor contradictory (#287).
     const unknownStart = ownProgress && !own.known && spentMs === 0;
@@ -278,7 +295,7 @@ export function repositoryEstimate(
       subIssueSpentMs: spentMs, subIssues: descendants, counting: left > 0 && (ownRunning || running) };
   });
   const backlogGroups = groups.filter(group => !group.inProgress);
-  const waitingPoints = backlogGroups.reduce((sum, group) => sum + Math.max(0, group.size.points - group.spentMs / msPerPoint), 0);
+  const waitingMs = backlogGroups.reduce((sum, group) => sum + Math.max(0, sizeWeight(group.size.points) * msPerPoint - group.spentMs), 0);
   const progressMs = items.reduce((longest, item) => Math.max(longest, item.remainingMs), 0);
   return {
     basis,
@@ -296,7 +313,7 @@ export function repositoryEstimate(
     // Count and points cover the same groups (#287): a promoted parent counts in In progress only.
     backlog: waiting.length
       ? { count: backlogGroups.length, points: backlogGroups.reduce((sum, group) => sum + group.size.points, 0),
-          remainingMs: progressMs + (waitingPoints * msPerPoint) / basis.parallelism }
+          remainingMs: progressMs + waitingMs / basis.parallelism }
       : null,
   };
 }
@@ -441,7 +458,7 @@ export function issueGroupSize(issue: Issue, group?: Pick<SubIssueGroupWork, "si
 export function issueEstimate(issue: Issue, msPerPoint: number | null | undefined, now: number, inProgress: boolean, rules: Rules = {},
   points = approximatePoints(issue)) {
   if (msPerPoint == null || !Number.isFinite(msPerPoint) || msPerPoint <= 0) return null;
-  const totalMs = points * msPerPoint;
+  const totalMs = sizeWeight(points) * msPerPoint;
   if (!Number.isFinite(totalMs)) return null;
   const own = ownWork(issue, rules, now);
   // Unknown or future starts cannot justify a remaining-time countdown.
@@ -570,6 +587,6 @@ export function closedIssueGroupOutcome(issue: Issue, children: Issue[], history
 
 function outcomeForActual(issue: Issue, actualMs: number, history: HistorySample[], points = approximatePoints(issue)) {
   const others = calibrationSamples(history.filter(sample => sample.issue.id !== issue.id).slice(0, MAX_HISTORY_SAMPLES));
-  const rate = others.length < MIN_SAMPLES ? null : median(others.map(sample => sample.durationMs / approximatePoints(sample.issue)));
-  return { actualMs, estimatedMs: rate === null ? null : rate * points };
+  const rate = others.length < MIN_SAMPLES ? null : median(others.map(sampleRate));
+  return { actualMs, estimatedMs: rate === null ? null : rate * sizeWeight(points) };
 }

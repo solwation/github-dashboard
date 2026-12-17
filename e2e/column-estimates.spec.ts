@@ -36,7 +36,7 @@ function fixture(page: Page, state: { closedActive: boolean; closedAt: number; l
   const issues = (repo: typeof repos[number]) => repo.id === 1 ? [
     closed(repo, 1, 3, 20), closed(repo, 2, 2, 30), closed(repo, 3, 1, 40),
     issue(repo, 4, { labels: [{ name: 'priority: high', color: '000000' }] }),
-    issue(repo, 5, { updated_at: iso(state.largeBacklog ? base + 5 * minute : base - day), labels: [{ name: 'priority: low', color: '000000' }, ...(state.largeBacklog ? [{ name: 'points: 5', color: '000000' }] : [])] }),
+    issue(repo, 5, { updated_at: iso(state.largeBacklog ? base + 5 * minute : base - day), labels: [{ name: 'priority: low', color: '000000' }, ...(state.largeBacklog ? [{ name: 'points: 9', color: '000000' }] : [])] }),
     state.closedActive
       ? issue(repo, 6, { state: 'closed', startedAt: iso(base - 10 * minute), closed_at: iso(state.closedAt), updated_at: iso(state.closedAt) })
       : issue(repo, 6, { labels: [{ name: 'in-progress', color: '000000' }] }),
@@ -76,7 +76,7 @@ test('column estimates show the basis, count down, follow a sync and fit every b
   // Median 30 min, started 10 min ago: 20 min left; backlog 20 + 2 × 30 min at parallelism 1.
   await expect(progress).toHaveText(/·\s*≈ 20 min kvar/);
   await expect(backlog).toHaveText(/·\s*≈ 1 h 20 min/);
-  await expect(progress).toHaveAttribute('title', /Grov storlek: cirka 1 poäng.*inte uppmätt komplexitet.*Median 30 min per poäng.*3 användbara stängningarna inom 30 dagar \(högst 30\)/);
+  await expect(progress).toHaveAttribute('title', /Grov storlek: cirka 1 poäng.*inte uppmätt komplexitet.*Median 30 min per poäng.*3 användbara stängningarna inom 30 dagar \(högst 40\); varje ärende räknas med kvadratroten av sina poäng/);
   await expect(backlog).toHaveAttribute('title', /Backlog delas med 1\.0 samtidigt pågående i snitt\./);
   await expect(progress).not.toHaveAttribute('aria-live');
   await expect(page.locator('[aria-live] .column-estimate')).toHaveCount(0);
@@ -138,8 +138,9 @@ test('column estimates show the basis, count down, follow a sync and fit every b
   state.largeBacklog = true;
   await expect(page.locator('.board-toolbar')).toHaveAttribute('data-busy', 'false');
   await page.keyboard.press('Control+r');
-  await expect(backlog).toHaveText(/≈ 2 h 30 min/);
-  await expect(backlog).toHaveAttribute('title', /^Rough size: approximately 6 points.*Median 25 min per point/);
+  // 1 point + 9 points: (√1 + √9) × 25 min = 1 h 40 min (#510).
+  await expect(backlog).toHaveText(/≈ 1 h 40 min/);
+  await expect(backlog).toHaveAttribute('title', /^Rough size: approximately 10 points.*Median 25 min per point.*square root of its points/);
 });
 
 test('backlog-only forecast expires at its evidence window boundary without new issue data', async ({ page }) => {

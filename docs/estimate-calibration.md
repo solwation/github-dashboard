@@ -90,8 +90,8 @@ together with the model change it measures, or on its own after a model change h
 
 **What is measured.** For every closed, non-coordination issue whose last work period has a
 known start, the script asks the app's own code what the board would have forecast at that
-work start: `repositoryEstimate` (30 closures in 30 days, the adaptive 90-day fallback and the
-anomaly filter from #447) calibrates from only the issues closed strictly *before* the start,
+work start: `repositoryEstimate` (40 closures in 30 days since #510, the adaptive 90-day fallback
+and the anomaly filter from #447) calibrates from only the issues closed strictly *before* the start,
 and `issueGroupEstimate` gives the issue's forecast, with a parent sized by the sub-issues that
 existed at its start (#472). The actual duration is the app's measured active work
 (`closedWorkMs`, integration waits removed, #392), or for a parent with same-repository
@@ -147,6 +147,77 @@ Three public repositories have no closed issues yet.
 
 Forecasts are most often too short (positive bias everywhere) and the dashboard repository,
 with the most varied work, is the hardest to forecast. See #510 for model improvements.
+
+### Model change, 2026-12-17 (#510)
+
+Candidates were replayed with the same code path as the audit on one fetch of all ten
+repositories (raw content in memory or a private scratch file, deleted afterwards). Each
+repository's oldest 70 % of forecasts is the development segment used to choose; the latest
+30 % is the holdout used to confirm. Adoption rule from #510: pooled holdout within ×2 or
+median error improves, and no repository with at least 30 evaluated forecasts in a segment
+loses more than 2 percentage points of within ×2 (checked on `all` and `holdout`).
+
+| Candidate | Dev within ×2 | Dev median error | Holdout within ×2 | Holdout median error | Holdout bias | Worst repository (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline (median, linear size, 30 samples, 4× filter) | 52.5 % | ×1.93 | 48.6 % | ×2.04 | +11.8 % | 0.0 |
+| Bias factor ×1.1 | 52.2 % | ×1.93 | 49.1 % | ×2.03 | +1.6 % | −4.4 |
+| Bias factor ×1.2 | 52.1 % | ×1.93 | 49.3 % | ×2.02 | −6.9 % | −7.6 |
+| 60th percentile of rates | 52.6 % | ×1.92 | 49.5 % | ×2.01 | −6.4 % | −6.6 |
+| Mean of rates | 53.2 % | ×1.90 | 49.8 % | ×2.01 | −4.9 % | −5.5 |
+| Filter 6× | 52.9 % | ×1.90 | 49.3 % | ×2.03 | +7.7 % | −1.0 |
+| Filter 8× | 53.0 % | ×1.89 | 49.5 % | ×2.03 | +6.7 % | −1.6 |
+| No extreme filter | 52.9 % | ×1.90 | 49.3 % | ×2.03 | +1.3 % | −3.3 |
+| 15 samples | 53.6 % | ×1.88 | 47.6 % | ×2.10 | +10.6 % | −8.2 |
+| 40 samples | 53.2 % | ×1.91 | 49.7 % | ×2.01 | +12.4 % | −2.0 |
+| 50 samples | 52.7 % | ×1.91 | 50.4 % | ×2.00 | +11.0 % | −5.0 |
+| 14-day window | 52.5 % | ×1.93 | 48.4 % | ×2.05 | +11.3 % | −2.2 |
+| Ignore size | 52.7 % | ×1.91 | 48.9 % | ×2.06 | +10.1 % | −6.6 |
+| √size | 53.5 % | ×1.88 | 49.4 % | ×2.02 | +9.7 % | −1.6 |
+| size^1.5 | 49.6 % | ×2.01 | 46.3 % | ×2.14 | +16.0 % | −6.0 |
+| Median per size (≥ 5 closures of that size) | 52.9 % | ×1.91 | 48.5 % | ×2.06 | +10.0 % | −3.9 |
+| Linear size, 40 samples, 6× | 53.3 % | ×1.90 | 50.2 % | ×2.00 | +6.2 % | −1.1 |
+| **√size, 40 samples, 6× (adopted)** | **54.1 %** | **×1.88** | **51.5 %** | **×1.95** | **+4.7 %** | **−1.6** |
+| √size, 40 samples, 6×, ×1.05 | 54.4 % | ×1.86 | 52.0 % | ×1.93 | −0.2 % | −4.9 |
+| √size, 50 samples, 6× | 53.8 % | ×1.89 | 51.6 % | ×1.93 | +3.9 % | −6.6 |
+
+**Findings.** Work time grows far more slowly than points: in the repositories with at least 40
+1-point issues the median 3-point issue took only about 1.1–3.6 times as long as the median 1-point issue, and explicit
+labels behave alike (label 5 ≈ 3.3 × label 1). A linear scale therefore forecast 1-point
+chores too short and 3-point work too long; the median ratio hid this as a modest positive
+bias. Plain bias corrections (a factor, a higher quantile or the mean) move the median bias
+towards zero but trade hits in one repository for misses in another and fail the 2 pp rule.
+Shorter histories are noisier; a slightly longer cap (40) and a looser interruption filter
+(6×) help a little each. Exponents between 0.4 and 0.7 score within a few tenths of a point
+of √size on the development segment, so √ was chosen as the simplest.
+
+**Adopted model.** An issue of *p* points is forecast as √*p* × the calibrated time of a
+1-point issue, which is the median of duration ÷ √points over the latest 40 usable closures
+in 30 days, after discarding rates above 6 × the raw median. Story points shown on the board,
+point labels and the stored Statistics sizes are unchanged, so no cache migration is needed;
+forecasts, timeouts, the Statistics time-per-point and estimate-deviation series and the
+explanatory texts follow the new rule.
+
+| Row (same data, before → after) | All within ×2 | Holdout within ×2 | Holdout median error |
+| --- | ---: | ---: | ---: |
+| solwation/booster-ai | 56.4 → 58.3 % | 57.6 → 66.7 % | ×1.80 → ×1.55 |
+| solwation/dirigenten-och-orkestern | 60.9 → 59.8 % | 53.6 → 53.6 % | ×1.90 → ×1.92 |
+| solwation/github-dashboard | 31.6 → 38.3 % | 33.8 → 39.2 % | ×2.85 → ×2.37 |
+| solwation/kvarteret-lunden | 48.0 → 51.7 % | 41.1 → 52.3 % | ×2.32 → ×1.86 |
+| solwation/lunden-3d-apartment | 43.8 → 45.0 % | 45.5 → 47.1 % | ×2.23 → ×2.10 |
+| private (2 repositories) | 61.3 → 63.3 % | 53.2 → 54.7 % | ×1.92 → ×1.85 |
+| **total (10 repositories)** | **51.3 → 53.3 %** | **48.6 → 51.5 %** | **×2.04 → ×1.95** |
+
+The largest losses are one repository's `all` segment (−1.1 pp, one forecast of 92) and one
+private repository's holdout (−1.6 pp, one forecast of 61), both within the 2 pp rule. The
+history line recorded after the change is the authoritative after-value.
+
+**Limits.** The improvement is modest: within ×2 is still about one forecast in two, and the
+dashboard repository, whose work ranges from one-minute chores to multi-hour UI changes with
+a 1–3 point scale, stays near 40 %. The spread of durations within one size is wider than any
+calibration can remove; better sizing would need signals the text does not carry. The
+replays use the current title, body and labels rather than stored original forecasts, the
+candidates were explored and scored on the same history (the holdout reduces but does not
+remove selection bias), and pooled numbers are dominated by the two busiest repositories.
 
 ## Compare point scorers
 

@@ -25,12 +25,12 @@ describe("replay with the app's forecast", () => {
     const history = [closed(t0, 10 * min, { sp: 1 }), closed(t0 + hour, 20 * min, { sp: 1 }), closed(t0 + 2 * hour, 30 * min, { sp: 1 })];
     // Starts before the third closure ends, so only two closures are known: no basis yet.
     const early = closed(t0 + 2 * hour + 10 * min, hour, { sp: 1 });
-    const target = closed(t0 + 5 * hour, 90 * min, { sp: 3 });
+    const target = closed(t0 + 5 * hour, 90 * min, { sp: 4 });
     const replay = replayRepository([...history, early, target], { now: t0 + 30 * day });
     expect(replay.knownStart).toBe(5);
     // `early` closed at +3h10m, before the target's start at +5h, so four rates are known:
-    // median(10, 20, 30, 60) = 25 min per point × 3 points. The target's own 90 min never calibrates it.
-    expect(replay.observations).toEqual([{ closedMs: t0 + 5 * hour + 90 * min, actualMs: 90 * min, estimatedMs: 3 * 25 * min }]);
+    // median(10, 20, 30, 60) = 25 min per point × √4 for 4 points (#510). The target's own 90 min never calibrates it.
+    expect(replay.observations).toEqual([{ closedMs: t0 + 5 * hour + 90 * min, actualMs: 90 * min, estimatedMs: 2 * 25 * min }]);
   });
 
   it("skips coordination issues, unknown starts and pull requests, and deducts integration waits", () => {
@@ -63,8 +63,8 @@ describe("replay with the app's forecast", () => {
     const later = closed(start + 2 * hour, 10 * min, { sp: 5, created_at: iso(start + hour) });
     const replay = replayRepository([...base, parent, a, b, later], { now: t0 + day, children: new Map([[parent.id, [a, b, later]]]) });
     const observation = replay.observations.find(o => o.closedMs === start + 3 * hour)!;
-    // Group size = max(own 1, 2 + 2) = 4 points × 10 min; `later` did not exist at the start.
-    expect(observation.estimatedMs).toBe(40 * min);
+    // Group size = max(own 1, 2 + 2) = 4 points, √4 × 10 min; `later` did not exist at the start.
+    expect(observation.estimatedMs).toBe(20 * min);
     // All members known: the sum of their active intervals.
     expect(observation.actualMs).toBe(3 * hour + 20 * min + 20 * min + 10 * min);
   });
