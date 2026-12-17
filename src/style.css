@@ -1937,6 +1937,41 @@ button.lane-sync.syncing { cursor: progress; }
   .repo-lane.is-collapsed .repository-filter { display: none; }
   .repo-lane.is-collapsed .lane-meta { order: 2; flex: 0 0 auto; width: auto; margin-left: auto; }
   .repo-lane.is-collapsed .lane-summary { order: 1; flex: 1 1 0; width: auto; min-width: 0; }
+  /* #514: the split-view heading is a grid on phones: the name row spans the width and the
+     description (or the collapsed summary) shares its row with sync and search instead of
+     leaving a nearly empty row of its own. */
+  .repo-lane:not(.statistics-repository) > .lane-header {
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-1) var(--space-2);
+    grid-template-areas: "toggle icon name name name" "toggle icon desc activity meta";
+  }
+  .repo-lane:not(.statistics-repository) > .lane-header > .lane-title,
+  .repo-lane:not(.statistics-repository) > .lane-header > .lane-title > div { display: contents; }
+  .repo-lane:not(.statistics-repository) > .lane-header .collapse-project { grid-area: toggle; }
+  .repo-lane:not(.statistics-repository) > .lane-header .project-icon { grid-area: icon; }
+  .repo-lane:not(.statistics-repository) > .lane-header h2 { grid-area: name; min-width: 0; }
+  .repo-lane:not(.statistics-repository) > .lane-header .repo-owner,
+  .repo-lane:not(.statistics-repository) > .lane-header > .lane-summary { grid-area: desc; width: auto; min-width: 0; }
+  .repo-lane:not(.statistics-repository) > .lane-header > .repository-activity { grid-area: activity; min-width: 0; }
+  .repo-lane:not(.statistics-repository) > .lane-header > .repository-activity .repository-activity-trigger { max-width: 100%; }
+  .repo-lane:not(.statistics-repository) > .lane-header > .repository-activity .repository-activity-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .repo-lane:not(.statistics-repository) > .lane-header > .lane-meta,
+  .repo-lane.is-collapsed:not(.statistics-repository) > .lane-header > .lane-meta { grid-area: meta; width: auto; margin-left: 0; }
+  /* Collapsed, the wrapping summary starts at the left edge as before. */
+  .repo-lane.is-collapsed:not(.statistics-repository) > .lane-header { grid-template-areas: "toggle icon name name name" "desc desc desc activity meta"; }
+  /* Too little room beside the description: it keeps its own row and the controls follow below. */
+  .repo-lane:not(.statistics-repository) > .lane-header:has(.repository-filter.is-open) {
+    grid-template-areas: "toggle icon name name name" "toggle icon desc desc desc" "activity activity activity activity activity" "meta meta meta meta meta";
+  }
+}
+@media (max-width: 650px) {
+  .repo-lane:not(.statistics-repository) > .lane-header:has(> .repository-activity):not(:has(.repository-filter.is-open)) {
+    grid-template-areas: "toggle icon name name name" "toggle icon desc desc desc" "activity activity activity activity meta";
+  }
+}
+@media (max-width: 359px) {
+  .repo-lane:not(.statistics-repository, .is-collapsed) > .lane-header:has(.lane-actions > .icon-button):not(:has(.repository-filter.is-open)) {
+    grid-template-areas: "toggle icon name name name" "toggle icon desc desc desc" "activity activity activity activity meta";
+  }
 }
 @media (pointer: coarse) {
   button.lane-sync, .collapse-project, .lane-actions > .icon-button, .column-sort-button, .column-collapse-button { min-width: 44px; min-height: 44px; }
