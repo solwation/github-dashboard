@@ -58,19 +58,28 @@ const closedDateFormat = (locale: string) =>
  * already states. Recent closures keep their relative label in `date` and an empty `time`; older
  * ones split into the day ("16 Dec"), the separator and the clock ("08:04") so the narrowest phones
  * can drop the clock.
+ * #504: recent closures also carry `compact` ("45 s", "12 min", "1h 0m"), the unit-only form phones
+ * show in their 72px (44px at ≤360px) time slot; the full relative label stays in `date`.
  */
 export function closedRowTime(
   timestamp: string,
   now: number,
   locale: string,
-): { date: string; separator: string; time: string } {
+): { date: string; separator: string; time: string; compact: string } {
   const closed = Date.parse(timestamp);
   const elapsed = now - closed;
   if (!Number.isFinite(closed) || (elapsed >= 0 && elapsed < RECENT_CLOSURE_MS))
-    return { date: closedTimeLabel(timestamp, now, locale), separator: "", time: "" };
+    return { date: closedTimeLabel(timestamp, now, locale), separator: "", time: "", compact: Number.isFinite(closed) ? compactElapsed(elapsed) : "" };
   const parts = closedDateFormat(locale).formatToParts(closed);
   const hour = parts.findIndex((part) => part.type === "hour");
   const head = parts.slice(0, hour < 0 ? parts.length : hour).map((part) => part.value).join("");
   const date = head.replace(/[\s,]+$/u, "");
-  return { date, separator: head.slice(date.length), time: hour < 0 ? "" : parts.slice(hour).map((part) => part.value).join("") };
+  return { date, separator: head.slice(date.length), time: hour < 0 ? "" : parts.slice(hour).map((part) => part.value).join(""), compact: "" };
+}
+/** #504: SI-style units read the same in Swedish and English, so the compact form needs no translation. */
+function compactElapsed(elapsed: number): string {
+  const seconds = Math.floor(elapsed / 1000);
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }

@@ -71,8 +71,23 @@ describe("closed time in list rows (#502)", () => {
   });
   it("keeps recent and invalid closures as one label", () => {
     setLanguage("en");
-    expect(closedRowTime(stamp, closed + 90000, "en-GB")).toEqual({ date: "1 min ago", separator: "", time: "" });
-    expect(closedRowTime("bad", closed, "en-GB")).toEqual({ date: "Unknown closure time", separator: "", time: "" });
+    expect(closedRowTime(stamp, closed + 90000, "en-GB")).toEqual({ date: "1 min ago", separator: "", time: "", compact: "1 min" });
+    expect(closedRowTime("bad", closed, "en-GB")).toEqual({ date: "Unknown closure time", separator: "", time: "", compact: "" });
+  });
+  it("gives recent closures a compact phone form in both languages (#504)", () => {
+    const cases: [number, string, string, string][] = [
+      [45000, "45 s", "45 sekunder sedan", "45 seconds ago"],
+      [12 * 60000, "12 min", "12 min sedan", "12 min ago"],
+      [60 * 60000, "1h 0m", "1h 0 min sedan", "1h 0 min ago"],
+      [RECENT_CLOSURE_MS - 60000, "5h 59m", "5h 59 min sedan", "5h 59 min ago"],
+    ];
+    for (const [elapsed, compact, sv, en] of cases) {
+      setLanguage("sv");
+      expect(closedRowTime(stamp, closed + elapsed, "sv-SE")).toEqual({ date: sv, separator: "", time: "", compact });
+      setLanguage("en");
+      expect(closedRowTime(stamp, closed + elapsed, "en-GB")).toEqual({ date: en, separator: "", time: "", compact });
+    }
+    expect(closedRowTime(stamp, closed + RECENT_CLOSURE_MS, "en-GB").compact).toBe("");
   });
 });
 

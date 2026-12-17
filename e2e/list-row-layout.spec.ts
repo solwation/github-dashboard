@@ -237,7 +237,10 @@ for (const scenario of matrix) test(`list rows and cards in the ${scenario.name}
   await context.close();
 });
 
-/** #502: closed rows show the closing time without the section's "Stängd/Closed" prefix, unclipped, in both languages. */
+/**
+ * #502: closed rows show the closing time without the section's "Stängd/Closed" prefix, unclipped, in both languages.
+ * #504: recent closures ("1h 0 min sedan") show a compact "1h 0m" on phones, whose time slot is 72px (44px at ≤360px).
+ */
 for (const scenario of matrix) test(`closed list times are not truncated in Swedish and English: ${scenario.name}`, async ({ browser }) => {
   test.setTimeout(120_000);
   const { context, page } = await open(browser, scenario.viewport, scenario.mobile);
@@ -252,12 +255,13 @@ for (const scenario of matrix) test(`closed list times are not truncated in Swed
       // Joined lists the six recent closures first; Show more reveals the dated history.
       for (let round = 0; round < 5 && await page.locator(".show-more:visible").count(); round++) await page.locator(".show-more:visible").first().click();
       const times = await dates.evaluateAll(nodes => nodes.map(node => ({
-        visible: node.querySelector(".closed-date-text")!.textContent!, clock: getComputedStyle(node.querySelector(".closed-clock") ?? node).display !== "none",
+        visible: node.querySelector(".closed-date-text")!.textContent!, shown: (node.querySelector(".closed-date-text") as HTMLElement).innerText, clock: getComputedStyle(node.querySelector(".closed-clock") ?? node).display !== "none",
         name: node.querySelector(".sr-only")!.textContent!, scroll: node.scrollWidth, client: node.clientWidth, slot: (node.parentElement as HTMLElement).clientWidth })));
       const dated = times.filter(time => time.name.startsWith(prefix));
       expect(dated.length, `${scenario.name} ${language} ${grouping} dated closures`).toBeGreaterThan(0);
-      // Recent closures keep their relative label ("1h 0 min sedan"); this checks the dated ones.
-      for (const time of dated) {
+      const recent = times.filter(time => !time.name.startsWith(prefix));
+      expect(recent.length, `${scenario.name} ${language} ${grouping} recent closures`).toBeGreaterThan(0);
+      for (const time of [...dated, ...recent]) {
         const label = `${scenario.name} ${language} ${grouping} "${time.visible}"`;
         expect(time.scroll, `${label} not truncated`).toBeLessThanOrEqual(time.client);
         expect(time.client, `${label} fits its slot`).toBeLessThanOrEqual(time.slot);
@@ -269,7 +273,16 @@ for (const scenario of matrix) test(`closed list times are not truncated in Swed
         if (time.clock) expect(time.visible).toBe(time.name.slice(prefix.length));
         else expect(time.name.slice(prefix.length).startsWith(time.visible)).toBe(true);
       }
+      // Recent closures: the full relative label where the time column fits it, the compact form on phones.
+      const phone = scenario.mobile;
+      for (const time of recent) {
+        expect(time.name, `${scenario.name} ${language} recent name`).toMatch(language === "sv" ? /^\d+h \d+ min sedan$/ : /^\d+h \d+ min ago$/);
+        if (phone) expect(time.shown, `${scenario.name} ${language} compact "${time.name}"`).toBe(time.name.replace(/ min (sedan|ago)$/, "m"));
+        else expect(time.shown, `${scenario.name} ${language} full relative`).toBe(time.name);
+      }
       if (evidence) {
+        await dates.first().scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${evidence}/${phase}-closed-recent-${scenario.name}-${grouping}-${language}.png` });
         await dates.last().scrollIntoViewIfNeeded();
         await page.screenshot({ path: `${evidence}/${phase}-closed-${scenario.name}-${grouping}-${language}.png` });
       }

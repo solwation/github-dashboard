@@ -382,7 +382,7 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
         ><Hourglass :size="12" aria-hidden="true" /><span class="pending-closure-text">{{ t("Verifieras") }}</span></span
       ><time v-else-if="issue.closed_at" class="closed-date" :datetime="issue.closed_at"
         :title="new Date(issue.closed_at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'long' })"
-        ><span class="closed-date-text" aria-hidden="true">{{ closedTime.date }}<span v-if="closedTime.time" class="closed-clock">{{ closedTime.separator }}{{ closedTime.time }}</span></span
+        ><span class="closed-date-text" aria-hidden="true"><span v-if="closedTime.compact" class="closed-relative">{{ closedTime.date }}</span><span v-if="closedTime.compact" class="closed-relative-compact">{{ closedTime.compact }}</span><template v-else>{{ closedTime.date }}</template><span v-if="closedTime.time" class="closed-clock">{{ closedTime.separator }}{{ closedTime.time }}</span></span
         ><span class="sr-only">{{ closedTimeLabel(issue.closed_at, now, locale) }}</span></time
       >
     </span>
@@ -402,6 +402,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
 .row-heading, .row-times { display: contents; }
 .row-time { flex-wrap: nowrap; overflow: hidden; }
 .row-time > * { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #504: recent closures keep "1h 0 min sedan" where the time column fits it; phones show the compact form. */
+.closed-relative-compact { display: none; }
 .row-elapsed-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* #429: the comment total is always visible, in a fixed slot at the end of line 2 (never behind the expansion). */
 .row-comments { display: flex; align-items: center; justify-self: start; width: 3.5rem; min-width: 0; }
@@ -486,6 +488,9 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
   .row-mobile-activity:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
   .row-time { grid-area: time; justify-self: end; justify-content: flex-end; flex-wrap: nowrap; max-width: 4.5rem; overflow: hidden; font-size: 10px; }
   .row-time > .timer, .row-time > .integration-wait { flex: 1 1 auto; min-width: 0; }
+  /* #504: "1h 0 min sedan" (73–77px) overflows the 72px phone slot; "1h 0m" fits down to the 44px one. */
+  .closed-relative { display: none; }
+  .closed-relative-compact { display: inline; }
 }
 /* #435: portrait phones (≤480px) keep the one-line badge before the title. Beside a square, Joined
    rows with a long closed time and actual time leave line 2 no room for the repository chip
