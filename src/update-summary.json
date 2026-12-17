@@ -1,13 +1,14 @@
 {
   "baseCommit": "ab13fb9e513cef4f5418cdf474bc54b8f1571637",
   "summary": {
-    "sv": "Svenska kolumnrubriker, tydligare tider utan nollor och minustecken, och kompaktare repositoryrubrik på telefon.",
-    "en": "Swedish column titles, clearer times without zeros or minus signs, and a more compact repository heading on phones."
+    "sv": "Svenska kolumnrubriker, tydligare tider, listrader utan upprepad status och kompaktare repositoryrubrik på telefon.",
+    "en": "Swedish column titles, clearer times, list rows without repeated status and a more compact repository heading on phones."
   },
   "issues": [
     514,
     515,
     516,
+    517,
     518
   ]
 }

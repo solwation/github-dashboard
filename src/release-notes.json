@@ -71,6 +71,15 @@
         "issues": [
           518
         ]
+      },
+      {
+        "text": {
+          "sv": "Listrader upprepar inte längre sin status under statusrubriken, vilket ger plats åt prioritet och labels. Skärmläsare får fortfarande statusen.",
+          "en": "List rows no longer repeat their status under the status heading, leaving room for priority and labels. Screen readers still announce the status."
+        },
+        "issues": [
+          517
+        ]
       }
     ]
   },
