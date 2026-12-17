@@ -62,6 +62,15 @@
         "issues": [
           515
         ]
+      },
+      {
+        "text": {
+          "sv": "Tider utan minuter visas utan nolla, till exempel 1h i stället för 1h 0m, så att de inte läses som ordet Om.",
+          "en": "Times without minutes drop the zero, for example 1h instead of 1h 0m, so they no longer misread as a word."
+        },
+        "issues": [
+          518
+        ]
       }
     ]
   },
