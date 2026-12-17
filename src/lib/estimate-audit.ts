@@ -1,4 +1,4 @@
-import { issueGroupEstimate, MAX_ESTIMATE_WINDOW_DAYS, median, repositoryEstimate, subIssueGroupWork, closedIssueGroupOutcome, type SubIssueWork } from "./estimates";
+import { ESTIMATE_WINDOW_DAYS, issueGroupEstimate, MAX_ESTIMATE_WINDOW_DAYS, median, repositoryEstimate, subIssueGroupWork, closedIssueGroupOutcome, type SubIssueWork } from "./estimates";
 import { closedWorkMs, isCoordination, isWorkLabel, type Issue, type Rules } from "./model";
 
 /**
@@ -7,9 +7,15 @@ import { closedWorkMs, isCoordination, isWorkLabel, type Issue, type Rules } fro
  *
  * Replay: for every closed, non-coordination issue with a known work start, the forecast is what
  * the board's own code (`repositoryEstimate` → `issueGroupEstimate`) would have shown at that work
- * start, from only the issues closed strictly before it. The adaptive window (#447), the anomaly
- * filter and the parent group size (#472) are therefore the app's, not a copy. Sizing uses the
- * issues' current title, body and labels, since earlier versions are not available.
+ * start, from only the issues closed strictly before it. The anomaly filter and the parent group
+ * size (#472) are therefore the app's, not a copy. Sizing uses the issues' current title, body and
+ * labels, since earlier versions are not available.
+ *
+ * Window (#521): the default `board` variant mirrors the board, which calibrates from the last 30
+ * days only (`adaptiveWindow: false`, #519). The `statistics` variant keeps the adaptive 90-day
+ * fallback (#447) that Statistics uses over full closing history. History lines carry the variant
+ * (`estimateWindow`); schema 1 lines predate it and measured `statistics`. Lines are only compared
+ * with lines of the same variant.
  *
  * Output: only numbers. Observations carry times and durations, never titles, bodies, numbers or
  * events. Public repositories are reported by name; private ones are pooled into one `private` row.
@@ -18,7 +24,13 @@ import { closedWorkMs, isCoordination, isWorkLabel, type Issue, type Rules } fro
 const DAY_MS = 86_400_000;
 export const HOLDOUT_SHARE = 0.3;
 export const RECENT_DAYS = 30;
-export const HISTORY_SCHEMA = 1;
+export const HISTORY_SCHEMA = 2;
+
+/** Which window setting a replay mirrors: the board's 30 days, or Statistics' adaptive 90-day fallback. */
+export type EstimateWindow = "board" | "statistics";
+export const ESTIMATE_WINDOWS: readonly EstimateWindow[] = ["board", "statistics"];
+/** The variant a history line measured; schema 1 lines predate the field and used the adaptive window. */
+export const recordWindow = (record: Pick<HistoryRecord, "estimateWindow">): EstimateWindow => record.estimateWindow ?? "statistics";
 
 export interface Observation {
   closedMs: number;
@@ -51,6 +63,8 @@ export interface HistoryRecord {
   /** Last commit touching the forecast model files, and whether the checkout changes them. */
   modelRevision: string | null;
   modelDirty?: boolean;
+  /** Window setting replayed (#521); absent in schema 1 lines, which measured `statistics`. */
+  estimateWindow?: EstimateWindow;
   /** Git revision whose point scorer replaced the current one (ESTIMATE_AUDIT_BASELINE_REF). */
   baselineRef?: string;
   /** Public repositories by full name. */
@@ -83,8 +97,10 @@ function childAt(child: Issue, at: number, rules: Rules): Issue | null {
  * Replays one repository. `children` maps a parent id to its direct sub-issues in the same
  * repository (cross-repository sub-issues are not read). `now` bounds actual group durations.
  */
-export function replayRepository(issues: Issue[], options: { children?: ReadonlyMap<number, readonly Issue[]>; rules?: Rules; now?: number } = {}): RepositoryReplay {
-  const { children, rules = {}, now = Date.now() } = options;
+export function replayRepository(issues: Issue[], options: { children?: ReadonlyMap<number, readonly Issue[]>; rules?: Rules; now?: number; window?: EstimateWindow } = {}): RepositoryReplay {
+  const { children, rules = {}, now = Date.now(), window = "board" } = options;
+  const adaptiveWindow = window === "statistics";
+  const widestDays = adaptiveWindow ? MAX_ESTIMATE_WINDOW_DAYS : ESTIMATE_WINDOW_DAYS;
   const closed = issues.filter(issue => !issue.pull_request && issue.state === "closed" && !isCoordination(issue));
   const known = closed.filter(issue => Number.isFinite(closedWorkMs(issue)))
     .sort((a, b) => time(a.closed_at) - time(b.closed_at) || a.id - b.id);
@@ -96,8 +112,8 @@ export function replayRepository(issues: Issue[], options: { children?: Readonly
     let to = 0;
     while (to < known.length && closedTimes[to]! < start) to++;
     let from = 0;
-    while (from < to && closedTimes[from]! < start - MAX_ESTIMATE_WINDOW_DAYS * DAY_MS) from++;
-    const basis = repositoryEstimate(known.slice(from, to), start, { rules }).basis;
+    while (from < to && closedTimes[from]! < start - widestDays * DAY_MS) from++;
+    const basis = repositoryEstimate(known.slice(from, to), start, { rules, adaptiveWindow }).basis;
     if (basis.msPerPoint === null) continue;
     const kids = children?.get(target.id) ?? [];
     let group = null;
@@ -213,7 +229,7 @@ const show = (metric: typeof METRICS[number], value: number | null) => metric ==
 
 /** Plain-text summary table of a record. */
 export function formatRecord(record: HistoryRecord): string {
-  const lines = [`Estimate accuracy ${record.recordedAt} (main ${record.mainCommit?.slice(0, 7) ?? "?"}, model ${record.modelRevision?.slice(0, 7) ?? "?"}${record.modelDirty ? "+changes" : ""}${record.baselineRef ? `, points from ${record.baselineRef}` : ""})`,
+  const lines = [`Estimate accuracy ${record.recordedAt} (main ${record.mainCommit?.slice(0, 7) ?? "?"}, model ${record.modelRevision?.slice(0, 7) ?? "?"}${record.modelDirty ? "+changes" : ""}, ${recordWindow(record)} window${record.baselineRef ? `, points from ${record.baselineRef}` : ""})`,
     "row | segment | evaluated | within ×2 | median error | median bias"];
   for (const [label, row] of recordRows(record)) for (const segment of SEGMENTS) {
     const m = row[segment];
@@ -224,7 +240,9 @@ export function formatRecord(record: HistoryRecord): string {
 
 /** Plain-text comparison with the previous record; unchanged metrics are summarised by count. */
 export function formatComparison(previous: HistoryRecord | null, next: HistoryRecord): string {
-  if (!previous) return "No previous history entry to compare with.";
+  if (!previous) return `No previous ${recordWindow(next)}-window history entry to compare with.`;
+  // Like with like only (#521): a board replay is never judged against a Statistics replay.
+  if (recordWindow(previous) !== recordWindow(next)) return `Not compared: the previous entry replays the ${recordWindow(previous)} window, this one the ${recordWindow(next)} window.`;
   const changes = compareRecords(previous, next);
   const lines = [`Compared with ${previous.recordedAt} (main ${previous.mainCommit?.slice(0, 7) ?? "?"}, model ${previous.modelRevision?.slice(0, 7) ?? "?"}):`];
   for (const verdict of ["better", "worse"] as const) {
@@ -237,13 +255,13 @@ export function formatComparison(previous: HistoryRecord | null, next: HistoryRe
   return lines.join("\n");
 }
 
-/** The last parseable record of a JSON Lines history, or null. */
-export function lastRecord(history: string): HistoryRecord | null {
+/** The last parseable record of a JSON Lines history, or null; with `window`, the last of that variant. */
+export function lastRecord(history: string, window?: EstimateWindow): HistoryRecord | null {
   const lines = history.split(/\r?\n/).filter(line => line.trim());
   for (let index = lines.length - 1; index >= 0; index--) {
     try {
       const value = JSON.parse(lines[index]!) as HistoryRecord;
-      if (value && typeof value === "object" && value.total) return value;
+      if (value && typeof value === "object" && value.total && (!window || recordWindow(value) === window)) return value;
     } catch { /* skip a damaged line */ }
   }
   return null;

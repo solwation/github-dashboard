@@ -1,5 +1,7 @@
 // Estimate accuracy audit (#351, #446, #509). Read-only on GitHub; raw issue content stays in memory.
-// Usage: node scripts/audit-estimates.mjs [--record] [owner/repo ...]
+// Usage: node scripts/audit-estimates.mjs [--record] [--window=board|statistics] [owner/repo ...]
+// --window: `board` (default) replays the board's 30-day window, `statistics` the adaptive 90-day
+// fallback Statistics uses (#521). History lines are compared only with lines of the same window.
 // Without repositories it measures every repository of `solwation` the gh token can read.
 // stdout/stderr and docs/estimate-history.jsonl only ever contain aggregates; private
 // repositories are pooled without names. See docs/estimate-calibration.md.
@@ -19,9 +21,11 @@ const MODEL_FILES = ['src/lib/estimates.ts', 'src/lib/story-points.ts', 'src/lib
 
 const args = process.argv.slice(2);
 const record = args.includes('--record');
-const unknown = args.filter(arg => arg.startsWith('-') && arg !== '--record');
-if (unknown.length || args.some(arg => !arg.startsWith('-') && !/^[\w.-]+\/[\w.-]+$/.test(arg))) {
-  console.error('Usage: node scripts/audit-estimates.mjs [--record] [owner/repository ...]');
+const windowArgs = args.filter(arg => arg.startsWith('--window='));
+const estimateWindow = windowArgs.length ? windowArgs.at(-1).slice('--window='.length) : 'board';
+const unknown = args.filter(arg => arg.startsWith('-') && arg !== '--record' && !arg.startsWith('--window='));
+if (unknown.length || !['board', 'statistics'].includes(estimateWindow) || args.some(arg => !arg.startsWith('-') && !/^[\w.-]+\/[\w.-]+$/.test(arg))) {
+  console.error('Usage: node scripts/audit-estimates.mjs [--record] [--window=board|statistics] [owner/repository ...]');
   process.exit(2);
 }
 
@@ -149,7 +153,7 @@ try {
     // Sub-issues in other repositories are not read; a parent groups its same-repository sub-issues.
     const byId = new Map(issues.map(issue => [issue.id, issue]));
     const children = new Map([...childIds].map(([id, ids]) => [id, ids.flatMap(child => byId.has(child) ? [byId.get(child)] : [])]).filter(([, kids]) => kids.length));
-    const replay = audit.replayRepository(issues, { children, now });
+    const replay = audit.replayRepository(issues, { children, now, window: estimateWindow });
     process.stderr.write(`${label}: ${replay.observations.length} forecasts evaluated\n`);
     measured.push({ name: repository, private: isPrivate, replay });
   }
@@ -162,9 +166,10 @@ try {
     commit,
     modelRevision: await git('log', '-1', '--format=%H', '--', ...MODEL_FILES),
     ...(dirty ? { modelDirty: true } : {}),
+    estimateWindow,
     ...(baselineRef ? { baselineRef } : {}),
   });
-  const previous = existsSync(HISTORY_FILE) ? audit.lastRecord(readFileSync(HISTORY_FILE, 'utf8')) : null;
+  const previous = existsSync(HISTORY_FILE) ? audit.lastRecord(readFileSync(HISTORY_FILE, 'utf8'), estimateWindow) : null;
   console.log(audit.formatRecord(result));
   console.log('');
   console.log(audit.formatComparison(previous, result));

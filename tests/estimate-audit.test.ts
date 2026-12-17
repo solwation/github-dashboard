@@ -46,12 +46,22 @@ describe("replay with the app's forecast", () => {
     expect(replay.observations[0]!.actualMs).toBe(30 * min);
   });
 
-  it("uses the adaptive 90-day window when the last 30 days are sparse", () => {
+  it("mirrors the board's 30-day window by default, without the 90-day fallback (#521)", () => {
     const old = [closed(t0, 10 * min, { sp: 1 }), closed(t0 + hour, 10 * min, { sp: 1 }), closed(t0 + 2 * hour, 10 * min, { sp: 1 })];
     const target = closed(t0 + 60 * day, 10 * min, { sp: 1 });
-    expect(replayRepository([...old, target], { now: t0 + 90 * day }).observations[0]!.estimatedMs).toBe(10 * min);
+    expect(replayRepository([...old, target], { now: t0 + 90 * day }).observations).toHaveLength(0);
+    expect(replayRepository([...old, target], { now: t0 + 90 * day, window: "board" }).observations).toHaveLength(0);
+    // Within 30 days the board forecasts as before.
+    const recent = closed(t0 + 20 * day, 10 * min, { sp: 1 });
+    expect(replayRepository([...old, recent], { now: t0 + 90 * day }).observations[0]!.estimatedMs).toBe(10 * min);
+  });
+
+  it("uses the adaptive 90-day window in the statistics variant when the last 30 days are sparse", () => {
+    const old = [closed(t0, 10 * min, { sp: 1 }), closed(t0 + hour, 10 * min, { sp: 1 }), closed(t0 + 2 * hour, 10 * min, { sp: 1 })];
+    const target = closed(t0 + 60 * day, 10 * min, { sp: 1 });
+    expect(replayRepository([...old, target], { now: t0 + 90 * day, window: "statistics" }).observations[0]!.estimatedMs).toBe(10 * min);
     const tooOld = closed(t0 + 100 * day, 10 * min, { sp: 1 });
-    expect(replayRepository([...old, tooOld], { now: t0 + 120 * day }).observations).toHaveLength(0);
+    expect(replayRepository([...old, tooOld], { now: t0 + 120 * day, window: "statistics" }).observations).toHaveLength(0);
   });
 
   it("sizes a parent by its sub-issues as of its work start and measures the group", () => {
@@ -148,5 +158,17 @@ describe("comparison", () => {
     const a = record(0.1, 2, 0), b = record(0.2, 2, 0);
     expect(lastRecord(`${JSON.stringify(a)}\n${JSON.stringify(b)}\n\nnot json\n`)!.total.all.within2).toBe(0.2);
     expect(lastRecord("")).toBeNull();
+  });
+
+  it("compares only lines of the same window; schema 1 lines count as statistics (#521)", () => {
+    const legacy = record(0.1, 2, 0);
+    const board = { ...record(0.2, 2, 0), schema: 2, estimateWindow: "board" as const };
+    const history = `${JSON.stringify(legacy)}\n${JSON.stringify(board)}\n`;
+    expect(lastRecord(history, "board")!.total.all.within2).toBe(0.2);
+    expect(lastRecord(history, "statistics")!.total.all.within2).toBe(0.1);
+    expect(lastRecord(JSON.stringify(legacy), "board")).toBeNull();
+    expect(formatComparison(legacy, board)).toMatch(/Not compared: the previous entry replays the statistics window, this one the board window/);
+    expect(formatComparison(null, board)).toMatch(/No previous board-window/);
+    expect(formatRecord(board)).toMatch(/board window/);
   });
 });

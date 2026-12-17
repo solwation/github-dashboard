@@ -81,6 +81,8 @@ forecast model can be judged over time instead of from one-off tables.
 node scripts/audit-estimates.mjs [owner/repository ...]
 # Measure, append one line to docs/estimate-history.jsonl and compare with the previous line:
 node scripts/audit-estimates.mjs --record [owner/repository ...]
+# Replay the Statistics setting (adaptive 90-day fallback) instead of the board's:
+node scripts/audit-estimates.mjs --window=statistics [owner/repository ...]
 ```
 
 It needs an authenticated GitHub CLI (`gh`) and takes about six minutes for all
@@ -90,8 +92,8 @@ together with the model change it measures, or on its own after a model change h
 
 **What is measured.** For every closed, non-coordination issue whose last work period has a
 known start, the script asks the app's own code what the board would have forecast at that
-work start: `repositoryEstimate` (40 closures in 30 days since #510, the adaptive 90-day fallback
-and the anomaly filter from #447) calibrates from only the issues closed strictly *before* the start,
+work start: `repositoryEstimate` (40 closures in 30 days since #510 and the anomaly filter from
+#447) calibrates from only the issues closed strictly *before* the start,
 and `issueGroupEstimate` gives the issue's forecast, with a parent sized by the sub-issues that
 existed at its start (#472). The actual duration is the app's measured active work
 (`closedWorkMs`, integration waits removed, #392), or for a parent with same-repository
@@ -100,10 +102,19 @@ sub-issues the group's work (`closedIssueGroupOutcome`). The replay lives in
 title, body and labels; original forecasts are not stored. Sub-issues in other repositories
 and earlier closure/reopening cycles are not replayed.
 
+**Window variants (#521).** Since #519 the board calibrates from the last 30 days only
+(`adaptiveWindow: false`); Statistics keeps the adaptive 90-day fallback from #447 over its
+full closing history. The replay defaults to the board (`--window=board`), since the history
+should measure what users see on the board; `--window=statistics` replays the fallback.
+Each line records its variant in `estimateWindow` (schema 2), and a new line is compared only
+with the last line of the same variant. Schema 1 lines (the first two) predate the field and
+replayed the Statistics setting.
+
 **How to read a line.** Fields: `recordedAt` (UTC), `mainCommit` (the main commit the
 measured checkout is based on), `commit` (the checkout itself), `modelRevision` (last commit
 touching `estimates.ts`, `story-points.ts` or `statistics-estimates.ts`; `modelDirty` when the
-checkout changes them), `baselineRef` when set. Rows: `repositories` holds public
+checkout changes them), `estimateWindow` (`board` or `statistics`; absent in schema 1 lines,
+which replayed `statistics`), `baselineRef` when set. Rows: `repositories` holds public
 repositories by full name, `private` pools all private repositories as one row with their
 count and no names, and `total` pools everything. Each row has `issues`, `closed`,
 `knownStart` and three segments:
@@ -220,6 +231,34 @@ calibration can remove; better sizing would need signals the text does not carry
 replays use the current title, body and labels rather than stored original forecasts, the
 candidates were explored and scored on the same history (the holdout reduces but does not
 remove selection bias), and pooled numbers are dominated by the two busiest repositories.
+
+### Board window, 2026-12-17 (#521)
+
+The first two history lines and the #510 candidate replays used `repositoryEstimate`'s default,
+the adaptive 90-day fallback. After #519 the board no longer uses that fallback, so a new
+comparison base was needed that measures exactly the board's setting. Both models were
+replayed under both settings on one fetch of all ten repositories (raw content in a private
+scratch file, deleted afterwards):
+
+| Model (same data, board window) | Dev within ×2 | Dev median error | Holdout within ×2 | Holdout median error | Holdout bias | All within ×2 | Worst repository (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before #510 (`44dc1ba`: linear size, 30 samples, 4×) | 52.4 % | ×1.93 | 48.9 % | ×2.03 | +11.8 % | 51.4 % | 0.0 |
+| #510 (√size, 40 samples, 6×) | 54.1 % | ×1.88 | 51.5 % | ×1.96 | +5.3 % | 53.3 % | −1.6 |
+
+The `statistics` setting gives the same figures for both models, to the forecast: of about 7,000 replayed work
+starts, 26 had fewer than three usable closures in the preceding 30 days, and none of them had
+three usable closures in the 90-day fallback either, so the fallback never changed a forecast.
+The first two lines and the #510 choice therefore also describe the board. #510's rule still
+holds under the board setting: pooled holdout within ×2 48.9 → 51.5 % and median error
+×2.03 → ×1.96 improve; the largest loss among repositories with at least 30 evaluated
+forecasts is one private repository's holdout, −1.6 pp (one forecast of 61), within the 2 pp
+limit. No adjustment was needed.
+
+The history line recorded with `--record` on main `2d2c617` (model `dee512a`) is the first
+`board` line (schema 2): total within ×2 53.3 % (holdout 51.5 %, median error ×1.96, median
+bias +5.3 %), the dashboard repository 38.3 % (holdout 38.4 %). Later board lines compare
+against it; the schema 1 lines stay the `statistics` series. The variants can diverge in
+future when a repository resumes after a pause of 30–90 days.
 
 ## Compare point scorers
 
