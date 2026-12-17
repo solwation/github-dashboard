@@ -69,21 +69,96 @@ The heuristic now incorporates chore titles and priority labels alongside vocabu
 
 This produces a balanced empirical distribution across 1, 2, and 3 SP (SP 1: 70 issues, median 6.6 min; SP 2: 40 issues, median 7.8 min; SP 3: 196 issues, median 10.2 min) with strictly monotonic median durations per point.
 
-## Reproduce
+## Accuracy history (#509)
 
-Use an authenticated GitHub CLI and a checkout containing the baseline commit:
+`docs/estimate-history.jsonl` keeps one JSON line per measurement, so changes to the
+forecast model can be judged over time instead of from one-off tables.
 
 ```sh
-git fetch origin main
-ESTIMATE_AUDIT_BASELINE_REF=a0a2d3ae151ab097161767c90dcf89731b813396 \
-  node scripts/audit-estimates.mjs owner/repository another/repository
+# Measure and print only (all readable solwation repositories, or the ones named):
+node scripts/audit-estimates.mjs [owner/repository ...]
+# Measure, append one line to docs/estimate-history.jsonl and compare with the previous line:
+node scripts/audit-estimates.mjs --record [owner/repository ...]
 ```
 
-The script paginates both issues and their work-label/closure/reopening timelines.
-It reads raw content in memory and prints aggregate JSON per repository; progress
-goes to stderr. No repository fixtures or credentials are written. The baseline
-point scorer is loaded from the specified Git revision so results do not silently
-switch to the new heuristic. Counts can change as GitHub issues change.
+It needs an authenticated GitHub CLI (`gh`) and takes about six minutes for all
+solwation repositories (around 9,000 issues and a few hundred GraphQL points). Progress
+goes to stderr; it waits when the GraphQL rate limit runs low. Commit the new history line
+together with the model change it measures, or on its own after a model change has landed.
+
+**What is measured.** For every closed, non-coordination issue whose last work period has a
+known start, the script asks the app's own code what the board would have forecast at that
+work start: `repositoryEstimate` (30 closures in 30 days, the adaptive 90-day fallback and the
+anomaly filter from #447) calibrates from only the issues closed strictly *before* the start,
+and `issueGroupEstimate` gives the issue's forecast, with a parent sized by the sub-issues that
+existed at its start (#472). The actual duration is the app's measured active work
+(`closedWorkMs`, integration waits removed, #392), or for a parent with same-repository
+sub-issues the group's work (`closedIssueGroupOutcome`). The replay lives in
+`src/lib/estimate-audit.ts` and has no copy of the model. Sizing uses the issues' current
+title, body and labels; original forecasts are not stored. Sub-issues in other repositories
+and earlier closure/reopening cycles are not replayed.
+
+**How to read a line.** Fields: `recordedAt` (UTC), `mainCommit` (the main commit the
+measured checkout is based on), `commit` (the checkout itself), `modelRevision` (last commit
+touching `estimates.ts`, `story-points.ts` or `statistics-estimates.ts`; `modelDirty` when the
+checkout changes them), `baselineRef` when set. Rows: `repositories` holds public
+repositories by full name, `private` pools all private repositories as one row with their
+count and no names, and `total` pools everything. Each row has `issues`, `closed`,
+`knownStart` and three segments:
+
+- `all`: every evaluated forecast;
+- `last30Days`: issues closed in the 30 days before `recordedAt`;
+- `holdout`: each repository's latest 30 % of evaluated forecasts by closing time (pooled
+  rows join the repositories' own holdouts).
+
+Each segment has `evaluated`, `within2` (share of forecasts between half and twice the actual
+duration, inclusive), `medianError` (exp of the median |ln(actual ÷ forecast)|: 1 is perfect,
+2 means typically off by a factor 2) and `medianBias` (median actual ÷ forecast − 1: +0.2
+means work typically took 20 % longer than forecast).
+
+The comparison marks each row, segment and metric as better (higher `within2`, lower
+`medianError`, smaller absolute `medianBias`), worse or the same (differences under 0.005); `private` and `total` compare only when
+they pool the same number of repositories, otherwise n/a.
+Two lines also differ in data: new issues close, and `last30Days` moves with time. For a
+model change, record right before and right after it, or replay both models on the same
+day with `ESTIMATE_AUDIT_BASELINE_REF` (below), and compare `evaluated` counts.
+
+**Privacy.** Issue content is read into memory only. Neither the history nor stdout or stderr
+contains titles, bodies, issue numbers, events or private repository names (progress lines
+say "private repository N", and repository names are masked in error messages).
+
+### Baseline, 2026-12-17
+
+The first line measures model revision `44dc1ba` (#472) on main `a14d865`: 10 repositories
+(8 public, 2 private), about 9,150 issues, of which about 7,000 forecasts could be evaluated.
+Three public repositories have no closed issues yet.
+
+| Row | Evaluated | Within ×2 | Median error | Median bias | Holdout within ×2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| solwation/booster-ai | 590 | 56.4 % | ×1.81 | +8.4 % | 57.6 % |
+| solwation/dirigenten-och-orkestern | 92 | 60.9 % | ×1.82 | +19.3 % | 53.6 % |
+| solwation/github-dashboard | 489 | 31.5 % | ×2.98 | +22.9 % | 33.3 % |
+| solwation/kvarteret-lunden | 354 | 48.0 % | ×2.08 | +11.8 % | 41.1 % |
+| solwation/lunden-3d-apartment | 2,713 | 43.8 % | ×2.25 | +16.6 % | 45.5 % |
+| private (2 repositories) | 2,721 | 61.3 % | ×1.71 | +5.2 % | 53.2 % |
+| **total (10 repositories)** | 6,959 | 51.3 % | ×1.96 | +10.7 % | 48.6 % |
+
+Forecasts are most often too short (positive bias everywhere) and the dashboard repository,
+with the most varied work, is the hardest to forecast. See #510 for model improvements.
+
+## Compare point scorers
+
+`ESTIMATE_AUDIT_BASELINE_REF` replaces only the point scorer (`approximatePoints` and
+`storyPoints` from `src/lib/story-points.ts`) with the one at a Git revision, inside the
+current model, so two scorers can be compared on the same data:
+
+```sh
+ESTIMATE_AUDIT_BASELINE_REF=a0a2d3ae151ab097161767c90dcf89731b813396 \
+  node scripts/audit-estimates.mjs solwation/github-dashboard
+```
+
+The line then carries `baselineRef`. Do not `--record` such runs unless the comparison
+itself is the point; the history should normally describe the model on main.
 
 ## Limits of elapsed time and liveness
 

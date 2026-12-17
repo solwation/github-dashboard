@@ -1,18 +1,52 @@
-// Read-only GitHub audit. Raw issue content stays in memory; stdout contains aggregates only.
+// Estimate accuracy audit (#351, #446, #509). Read-only on GitHub; raw issue content stays in memory.
+// Usage: node scripts/audit-estimates.mjs [--record] [owner/repo ...]
+// Without repositories it measures every repository of `solwation` the gh token can read.
+// stdout/stderr and docs/estimate-history.jsonl only ever contain aggregates; private
+// repositories are pooled without names. See docs/estimate-calibration.md.
 import { execFile } from 'node:child_process';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import ts from 'typescript';
 
 const exec = promisify(execFile);
-async function graphql(query, variables = {}) {
-  const args = ['api', 'graphql', '-f', `query=${query}`];
-  for (const [key, value] of Object.entries(variables)) args.push('-F', `${key}=${value ?? 'null'}`);
-  const { stdout } = await exec('gh', args, { maxBuffer: 32 * 1024 * 1024 });
-  const result = JSON.parse(stdout);
-  if (result.errors) throw new Error(JSON.stringify(result.errors));
-  return result.data;
+const root = fileURLToPath(new URL('..', import.meta.url));
+const HISTORY_FILE = `${root}docs/estimate-history.jsonl`;
+const DEFAULT_OWNER = 'solwation';
+// The model revision is the last commit touching these files (#509).
+const MODEL_FILES = ['src/lib/estimates.ts', 'src/lib/story-points.ts', 'src/lib/statistics-estimates.ts'];
+
+const args = process.argv.slice(2);
+const record = args.includes('--record');
+const unknown = args.filter(arg => arg.startsWith('-') && arg !== '--record');
+if (unknown.length || args.some(arg => !arg.startsWith('-') && !/^[\w.-]+\/[\w.-]+$/.test(arg))) {
+  console.error('Usage: node scripts/audit-estimates.mjs [--record] [owner/repository ...]');
+  process.exit(2);
 }
+
+async function git(...gitArgs) {
+  try { return (await exec('git', gitArgs, { cwd: root })).stdout.trim() || null; } catch { return null; }
+}
+// Repository names are masked in error text, since a failing repository may be private.
+const masked = new Set();
+const mask = text => [...masked].sort((a, b) => b.length - a.length).reduce((value, secret) => value.split(secret).join('<repository>'), text);
+async function graphql(query, variables = {}) {
+  const ghArgs = ['api', 'graphql', '-f', `query=${query}`];
+  for (const [key, value] of Object.entries(variables)) ghArgs.push('-F', `${key}=${value ?? 'null'}`);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { stdout } = await exec('gh', ghArgs, { maxBuffer: 64 * 1024 * 1024 });
+      const result = JSON.parse(stdout);
+      if (result.errors) throw new Error(result.errors.map(error => error.type ?? 'GraphQL error').join(', '));
+      return result.data;
+    } catch (error) {
+      if (attempt >= 3) throw new Error(`GitHub GraphQL request failed: ${mask(String(error.stderr || error.message || error).trim().split('\n')[0]).slice(0, 200)}`);
+      await new Promise(resolve => setTimeout(resolve, 5000 * (attempt + 1)));
+    }
+  }
+}
+
 const eventFields = `pageInfo {hasNextPage endCursor} nodes {
   __typename
   ... on LabeledEvent { createdAt label {name} }
@@ -20,98 +54,128 @@ const eventFields = `pageInfo {hasNextPage endCursor} nodes {
   ... on ClosedEvent { createdAt }
   ... on ReopenedEvent { createdAt }
 }`;
-const events = `timelineItems(first:30, itemTypes:[LABELED_EVENT, UNLABELED_EVENT, CLOSED_EVENT, REOPENED_EVENT]) {${eventFields}}`;
-const query = `query($owner:String!, $name:String!, $cursor:String) { repository(owner:$owner,name:$name) {
+const eventTypes = 'itemTypes:[LABELED_EVENT, UNLABELED_EVENT, CLOSED_EVENT, REOPENED_EVENT]';
+const issuesQuery = `query($owner:String!, $name:String!, $cursor:String) { repository(owner:$owner,name:$name) { isPrivate
  issues(first:50,after:$cursor,orderBy:{field:CREATED_AT,direction:ASC}) { totalCount pageInfo {hasNextPage endCursor} nodes {
- databaseId number title body state createdAt updatedAt closedAt labels(first:100) {nodes {name color} pageInfo {hasNextPage}} ${events}
- } } } rateLimit {remaining} }`;
-const baselineRef = process.env.ESTIMATE_AUDIT_BASELINE_REF;
-const baselineSource = baselineRef ? (await exec('git', ['show', `${baselineRef}:src/lib/story-points.ts`])).stdout : null;
-const baselineUrl = baselineSource ? `data:text/javascript;base64,${Buffer.from(ts.transpileModule(baselineSource, {
-  compilerOptions: {module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},
-}).outputText).toString('base64')}` : null;
-const server = await createServer({server:{middlewareMode:true,hmr:false}, logLevel:'error'});
+ databaseId number title body state createdAt updatedAt closedAt labels(first:100) {nodes {name color} pageInfo {hasNextPage}}
+ subIssues(first:100) {nodes {databaseId} pageInfo {hasNextPage}}
+ timelineItems(first:30, ${eventTypes}) {${eventFields}}
+ } } } rateLimit {remaining resetAt} }`;
+const moreEventsQuery = `query($owner:String!,$name:String!,$number:Int!,$cursor:String) {
+  repository(owner:$owner,name:$name) {issue(number:$number) {timelineItems(first:100,after:$cursor,${eventTypes}) {${eventFields}}}} }`;
+const eventNames = { LabeledEvent: 'labeled', UnlabeledEvent: 'unlabeled', ClosedEvent: 'closed', ReopenedEvent: 'reopened' };
+
+// ESTIMATE_AUDIT_BASELINE_REF: score with the point scorer of another revision, inside the current model.
+const baselineRef = process.env.ESTIMATE_AUDIT_BASELINE_REF || undefined;
+const transpile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const baselineSource = baselineRef ? (await exec('git', ['show', `${baselineRef}:src/lib/story-points.ts`], { cwd: root })).stdout : null;
+const baselinePlugin = baselineSource && {
+  name: 'estimate-audit-baseline-points',
+  enforce: 'pre',
+  resolveId(source) {
+    if (source === 'virtual:baseline-story-points' || source === 'virtual:current-story-points') return `\0${source}`;
+  },
+  load(id) {
+    if (id === '\0virtual:baseline-story-points') return transpile(baselineSource);
+    if (id === '\0virtual:current-story-points') return transpile(readFileSync(`${root}src/lib/story-points.ts`, 'utf8'));
+    if (id.split('?')[0].endsWith('/src/lib/story-points.ts')) {
+      // Everything else (group sums, validation) stays current; only the scorer is the baseline's.
+      return `import * as base from 'virtual:baseline-story-points';
+export * from 'virtual:current-story-points';
+export const approximatePoints = base.approximatePoints;
+export const storyPoints = base.storyPoints ?? (issue => ({ points: base.approximatePoints(issue), source: 'local' }));`;
+    }
+  },
+};
+
+async function repositories() {
+  const named = args.filter(arg => !arg.startsWith('-'));
+  if (named.length) return named;
+  const { stdout } = await exec('gh', ['repo', 'list', DEFAULT_OWNER, '--limit', '1000', '--no-archived', '--json', 'nameWithOwner,hasIssuesEnabled'], { maxBuffer: 16 * 1024 * 1024 });
+  return JSON.parse(stdout).filter(repo => repo.hasIssuesEnabled).map(repo => repo.nameWithOwner).sort();
+}
+
+const server = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false }, logLevel: 'error', plugins: baselinePlugin ? [baselinePlugin] : [] });
+let exitCode = 0;
 try {
-  const {approximatePoints, storyPoints} = baselineUrl ? await import(baselineUrl) : await server.ssrLoadModule('/src/lib/story-points.ts');
-  const {closedWorkStart, isCoordination} = await server.ssrLoadModule('/src/lib/model.ts');
-  const {median} = await server.ssrLoadModule('/src/lib/estimates.ts');
-  const repos = process.argv.slice(2);
-  if (!repos.length) throw new Error('Usage: node scripts/audit-estimates.mjs owner/repository [...]');
-  for (const repository of repos) {
-    const [owner,name] = repository.split('/');
-    let cursor = null, issues = [], rateRemaining;
+  const { closedWorkPeriod } = await server.ssrLoadModule('/src/lib/model.ts');
+  const audit = await server.ssrLoadModule('/src/lib/estimate-audit.ts');
+  const recordedAt = new Date().toISOString();
+  const now = Date.parse(recordedAt);
+  const list = await repositories();
+  for (const repository of list) { masked.add(repository); masked.add(repository.split('/')[1]); }
+  const measured = [];
+  let privateIndex = 0;
+  for (const [index, repository] of list.entries()) {
+    const [owner, name] = repository.split('/');
+    let cursor = null, isPrivate = null, label = `repository ${index + 1}/${list.length}`;
+    const issues = [], childIds = new Map();
     do {
-      const data = await graphql(query, {owner,name,cursor});
-      rateRemaining = data.rateLimit.remaining;
+      const data = await graphql(issuesQuery, { owner, name, cursor });
+      if (!data.repository) throw new Error(`${label}: not readable`);
+      if (isPrivate === null) {
+        isPrivate = data.repository.isPrivate;
+        // Private names never reach the output, not even progress lines.
+        label = isPrivate ? `private repository ${++privateIndex} (${index + 1}/${list.length})` : `${repository} (${index + 1}/${list.length})`;
+      }
       const page = data.repository.issues;
       for (const node of page.nodes) {
         const raw = [...node.timelineItems.nodes];
         let extra = node.timelineItems.pageInfo;
         while (extra.hasNextPage) {
-          const data = await graphql(`query($owner:String!,$name:String!,$number:Int!,$cursor:String) {
-            repository(owner:$owner,name:$name) {issue(number:$number) {
-              timelineItems(first:100,after:$cursor,itemTypes:[LABELED_EVENT,UNLABELED_EVENT,CLOSED_EVENT,REOPENED_EVENT]) {${eventFields}}
-            }} }`, {owner,name,number:node.number,cursor:extra.endCursor});
-          const page = data.repository.issue.timelineItems;
-          raw.push(...page.nodes); extra = page.pageInfo;
+          const more = (await graphql(moreEventsQuery, { owner, name, number: node.number, cursor: extra.endCursor })).repository.issue.timelineItems;
+          raw.push(...more.nodes); extra = more.pageInfo;
         }
-        if (node.labels.pageInfo.hasNextPage) throw new Error('Issue has more than 100 labels; refusing incomplete sizing');
-        const issue = {id:node.databaseId, number:node.number,title:node.title,body:node.body,state:node.state.toLowerCase(),
-          created_at:node.createdAt,updated_at:node.updatedAt,closed_at:node.closedAt,labels:node.labels.nodes,assignees:[]};
-        const eventNames = {LabeledEvent:'labeled',UnlabeledEvent:'unlabeled',ClosedEvent:'closed',ReopenedEvent:'reopened'};
-        const timeline = raw.map((e,index)=>({id:index,event:eventNames[e.__typename],created_at:e.createdAt,label:e.label}));
-        issue.workStartedAt = closedWorkStart(timeline,issue.closed_at);
-        issues.push({issue,timeline});
+        if (node.labels.pageInfo.hasNextPage) throw new Error(`${label}: an issue has more than 100 labels; refusing incomplete sizing`);
+        const issue = { id: node.databaseId, number: node.number, title: node.title, body: node.body, html_url: '',
+          state: node.state.toLowerCase(), created_at: node.createdAt, updated_at: node.updatedAt, closed_at: node.closedAt,
+          labels: node.labels.nodes, assignees: [] };
+        if (issue.closed_at) {
+          const timeline = raw.map((event, id) => ({ id, event: eventNames[event.__typename], created_at: event.createdAt, label: event.label }));
+          const period = closedWorkPeriod(timeline, issue.closed_at);
+          if (period) { issue.workStartedAt = period.start; if (period.waitMs > 0) issue.waitMs = period.waitMs; }
+        }
+        if (node.subIssues.nodes.length) childIds.set(issue.id, node.subIssues.nodes.map(child => child.databaseId));
+        issues.push(issue);
       }
-      process.stderr.write(`${repository}: ${issues.length}/${page.totalCount} issues; GraphQL remaining ${rateRemaining}\n`);
+      process.stderr.write(`${label}: ${issues.length}/${page.totalCount} issues; GraphQL remaining ${data.rateLimit.remaining}\n`);
+      if (data.rateLimit.remaining < 50) {
+        const wait = Math.max(0, Date.parse(data.rateLimit.resetAt) - Date.now()) + 5000;
+        process.stderr.write(`Waiting ${Math.ceil(wait / 60000)} min for the GraphQL rate limit\n`);
+        await new Promise(resolve => setTimeout(resolve, wait));
+      }
       cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-    } while(cursor);
-    const closed = issues.filter(({issue})=>issue.state==='closed' && !isCoordination(issue));
-    const samples = closed.flatMap(({issue,timeline})=>{
-      const startedMs=Date.parse(issue.workStartedAt),closedMs=Date.parse(issue.closed_at);
-      if (!(closedMs>startedMs)) return [];
-      return [{issue,startedMs,closedMs,durationMs:closedMs-startedMs,points:approximatePoints(issue),explicit:storyPoints(issue).source==='label',
-        reopened:timeline.some(e=>e.event==='reopened'),labelRemoved:timeline.some(e=>e.event==='unlabeled' && e.created_at>issue.workStartedAt && e.created_at<issue.closed_at)}];
-    }).sort((a,b)=>a.closedMs-b.closedMs || a.issue.id-b.issue.id);
-    // Forecast at work start using strictly earlier durations, with current sizing content.
-    const variants = {
-      current:s=>s.points,
-      flat:()=>1,
-      compressed:s=>s.explicit?s.points:Math.sqrt(s.points),
-      capped3:s=>s.explicit?s.points:Math.min(3,s.points),
-      capped5:s=>s.explicit?s.points:Math.min(5,s.points),
-      gentle:s=>s.explicit?s.points:({1:1,2:2,3:2,5:3,8:3,13:5}[s.points]),
-      compact:s=>s.explicit?s.points:({1:1,2:1,3:2,5:2,8:3,13:5}[s.points]),
-      recent10:s=>s.points,
-      recent10Cap3:s=>s.explicit?s.points:Math.min(3,s.points),
-      untrimmed:s=>s.points,
-      cap3Untrimmed:s=>s.explicit?s.points:Math.min(3,s.points),
-    };
-    const rows = [];
-    for (const target of samples) {
-      const history = samples.filter(s=>s.closedMs<target.startedMs && s.closedMs>=target.startedMs-30*86400000).slice(-30);
-      const predictions = {};
-      for (const [variant,size] of Object.entries(variants)) {
-        const rates=(variant.startsWith("recent10")?history.slice(-10):history).map(s=>s.durationMs/size(s)),center=median(rates);
-        const retained = variant.toLowerCase().includes("untrimmed") ? rates : rates.filter(r=>r<=center*4);
-        if(retained.length>=3) predictions[variant]=median(retained)*size(target);
-      }
-      if (Object.keys(predictions).length!==Object.keys(variants).length) continue;
-      const numeric={actual:target.durationMs,points:target.points,explicit:target.explicit};
-      for(const [key,value] of Object.entries(predictions))numeric[key]=value;
-      rows.push(numeric);
-    }
-    const score = subset => Object.fromEntries(Object.keys(variants).map(key=>[key,{
-      medianFactor:subset.length?Number(Math.exp(median(subset.map(r=>Math.abs(Math.log(r.actual/r[key]))))).toFixed(3)):null,
-      within2Count:subset.filter(r=>r.actual/r[key]>=.5&&r.actual/r[key]<=2).length,
-      within2:subset.length?Number((subset.filter(r=>r.actual/r[key]>=.5&&r.actual/r[key]<=2).length/subset.length*100).toFixed(1)):null,
-      medianBiasPercent:subset.length?Number(((median(subset.map(r=>r.actual/r[key]))-1)*100).toFixed(1)):null,
-    }]));
-    const split=Math.floor(rows.length*.7);
-    console.log(JSON.stringify({repository,baselineRef:baselineRef ?? 'working-tree',total:issues.length,closed:closed.length,knownStart:samples.length,explicit:samples.filter(s=>s.explicit).length,
-      reopened:samples.filter(s=>s.reopened).length,labelRemovedBeforeClose:samples.filter(s=>s.labelRemoved).length,
-      points:[1,2,3,5,8,13].map(points=>{const s=samples.filter(s=>s.points===points);return {points,count:s.length,medianMinutes:median(s.map(s=>s.durationMs/60000))};}),
-      evaluated:rows.length,development:score(rows.slice(0,split)),holdoutCount:rows.length-split,holdout:score(rows.slice(split))}));
-    // Aggregated numeric observations only: no titles, bodies, issue IDs or event snapshots.
+    } while (cursor);
+    // Sub-issues in other repositories are not read; a parent groups its same-repository sub-issues.
+    const byId = new Map(issues.map(issue => [issue.id, issue]));
+    const children = new Map([...childIds].map(([id, ids]) => [id, ids.flatMap(child => byId.has(child) ? [byId.get(child)] : [])]).filter(([, kids]) => kids.length));
+    const replay = audit.replayRepository(issues, { children, now });
+    process.stderr.write(`${label}: ${replay.observations.length} forecasts evaluated\n`);
+    measured.push({ name: repository, private: isPrivate, replay });
   }
+  const commit = await git('rev-parse', 'HEAD');
+  const mainRef = (await git('rev-parse', '--verify', '--quiet', 'origin/main')) ? 'origin/main' : 'main';
+  const dirty = await git('status', '--porcelain', '--', ...MODEL_FILES);
+  const result = audit.buildRecord(measured, {
+    recordedAt,
+    mainCommit: await git('merge-base', 'HEAD', mainRef),
+    commit,
+    modelRevision: await git('log', '-1', '--format=%H', '--', ...MODEL_FILES),
+    ...(dirty ? { modelDirty: true } : {}),
+    ...(baselineRef ? { baselineRef } : {}),
+  });
+  const previous = existsSync(HISTORY_FILE) ? audit.lastRecord(readFileSync(HISTORY_FILE, 'utf8')) : null;
+  console.log(audit.formatRecord(result));
+  console.log('');
+  console.log(audit.formatComparison(previous, result));
+  if (record) {
+    appendFileSync(HISTORY_FILE, `${JSON.stringify(result)}\n`);
+    console.log(`\nAppended to docs/estimate-history.jsonl`);
+  } else {
+    console.log(`\n${JSON.stringify(result)}`);
+  }
+} catch (error) {
+  console.error(mask(String(error?.message ?? error)));
+  exitCode = 1;
 } finally { await server.close(); }
+process.exitCode = exitCode;
