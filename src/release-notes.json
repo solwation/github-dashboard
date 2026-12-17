@@ -99,6 +99,15 @@
           509,
           510
         ]
+      },
+      {
+        "text": {
+          "sv": "Tavlans tidsestimat bygger nu konsekvent på de senaste 30 dagarnas stängningar, så ett estimat försvinner inte längre plötsligt vid nästa synk.",
+          "en": "Board time estimates now consistently use the last 30 days of closures, so an estimate no longer vanishes suddenly at the next sync."
+        },
+        "issues": [
+          519
+        ]
       }
     ]
   },

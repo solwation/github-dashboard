@@ -1,17 +1,10 @@
 {
-  "baseCommit": "ab13fb9e513cef4f5418cdf474bc54b8f1571637",
+  "baseCommit": "b516e4d3f141434357b8d0596f7ae50f730274b9",
   "summary": {
-    "sv": "Träffsäkrare tidsestimat, tavlan syns direkt på telefon, svenska kolumnrubriker och tydligare tider i listrader.",
-    "en": "More accurate time estimates, the board shows right away on phones, Swedish column titles and clearer list row times."
+    "sv": "Tavlans tidsestimat bygger konsekvent på de senaste 30 dagarna och försvinner inte plötsligt vid synk.",
+    "en": "Board time estimates consistently use the last 30 days and no longer vanish suddenly at sync."
   },
   "issues": [
-    509,
-    510,
-    513,
-    514,
-    515,
-    516,
-    517,
-    518
+    519
   ]
 }
