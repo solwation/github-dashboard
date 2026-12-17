@@ -25,7 +25,7 @@ export type TimeoutBases = Map<string, number | null>;
 export type TimeoutSizes = (repo: string, issue: Issue, now: number) => number;
 const ownSize: TimeoutSizes = (_repo, issue) => approximatePoints(issue);
 export function timeoutBases(lanes: Lane[], rules: Record<string, Rules>, now: number): TimeoutBases {
-  return new Map(lanes.map(lane => [lane.repo.full_name, repositoryEstimate(lane.issues, now, { rules: rules[lane.repo.full_name] }).basis.msPerPoint]));
+  return new Map(lanes.map(lane => [lane.repo.full_name, repositoryEstimate(lane.issues, now, { rules: rules[lane.repo.full_name], adaptiveWindow: false }).basis.msPerPoint]));
 }
 function thresholdFor(issue: Issue, rate: number | null | undefined, settings: TimeoutSettings, now: number, rules: Rules = {}, points?: number) {
   const estimate = issueEstimate(issue, rate, now, true, rules, points);
@@ -52,7 +52,7 @@ export function nextTimeout(lanes: Lane[], rules: Record<string, Rules>, setting
   if (!settings.timeoutEnabled) return null;
   let next = Infinity;
   for (const lane of lanes) {
-    const expiry = nextHistoryExpiry(lane.issues, now, { rules: rules[lane.repo.full_name] });
+    const expiry = nextHistoryExpiry(lane.issues, now, { rules: rules[lane.repo.full_name], adaptiveWindow: false });
     if (expiry !== null) next = Math.min(next, expiry);
     for (const issue of lane.issues) {
       const laneRules = rules[lane.repo.full_name];

@@ -13,7 +13,7 @@ const now = useNow(at => {
   if (current.remainingMs === null) return Infinity;
   const countdown = current.counting ? ((current.remainingMs - 30000) % 60000 + 60000) % 60000 || 60000 : Infinity;
   const expiry = Math.min(...props.groups.map(group => {
-    const next = nextHistoryExpiry(group.issues, at, { rules: group.rules });
+    const next = nextHistoryExpiry(group.issues, at, { rules: group.rules, adaptiveWindow: false });
     return next === null ? Infinity : next - at;
   }));
   return Math.min(countdown, expiry, current.nextStartMs - at, 86400000);

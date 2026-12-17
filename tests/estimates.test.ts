@@ -207,6 +207,18 @@ describe("recent point-calibrated forecasts", () => {
     const ancient = [done(hour, 95 * day), done(hour, 100 * day), done(hour, 110 * day)];
     expect(repositoryEstimate([...ancient, issue("backlog")], now).basis.msPerPoint).toBeNull();
   });
+  it("wakes when a closure leaves the 90-day fallback while the 30-day window still has closures (#519)", () => {
+    const sparse = [done(hour, 10 * day), done(hour, 20 * day), done(hour, 89 * day)];
+    const fallbackExpiry = now - 89 * day + 90 * day + 1;
+    expect(repositoryEstimate([...sparse, issue("backlog")], fallbackExpiry - 1).backlog).not.toBeNull();
+    expect(repositoryEstimate([...sparse, issue("backlog")], fallbackExpiry).backlog).toBeNull();
+    expect(nextHistoryExpiry(sparse, now)).toBe(fallbackExpiry);
+    // Without the fallback only the 30-day closures matter.
+    expect(nextHistoryExpiry(sparse, now, { adaptiveWindow: false })).toBe(now - 20 * day + 30 * day + 1);
+    expect(nextHistoryExpiry(sparse, now, { windowDays: 30 })).toBe(now - 20 * day + 30 * day + 1);
+    // Only fallback closures left: the earliest 90-day expiry.
+    expect(nextHistoryExpiry([done(hour, 40 * day), done(hour, 50 * day)], now)).toBe(now - 50 * day + 90 * day + 1);
+  });
   it("filters extreme short durations and lower anomalies in calibrationSamples (#447)", () => {
     const sized = (points: number) => ({ name: `points: ${points}`, color: "000000" });
     const samples = [

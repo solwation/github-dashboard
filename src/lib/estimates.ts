@@ -147,7 +147,11 @@ export interface EstimateOptions {
   external?: ReadonlySet<number>;
   windowDays?: number;
   sampleLimit?: number;
-  /** Whether to adaptively fall back to a wider historical window (up to MAX_ESTIMATE_WINDOW_DAYS) when recent closures are sparse (#447). */
+  /**
+   * Whether to adaptively fall back to a wider historical window (up to MAX_ESTIMATE_WINDOW_DAYS) when recent closures are sparse (#447).
+   * Only for complete closing history such as Statistics: board lanes load closures from the last 30 days
+   * only, so there the fallback would merely keep aged closures until the next sync drops them (#519).
+   */
   adaptiveWindow?: boolean;
 }
 
@@ -174,20 +178,17 @@ export function historySamples(
   return samples.sort((a, b) => b.closedMs - a.closedMs || b.issue.id - a.issue.id).slice(0, sampleLimit);
 }
 
-/** First millisecond after a currently included closure leaves the inclusive rolling window. */
+/**
+ * First millisecond after a currently included closure leaves the inclusive rolling window. With the
+ * adaptive window (#447) a closure leaving the 90-day fallback can also change the estimate, even
+ * while the 30-day window still holds closures, so both windows are considered (#519).
+ */
 export function nextHistoryExpiry(issues: Issue[], now: number, options: EstimateOptions = {}): number | null {
-  const windowDays = options.windowDays ?? ESTIMATE_WINDOW_DAYS;
-  const samples = historySamples(issues, now, options);
-  if (samples.length) {
-    return Math.min(...samples.map(sample => sample.closedMs + windowDays * DAY_MS + 1));
-  }
-  if (options.windowDays === undefined && options.adaptiveWindow !== false) {
-    const wider = historySamples(issues, now, { ...options, windowDays: MAX_ESTIMATE_WINDOW_DAYS });
-    if (wider.length) {
-      return Math.min(...wider.map(sample => sample.closedMs + MAX_ESTIMATE_WINDOW_DAYS * DAY_MS + 1));
-    }
-  }
-  return null;
+  const expiries = (windowDays: number) => historySamples(issues, now, { ...options, windowDays })
+    .map(sample => sample.closedMs + windowDays * DAY_MS + 1);
+  const next = [...expiries(options.windowDays ?? ESTIMATE_WINDOW_DAYS),
+    ...(options.windowDays === undefined && options.adaptiveWindow !== false ? expiries(MAX_ESTIMATE_WINDOW_DAYS) : [])];
+  return next.length ? Math.min(...next) : null;
 }
 
 export function median(values: number[]): number | null {

@@ -173,12 +173,9 @@ test("individual tooltip loses its duration when history expires without new dat
   await expect(page.locator(".issue-card").filter({ hasText: "Timing 5" }).locator(".issue-time-remaining")).toBeVisible();
   await expect(page.locator(".board-toolbar")).toHaveAttribute("data-busy", "false");
   await page.route(url => url.hostname === "api.github.com" && url.pathname.endsWith("/issues"), route => route.abort());
-  // Sparse history leaves the 30-day window but the adaptive 90-day fallback (#447) keeps the estimate...
+  // The board loads only 30 days of closed issues, so its estimates have no 90-day fallback (#519):
+  // the history expires at the 30-day boundary, as a fresh load would show.
   await page.clock.fastForward(2000);
-  await expect(point).toHaveAttribute("title", /Uppskattad tid: ≈ 30 min/);
-  // ...until the closures leave that wider window too (the board only loads 30 days of closed issues).
-  // The board clock ticks at most daily and fastForward fires a due timer once, with the clock at the timer's time, so jump in steps (the fake clock rejects jumps over 2^31 ms).
-  for (let jump = 0; jump < 4; jump++) await page.clock.fastForward(16 * day);
   await expect(point).not.toHaveAttribute("title", /Uppskattad tid:/);
   await expect(point).toHaveText("≈ 1 SP");
   await expect(page.locator(".issue-time-remaining")).toHaveCount(0);

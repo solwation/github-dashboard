@@ -41,7 +41,7 @@ export function useSubIssueWork(groups: () => readonly Group[]) {
     return groups().flatMap(group => {
       const candidates = group.issues.filter(issue => !issue.pull_request && issue.state === "open" &&
         (issue.sub_issues_summary?.total ?? 0) > 0 && column(issue, group.rules ?? {}) !== "closed");
-      if (!candidates.length || repositoryEstimate(group.issues, now, { rules: group.rules }).basis.msPerPoint === null) return [];
+      if (!candidates.length || repositoryEstimate(group.issues, now, { rules: group.rules, adaptiveWindow: false }).basis.msPerPoint === null) return [];
       return candidates.flatMap(issue => {
         const repository = issueRepository(issue);
         return repository ? [{ repository, issue, key: `${repository.toLowerCase()}:${issue.id}:${issue.updated_at}:${relations.revision(repository)}` }] : [];

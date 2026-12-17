@@ -21,12 +21,12 @@ const issueEstimatesKey: InjectionKey<ComputedRef<Map<string, EstimateBasis>>> =
  */
 export function provideIssueEstimates(groups: () => Map<string, Group[]>, combined: () => boolean = () => false) {
   const now = useNow(at => Math.min(86400000, ...[...groups().values()].flatMap(entries => entries.map(group => {
-    const expiry = nextHistoryExpiry(group.issues, at, { rules: group.rules, sampleLimit: MAX_HISTORY_SAMPLES + 1 });
+    const expiry = nextHistoryExpiry(group.issues, at, { rules: group.rules, sampleLimit: MAX_HISTORY_SAMPLES + 1, adaptiveWindow: false });
     return expiry === null ? Infinity : expiry - at;
   }))), { board: true });
   const bases = computed(() => new Map([...groups()].flatMap(([repository, entries]) => {
     const group = entries[0];
-    return group ? [[repository, repositoryEstimate(group.issues, now.value, { rules: group.rules }).basis] as const] : [];
+    return group ? [[repository, repositoryEstimate(group.issues, now.value, { rules: group.rules, adaptiveWindow: false }).basis] as const] : [];
   })));
   provide(issueEstimatesKey, bases);
   // Sub-issues the column/overview badges already loaded, plus each repository's open estimated

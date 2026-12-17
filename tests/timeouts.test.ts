@@ -21,6 +21,14 @@ describe('timeouts follow actual continuous work periods', () => {
     expect(nextTimeout([work], {}, settings, first!)).toBe(Date.parse(later) + 30 * 60000 + 1);
     expect(nextTimeout([work], {}, settings, Date.parse(later) + 31 * 60000)).toBe(Date.parse(history()[0]!.closed_at!) + 30 * 86400000 + 1);
   });
+  it('stops timing against board history that has left the 30-day window, like a fresh load would (#519)', () => {
+    const lastClosure = Date.parse(history()[0]!.closed_at!);
+    const expired = lastClosure + 30 * 86400000 + 1;
+    // Lanes hold only closures from the last 30 days, so the 90-day fallback must not revive aged ones.
+    expect(makeTracker().scan([lane()], {}, settings, expired - 1).active.map(entry => entry.issue.id)).toEqual([1]);
+    expect(makeTracker().scan([lane()], {}, settings, expired).active).toHaveLength(0);
+    expect(nextTimeout([lane()], {}, settings, expired)).toBeNull();
+  });
   it('requires a strict threshold crossing and known reliable start, never issue creation', () => {
     const tracker = makeTracker();
     expect(tracker.scan([lane()], {}, settings, Date.parse(start) + 30 * 60000).active).toHaveLength(0);

@@ -22,7 +22,7 @@ const children = useSubIssueWork(() => props.groups);
 const external = computed(() => props.groups.length > 1 ? otherRepositoryMembers(props.groups) : []);
 
 function estimateAt(at: number) {
-  const repositories = props.groups.map((group, index) => repositoryEstimate(group.issues, at, { rules: group.rules, children: children.value, external: external.value[index] }));
+  const repositories = props.groups.map((group, index) => repositoryEstimate(group.issues, at, { rules: group.rules, children: children.value, external: external.value[index], adaptiveWindow: false }));
   // Count and points describe sub-issue groups; when that differs from the cards in the column, say so.
   // Each group counts its group size (#472).
   const size = addStoryPoints(props.groups.flatMap((group, index) => repositories[index]?.basis.msPerPoint == null ? []
@@ -30,7 +30,7 @@ function estimateAt(at: number) {
       .filter(entry => props.column === "progress" ? entry.inProgress : !entry.inProgress).map(entry => entry.size)));
   const grouped = () => {
     if (!children.value.size) return false;
-    const plain = props.groups.map(group => repositoryEstimate(group.issues, at, { rules: group.rules }));
+    const plain = props.groups.map(group => repositoryEstimate(group.issues, at, { rules: group.rules, adaptiveWindow: false }));
     const pick = (list: typeof repositories) => props.groups.length === 1
       ? (props.column === "progress" ? list[0]?.progress : list[0]?.backlog)
       : (props.column === "progress" ? combinedEstimate(list)?.progress : combinedEstimate(list)?.backlog);
@@ -73,7 +73,7 @@ const now = useNow((at) => {
   if (!current) return Infinity;
   const countdown = current.counting ? ((current.value.remainingMs - MINUTE / 2) % MINUTE + MINUTE) % MINUTE || MINUTE : Infinity;
   const expiry = Math.min(...props.groups.flatMap(group => {
-    const next = nextHistoryExpiry(group.issues, at, { rules: group.rules });
+    const next = nextHistoryExpiry(group.issues, at, { rules: group.rules, adaptiveWindow: false });
     return next === null ? [] : [next - at];
   }));
   // A 30-day expiry exceeds the browser timeout limit; a daily wake is safe and bounded.
