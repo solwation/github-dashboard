@@ -82,8 +82,10 @@ way); `vitest.config.ts` excludes both so targeted runs never collect another ch
 tests. Under WSL with the checkout on a Windows drive (`/mnt/*`), use `~/gd-wt/` on ext4
 instead. Runtime-managed worktrees stay where the platform puts them. The session
 review and conductor startup prune with
-`.orchestra/shared/scripts/prune-worktrees.sh workingtree .claude/worktrees` (dry run
-first, then `--apply --archive ~/gd-wt/.archive`, outside any checkout).
+`.orchestra/shared/scripts/prune-worktrees.sh workingtree .claude/worktrees ~/gd-wt`
+(include `~/gd-wt` when it exists; the script classifies only git checkouts, so
+`.archive` and evidence folders there are left alone). Dry run first, then
+`--apply --archive ~/gd-wt/.archive`, outside any checkout.
 
 ## Publishing and delivery
 
