@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-20",
+    "summary": {
+      "sv": "Issue workflow-guiden visar var en agent kan sluta läsa.",
+      "en": "The Issue workflow guide shows where an agent can stop reading."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Issue workflow-guiden har en markör efter avsnittet om användarfrågor: agenter som använder de vanliga etiketterna kan sluta läsa där och spara hälften av läsningen.",
+          "en": "The Issue workflow guide has a marker after the user questions section: agents that use the canonical labels can stop reading there and skip about half of it."
+        },
+        "issues": [
+          524
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-17",
     "summary": {
       "sv": "Trasiga bildträffar är borta, tider i listrader visas hela och simbanornas antal har tydliga etiketter.",
