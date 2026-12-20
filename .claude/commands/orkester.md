@@ -5,7 +5,6 @@ argument-hint: "[scope or issue numbers]"
 
 Requested scope: $ARGUMENTS
 
-Run [.agents/skills/orkester/SKILL.md](../../.agents/skills/orkester/SKILL.md), following
-[AI.md](../../AI.md) and [.orchestra/project.md](../../.orchestra/project.md).
-That adapter loads the versioned shared core and Issueflow instructions.
-Preserve this project's capacity, ownership, publication gates and final-review/watch rules.
+Read [AI.md](../../AI.md) and [.orchestra/project.md](../../.orchestra/project.md), then
+the core through the [read map](../../.orchestra/shared/ORCHESTRA.md#read-map). Pass the
+requested scope on to the conductor; for an empty scope follow the project policy.

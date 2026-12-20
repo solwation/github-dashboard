@@ -10,23 +10,14 @@ This file applies to all work in this repository, regardless of which AI tool pe
 - Use `priority: medium` for useful features, workflow improvements and limited bugs with a reasonable workaround. If the impact is unclear, make a provisional medium assessment and briefly state what is uncertain rather than inventing severity or blocking issue creation on routine clarification.
 - Use `priority: low` for minor cosmetic defects, optional polish and small documentation improvements without meaningful functional impact. Assess actual impact even for documentation: incorrect instructions that cause data loss or block setup may warrant higher priority.
 - Include a short priority rationale in each new issue's body, describing the impact or urgency behind the chosen label. Before creating the issue, check that the rationale and the single priority label agree.
-- Follow [the canonical Issue workflow instructions](public/ISSUEFLOW.md) and the
-  shared [authority procedure](.orchestra/shared/ISSUE-WORKFLOW.md) for labels/status.
-  Add `in-progress` immediately before actual work. A finished handoff awaiting integration
-  replaces `in-progress` with `integration-ready` and keeps its owner label; integration,
-  or a correction, sets `in-progress` again. Remove all recognized work labels, including
-  `integration-ready`, when paused, handed back, closed or
-  reopened. Owner labels are separate from work status and priority. Share one resolved
-  guide per session.
-  When the first sub-issue starts, also mark its parent `in-progress`, and keep the parent's
-  label only while a sub-issue is in progress or `integration-ready`, or the parent itself
-  is being worked on (see the guide's
-  [parent issues and sub-issues](public/ISSUEFLOW.md#parent-issues-and-sub-issues)).
-- Orchestration capacity, active-claim accounting, file ownership and handoff rules are
-  defined once in [.orchestra/project.md](.orchestra/project.md#capacity-ownership-and-progress).
-  Preserve its measured capacity (including conductor work), fresh queue checks before
-  assignment/resume/integration, and its integration-wait rule: `integration-ready`
-  consumes no active slot and is not a work queue for other workers.
+- Follow [the canonical Issue workflow instructions](public/ISSUEFLOW.md) (resolved under the
+  shared [authority procedure](.orchestra/shared/ISSUE-WORKFLOW.md)) for work labels,
+  `integration-ready` handoffs, owner labels, reopening and
+  [parent issues and sub-issues](public/ISSUEFLOW.md#parent-issues-and-sub-issues). Add
+  `in-progress` immediately before actual work and remove all recognized work labels when
+  paused, handed back, closed or reopened.
+- Orchestrated work (capacity, claims, file ownership, handoffs, queue checks) follows
+  [.orchestra/project.md](.orchestra/project.md#capacity-ownership-and-progress).
 - When scope expands, create or update the relevant issues. Keep unfinished work tracked and explain any actual blocker on its issue.
 - Questions for the user follow the guide's [user questions](public/ISSUEFLOW.md#user-questions) rule: they never pause unattended work, and a genuine user decision goes on the issue with the `user question` label. In this project `user question` does not block publication; reserve `blocked` for real technical blockers, because it stops the Action gate.
 
@@ -62,28 +53,17 @@ This file applies to all work in this repository, regardless of which AI tool pe
 
 ## /orkester
 
-Use [.orchestra/project.md](.orchestra/project.md), which loads the versioned,
-model-independent [shared core](.orchestra/shared/ORCHESTRA.md) and queue coordination.
-The existing [skill](.agents/skills/orkester/SKILL.md) and
-[slash command](.claude/commands/orkester.md) are thin adapters; other file-reading
-agents use the same files directly.
-The user has given standing approval (2026-10-28, #356) to automatically adopt newly
-detected stable versions of the official shared orchestra. Follow the reviewed subtree
-update procedure in [.orchestra/project.md](.orchestra/project.md#upstream-update-discovery),
-retain project overrides, track the upgrade in an issue and run the required checks; do
-not ask for approval again or label routine upgrades `user question`.
+`/orkester`, `$orkester` or an explicit orchestration request starts the workflow in
+[.orchestra/project.md](.orchestra/project.md), which loads the versioned
+[shared core](.orchestra/shared/ORCHESTRA.md); the [skill](.agents/skills/orkester/SKILL.md)
+and [slash command](.claude/commands/orkester.md) are thin adapters, and other agents
+read the same files directly. Ordinary change requests also create/reuse issues and start
+or resume scoped work under the shared
+[chat intake](.orchestra/shared/ORCHESTRA.md#turn-chat-requests-into-work), even after the
+idle watch ends, unless explicitly deferred; reuse an active conductor, and add no
+whole-backlog run or timer for a scoped request.
 
-`/orkester`, `$orkester` or an explicit orchestration request starts the workflow.
-Ordinary change requests also create/reuse issues and start or resume scoped work
-under the shared [chat intake](.orchestra/shared/ORCHESTRA.md#turn-chat-requests-into-work),
-even after the idle watch ends. Respect explicit deferral and reuse the active
-conductor. A scoped request enables no whole-backlog run or timer; merely reading
-these files starts no work. Requested instruction changes are scoped work too.
-
-The user authorizes parallel subagents when useful. The local policy retains measured
-capacity including conductor work, one issue per worker, isolated ownership, fresh queue
-checks, question routing, Actions-only publication, final review and the 60-minute watch
-with minute polling. Shared planning and verification avoid needless splitting or repeated
-tests while preserving these project requirements. Instruction-only maintenance is a
-[technical change](#implementation-and-git): it neither follows its Action run nor invents
-app release notes, and never bypasses the publication gate.
+The user authorizes parallel subagents when useful, and has given standing approval
+(2026-10-28, #356) to automatically adopt newly detected stable versions of the official
+shared orchestra under the [update procedure](.orchestra/project.md#upstream-update-discovery),
+without asking again or labelling routine upgrades `user question`.
