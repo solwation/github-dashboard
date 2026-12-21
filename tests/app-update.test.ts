@@ -162,6 +162,32 @@ describe("app version updates", () => {
     app.serviceWorker.dispatchEvent(new Event("controllerchange"));
     expect(app.reload).toHaveBeenCalledTimes(1);
   });
+  it.each(["cancelled", "blocked"])("allows a manual retry if the reload was %s", async (failure) => {
+    vi.useFakeTimers();
+    const app = setup();
+    await app.check();
+    app.registration.waiting = null;
+    app.worker.state = "activated";
+    app.serviceWorker.controller = app.worker;
+    if (failure === "blocked") app.reload.mockImplementationOnce(() => { throw new Error("blocked"); });
+    app.reloadNow();
+    if (failure === "cancelled") {
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(app.applying.value).toBe(true);
+      app.reloadNow();
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(app.applying.value).toBe(false);
+    expect(app.error.value).toContain("ladda om");
+    app.events.dispatchEvent(new Event("focus"));
+    app.serviceWorker.dispatchEvent(new Event("controllerchange"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(app.reload).toHaveBeenCalledOnce();
+    expect(app.counting.value).toBe(false);
+    app.reloadNow();
+    expect(app.error.value).toBe("");
+    expect(app.reload).toHaveBeenCalledTimes(2);
+  });
   it("gives this tab a countdown when another tab activates an update", async () => {
     vi.useFakeTimers();
     const app = setup();
@@ -371,6 +397,7 @@ describe("app version updates", () => {
     replacement.state = "activated";
     replacement.dispatchEvent(new Event("statechange"));
     expect(app.reload).toHaveBeenCalledOnce();
+    app.stop(); // Simulate leaving the page on successful navigation.
     await vi.advanceTimersByTimeAsync(60_000);
     expect(app.error.value).toBe("");
   });
@@ -400,6 +427,11 @@ describe("app version updates", () => {
     expect(app.reload).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1000);
     expect(app.reload).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(10_000);
+    app.reloadNow();
+    expect(app.worker.postMessage).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.reload).toHaveBeenCalledTimes(2);
   });
   it("activates an installing worker when it reaches installed state upon reloadNow", async () => {
     vi.useFakeTimers();
@@ -451,6 +483,35 @@ describe("app version updates", () => {
     app.registration.update.mockImplementationOnce(async () => { app.registration.waiting = replacement; });
     app.reloadNow();
     await vi.advanceTimersByTimeAsync(0);
+    expect(replacement.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    app.serviceWorker.controller = replacement;
+    replacement.state = "activated";
+    app.serviceWorker.dispatchEvent(new Event("controllerchange"));
+    expect(app.reload).toHaveBeenCalledOnce();
+  });
+  it.each(["getRegistration", "update"])("recovers a stale offer when %s stalls", async (step) => {
+    vi.useFakeTimers();
+    const app = setup();
+    await app.check();
+    app.worker.state = "redundant";
+    app.registration.waiting = null;
+    const stalled = step === "update" ? app.registration.update : app.serviceWorker.getRegistration;
+    let reject!: (reason: Error) => void;
+    stalled.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+    app.reloadNow();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(app.applying.value).toBe(false);
+    expect(app.checking.value).toBe(false);
+    expect(app.error.value).toContain("Försök igen");
+    expect(app.reload).not.toHaveBeenCalled();
+    const replacement = new Worker();
+    app.registration.update.mockImplementationOnce(async () => { app.registration.waiting = replacement; });
+    app.reloadNow();
+    await vi.advanceTimersByTimeAsync(0);
+    reject(new Error("late failure"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.applying.value).toBe(true);
+    expect(app.error.value).toBe("");
     expect(replacement.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
     app.serviceWorker.controller = replacement;
     replacement.state = "activated";

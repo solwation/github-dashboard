@@ -1,10 +1,10 @@
 {
-  "baseCommit": "ff6ddc15aa44b574f28374895788d71e3a71779e",
+  "baseCommit": "10ce728909d1c01a98a519066fc8d5546c2aab55",
   "summary": {
-    "sv": "En indikator visar när bilder i ärenden och kommentarer laddas.",
-    "en": "You can now see when images are loading in issues and comments."
+    "sv": "Om versionskontrollen fastnar eller omladdningen avbryts blir knapparna i uppdateringsrutan aktiva igen.",
+    "en": "If the version check stalls or a reload is cancelled, the buttons in the update prompt become available again."
   },
   "issues": [
-    527
+    529
   ]
 }

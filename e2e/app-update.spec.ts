@@ -346,3 +346,33 @@ test("the prompt summarizes notes published with the new version and Read more o
     notesFixture = null;
   }
 });
+
+test("a cancelled update reload lets the user retry without clearing the cache (#529)", async ({ page }) => {
+  version = 0;
+  failCleanup = failInstall = false;
+  await page.goto(base);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await expectBuild(page, commits[0]!);
+  version = 1;
+  await discover(page);
+  const prompt = page.locator(".version-update");
+  await expect(prompt).toBeVisible();
+
+  // Cancel the first reload in Chromium, keeping the old document and the new worker.
+  await page.evaluate(() => {
+    const { navigation } = window as Window & { navigation: EventTarget };
+    navigation.addEventListener("navigate", event => {
+      if ("navigationType" in event && event.navigationType === "reload") event.preventDefault();
+    }, { once: true });
+  });
+  await prompt.locator(".primary").click();
+  await expect(prompt.locator(".primary")).toBeDisabled();
+  await expect(prompt).toContainText("Det gick inte att ladda om sidan. Försök igen.");
+  await expect(prompt.locator(".primary")).toBeEnabled();
+  await expect(prompt.getByRole("button", { name: "Inte nu" })).toBeEnabled();
+  await expectBuild(page, commits[0]!);
+  await prompt.locator(".primary").click();
+  await expectBuild(page, commits[1]!);
+  await expect(prompt).toHaveCount(0);
+});
