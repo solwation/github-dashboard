@@ -182,8 +182,8 @@ limit, unreadable repository) appends nothing and is retried at the next review.
 
 ## Shared version and maintenance
 
-Imported as `.orchestra/shared` with Git subtree `--squash`: **v0.19.0**,
-commit **f66d7aaea59284cd6eb3d89c7a67abb9bd728b65** from
+Imported as `.orchestra/shared` with Git subtree `--squash`: **v0.19.1**,
+commit **6ad5922639953a8630373bf80a0f911c2f7c3784** from
 [dirigenten-och-orkestern](https://github.com/solwation/dirigenten-och-orkestern),
 under its [installation/update guide](shared/INSTALL.md) and
 [contribution guide](shared/CONTRIBUTING.md). Keep project policy outside the subtree,
