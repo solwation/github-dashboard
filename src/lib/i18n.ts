@@ -508,6 +508,7 @@ export const english: Record<string, string> = {
     "A new version of Issueflow is available.",
   "Uppdaterar automatiskt om {seconds} sekunder.":
     "Updating automatically in {seconds} seconds.",
+  "Det gick inte att ladda om sidan. Försök igen.": "Could not reload the page. Try again.",
   "Uppdateringen kunde inte aktiveras. Försök igen.":
     "The update could not be activated. Try again.",
   "Du är offline. Uppdateringen fortsätter när anslutningen är tillbaka.":

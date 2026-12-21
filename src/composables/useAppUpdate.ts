@@ -34,6 +34,7 @@ interface UpdateEnvironment {
 }
 export const UPDATE_DEFERRAL_KEY = "issueflow-update-deferred";
 const COUNTDOWN_SECONDS = 10;
+const RELOAD_ERROR = "Det gick inte att ladda om sidan. Försök igen.";
 /** Start of the next calendar day in the runtime's local time zone (DST-safe). */
 export function nextLocalMidnight(now: number): number {
   const date = new Date(now);
@@ -80,6 +81,8 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
   let deferredUntil: number | null = null;
   let installWhenOnline = false;
   let activationTimeout: ReturnType<typeof setTimeout> | undefined;
+  let reloadTimeout: ReturnType<typeof setTimeout> | undefined;
+  let checkTimeout: ReturnType<typeof setTimeout> | undefined;
   let claimFallbackTimer: ReturnType<typeof setTimeout> | undefined;
   let tickTimer: ReturnType<typeof setInterval> | undefined;
   let checkTimer: ReturnType<typeof setInterval> | undefined;
@@ -144,7 +147,7 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     clearTimeout(activationTimeout);
     activationTimeout = setTimeout(() => {
       maybeFinish();
-      if (!reloading) {
+      if (activationRequested && !reloading) {
         if (newWorkerActivated()) {
           finish();
         } else {
@@ -282,12 +285,25 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
   function finish() {
     if (!active || reloading) return;
     reloading = true;
+    activationRequested = false;
+    state.applying = true;
+    state.error = "";
     // Installed: an old "Not now" must not suppress the prompt for a later version.
     deferredUntil = null;
     clearStoredDeferral();
     clearTimeout(activationTimeout);
+    if (activationTarget) claimRequested.delete(activationTarget);
     clearActivationTarget();
-    environment.reload();
+    // A cancelled navigation leaves this page alive without a failure event.
+    reloadTimeout = setTimeout(reloadFailed, 10_000);
+    try { environment.reload(); }
+    catch { reloadFailed(); }
+  }
+  function reloadFailed() {
+    clearTimeout(reloadTimeout);
+    reloading = false;
+    state.applying = false;
+    state.error = RELOAD_ERROR;
   }
   function activationFailed() {
     clearTimeout(activationTimeout);
@@ -328,12 +344,13 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     if (activationTarget) {
       claimRequested.delete(activationTarget);
       skipWaitingRequested.delete(activationTarget);
+      clearActivationTarget();
     }
     // Another tab may already have activated the latest worker.
     const candidate = activationCandidate();
     if (candidate) activate(candidate);
     else void check().then(() => {
-      if (!active || !state.applying || reloading) return;
+      if (!active || !state.applying || reloading || activationTarget) return;
       const found = activationCandidate();
       if (found) activate(found);
       else activationFailed();
@@ -401,7 +418,11 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     }
     state.checking = true;
     checking = (async () => { try {
-      const found = await sw.getRegistration(environment.appUrl);
+      // Share one deadline across both browser calls, including a check joined by apply().
+      const timeout = new Promise<never>((_, reject) => {
+        checkTimeout = setTimeout(() => reject(new Error("Update check timed out")), 60_000);
+      });
+      const found = await Promise.race([sw.getRegistration(environment.appUrl), timeout]);
       if (!active || !found) { state.checked = false; return; }
       if (registration !== found) {
         registration?.removeEventListener("updatefound", watchInstalling);
@@ -410,22 +431,27 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
       }
       watchInstalling();
       if (registration.waiting) offer(registration.waiting);
-      await registration.update();
+      await Promise.race([registration.update(), timeout]);
       if (active && registration.waiting) offer(registration.waiting);
       if (active) state.checked = environment.online() && !state.available && upToDate(registration);
     } catch {
       state.checked = false;
-      if (active && state.available && !state.applying) {
+      if (active && state.available && !state.applying && !state.error) {
         state.error =
           "Det gick inte att kontrollera uppdateringen. Försök igen.";
       }
-    } })().finally(() => { checking = null; state.checking = false; });
+    } })().finally(() => {
+      clearTimeout(checkTimeout);
+      checking = null;
+      state.checking = false;
+    });
     return checking;
   }
   function wentOffline() { state.checked = false; }
   function resumed() {
     refreshDeferral();
-    if (state.available && !state.applying && !deadline && environment.online()) {
+    // Refocusing a tab must not resume a reload that the user cancelled.
+    if (state.available && !state.applying && !deadline && state.error !== RELOAD_ERROR && environment.online()) {
       state.error = "";
       if (installWhenOnline) apply(true);
     }
@@ -489,6 +515,8 @@ export function createAppUpdateController(environment: UpdateEnvironment) {
     queuedResolve = null;
     clearInterval(tickTimer);
     clearInterval(checkTimer);
+    clearTimeout(checkTimeout);
+    clearTimeout(reloadTimeout);
     clearTimeout(activationTimeout);
     clearActivationTarget();
     sw.removeEventListener("controllerchange", controllerChanged);
