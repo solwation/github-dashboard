@@ -26,6 +26,7 @@ const props = defineProps<{
 const { t } = useLanguage();
 export interface GalleryImage {
   src: string;
+  path?: string;
   alt: string;
   caption?: string;
   name?: string;
@@ -38,10 +39,12 @@ const natural = ref({ width: 0, height: 0 });
 const zoom = ref(1);
 const fitted = ref(true);
 const size = ref({ width: 1, height: 1 });
-let opener: HTMLElement | undefined;
+let restoreFocus: (() => void) | undefined;
 let observer: ResizeObserver | undefined;
 
-const fit = computed(() => Math.min(size.value.width / (natural.value.width || 1), size.value.height / (natural.value.height || 1)));
+const fit = computed(() => natural.value.width && natural.value.height
+  ? Math.min(size.value.width / natural.value.width, size.value.height / natural.value.height)
+  : 1);
 const scale = computed(() => fitted.value ? fit.value : zoom.value);
 const minimumScale = computed(() => Math.min(.1, fit.value));
 const imageSize = computed(() => natural.value.width && natural.value.height ? {
@@ -132,6 +135,13 @@ const detected = ref<DetectedImage[]>([]);
 const loadedUrls = ref<Record<string, string>>({});
 const loadingPaths = ref<Record<string, boolean>>({});
 
+// A viewer opened before its thumbnail finishes can still receive the Contents fallback.
+const viewerSrc = computed(() => {
+  const item = selected.value;
+  if (!item) return;
+  return item.src ? loadedUrls.value[item.src] || item.src : item.path && loadedUrls.value[item.path];
+});
+
 function updateImages() {
   const result = extractCommentImages(props.html, t);
   cleanHtml.value = result.cleanHtml;
@@ -159,6 +169,8 @@ function updateImages() {
           loadingPaths.value = nextLoading;
           markFailed([item.path]);
         });
+      } else {
+        markFailed([item.path]);
       }
     }
   }
@@ -247,7 +259,7 @@ function openCarousel(idx: number, event: MouseEvent | KeyboardEvent) {
   const targetIndex = clickedItem?.src ? readyItems.findIndex(i => i.src === clickedItem.src) : idx;
   const button = (event.currentTarget as HTMLElement) || undefined;
   if (!readyItems.length) return;
-  opener = button;
+  restoreFocus = () => button?.focus();
   gallery.value = readyItems;
   index.value = Math.max(0, targetIndex);
   selected.value = readyItems[index.value];
@@ -271,11 +283,20 @@ async function activate(event: MouseEvent | KeyboardEvent) {
   const image = event.target instanceof HTMLImageElement && event.target.classList.contains("comment-thumbnail") ? event.target : undefined;
   const link = event.target.closest<HTMLAnchorElement>("a[data-image-src]");
   if (!image && !link) return;
+  const target = image ?? link?.nextElementSibling?.querySelector("img");
+  if (!target) return;
   event.preventDefault();
   event.stopPropagation();
-  opener = image ?? link!;
-  const target = image ?? link!.nextElementSibling as HTMLImageElement;
-  const localIndex = [...target.parentElement!.closest("[data-image-content]")!.querySelectorAll("img")].indexOf(target);
+  // A Contents response can replace the opener through v-html while the viewer is open.
+  // Slots keep their positions even when a thumbnail turns into an error placeholder.
+  const content = target.closest("[data-image-content]")!;
+  const slots = () => content.querySelectorAll(".image-slot");
+  const localIndex = [...slots()].indexOf(target.parentElement!);
+  restoreFocus = () => {
+    const slot = slots()[localIndex];
+    const opener = image ? slot?.querySelector("img, a") : slot?.previousElementSibling;
+    if (opener instanceof HTMLElement) opener.focus();
+  };
   const sources = galleryContext
     ? [{ key: "description", html: galleryContext.description.value }, ...galleryContext.comments.value]
     : [{ key: props.gallerySource ?? "local", html: props.html }];
@@ -298,6 +319,7 @@ async function activate(event: MouseEvent | KeyboardEvent) {
       const caption = resolveDescriptiveCaption(img.getAttribute("title"), img.getAttribute("alt"), name);
       return {
         src: resolvedSrc,
+        path: cleanPath ?? undefined,
         alt: img.alt || t("Bild"),
         caption,
         name,
@@ -334,7 +356,8 @@ function clear() {
   swipe = undefined;
   gallery.value = [];
   selected.value = undefined;
-  opener?.focus();
+  restoreFocus?.();
+  restoreFocus = undefined;
 }
 
 function close() { viewer.value?.close(); clear(); }
@@ -353,6 +376,7 @@ function viewportCentre(): Point | undefined {
 // (the same place unless a pinch also moved). Without this the scroll offset stays put and
 // the image grows from its top-left corner (#482).
 async function changeZoom(value: number, anchor = viewportCentre(), target = anchor) {
+  if (!imageSize.value) return;
   const image = viewport.value?.querySelector("img")?.getBoundingClientRect();
   zoom.value = Math.max(minimumScale.value, Math.min(Math.max(8, fit.value), value));
   fitted.value = false;
@@ -403,10 +427,24 @@ function pointerUp(event: PointerEvent) {
 const attemptedFallbacks = ref<Record<string, boolean>>({});
 const fallbackWaiters = new Map<string, Set<HTMLImageElement>>();
 
+function imageLoaded(event: Event) {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  image.classList.remove("image-pending");
+  if (viewport.value?.contains(image)) {
+    natural.value = { width: image.naturalWidth, height: image.naturalHeight };
+  }
+}
+
+function imageFailed(image: HTMLImageElement) {
+  image.classList.remove("image-pending");
+  // The viewer retains the alt text. Failed thumbnails have a link or placeholder instead.
+  if (image.classList.contains("comment-thumbnail")) image.classList.add("preview-failed");
+}
+
 function handleImageError(event: Event) {
   const target = event.target;
   if (target instanceof HTMLImageElement) {
-    target.classList.add("preview-failed");
     const rawSrc = target.dataset.rawSrc || target.getAttribute("src") || "";
     if (rawSrc) {
       const repoRef = parseGitHubRepoFileUrl(rawSrc);
@@ -418,7 +456,6 @@ function handleImageError(event: Event) {
       const loaded = loadedUrls.value[rawSrc];
       if (attemptedFallbacks.value[rawSrc] && loaded && target.getAttribute("src") !== loaded) {
         target.src = loaded;
-        target.classList.remove("preview-failed");
         return;
       }
       const waiting = fallbackWaiters.get(rawSrc);
@@ -432,21 +469,22 @@ function handleImageError(event: Event) {
           const error = typeof res === "object" && res ? res.error : undefined;
           if (dataUrl) {
             loadedUrls.value = { ...loadedUrls.value, [rawSrc]: dataUrl, [repoPath]: dataUrl };
-            for (const image of waiters) {
-              image.src = dataUrl;
-              image.classList.remove("preview-failed");
-            }
+            for (const image of waiters) image.src = dataUrl;
           } else {
             const reason = contentsPermissionErrorReason(error, t);
             markFailed([rawSrc, repoPath], reason);
           }
         }).catch(() => {
           markFailed([rawSrc, repoPath]);
-        }).finally(() => fallbackWaiters.delete(rawSrc));
+        }).finally(() => {
+          fallbackWaiters.delete(rawSrc);
+          if (!loadedUrls.value[rawSrc]) waiters.forEach(imageFailed);
+        });
         return;
       }
       markFailed([rawSrc, repoPath]);
     }
+    imageFailed(target);
   }
 }
 
@@ -454,7 +492,7 @@ onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-  <div data-image-content :class="contentClass" @click="activate" @keydown="activate" @load.capture="($event.target as HTMLElement).classList.remove('preview-failed')" @error.capture="handleImageError" v-html="renderedHtml" />
+  <div data-image-content :class="contentClass" @click="activate" @keydown="activate" @load.capture="imageLoaded" @error.capture="handleImageError" v-html="renderedHtml" />
   <!-- Carousel for collected and mentioned images (#442) -->
   <div v-if="carouselImages.length" class="comment-image-carousel" role="region" :aria-label="t('Omnämnda bilder')">
     <div class="carousel-header">
@@ -477,19 +515,16 @@ onBeforeUnmount(() => observer?.disconnect());
             :src="item.src"
             :alt="item.alt"
             :data-raw-src="item.src"
-            class="carousel-thumb-img comment-thumbnail"
+            class="carousel-thumb-img comment-thumbnail image-pending"
             loading="lazy"
             referrerpolicy="no-referrer"
-            @error="handleImageError"
+            @load="imageLoaded" @error="handleImageError"
           />
           <span v-else-if="item.failed" class="carousel-thumb-placeholder preview-failed" role="img" :aria-label="t('Bild: {name}', { name: item.caption || item.name })">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="image-placeholder-icon" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
             <span v-if="item.reason" class="carousel-thumb-reason">{{ item.reason }}</span>
           </span>
-          <span v-else-if="item.loading" class="carousel-thumb-loading" role="status">
-            <span class="thumb-spinner" aria-hidden="true">…</span>
-            <span class="sr-only">{{ t('Hämtar bild…') }}</span>
-          </span>
+          <span v-if="!item.failed" class="image-spinner" role="status" :aria-label="t('Hämtar bild…')" />
         </span>
         <span
           class="carousel-thumb-caption"
@@ -507,19 +542,21 @@ onBeforeUnmount(() => observer?.disconnect());
   <dialog ref="viewer" class="comment-image-viewer" :aria-label="t('Bildvisare')" @close="dialogClosed" @keydown.esc.stop.prevent="close" @keydown="keydown">
     <template v-if="selected">
       <div class="image-toolbar">
-        <button type="button" :aria-label="t('Zooma ut')" :title="t('Zooma ut')" :disabled="scale <= minimumScale" @click="changeZoom(scale / 1.5)">−</button>
-        <output :aria-label="t('Zoomnivå')">{{ Math.round(scale * 100) }}%</output>
-        <button type="button" :aria-label="t('Zooma in')" :title="t('Zooma in')" @click="changeZoom(scale * 1.5)">+</button>
+        <button type="button" :aria-label="t('Zooma ut')" :title="t('Zooma ut')" :disabled="!imageSize || scale <= minimumScale" @click="changeZoom(scale / 1.5)">−</button>
+        <output :aria-label="t('Zoomnivå')">{{ imageSize ? Math.round(scale * 100) + "%" : "—" }}</output>
+        <button type="button" :aria-label="t('Zooma in')" :title="t('Zooma in')" :disabled="!imageSize" @click="changeZoom(scale * 1.5)">+</button>
         <button type="button" @click="fitImage">{{ t('Anpassa') }}</button>
-        <button type="button" :aria-label="t('Originalstorlek')" @click="originalSize"><span class="label-full">{{ t('Originalstorlek') }}</span><span class="label-short" aria-hidden="true">1:1</span></button>
+        <button type="button" :aria-label="t('Originalstorlek')" :disabled="!imageSize" @click="originalSize"><span class="label-full">{{ t('Originalstorlek') }}</span><span class="label-short" aria-hidden="true">1:1</span></button>
         <button type="button" class="close-image" :aria-label="t('Stäng bild')" :title="t('Stäng bild')" autofocus @click="close"><X :size="20" aria-hidden="true" /></button>
       </div>
       <div ref="viewport" class="image-viewport" tabindex="0" :aria-label="t('Bild, dra för att panorera')"
         @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="pointerUp"
         @wheel.ctrl.prevent="changeZoom(scale * ($event.deltaY < 0 ? 1.15 : 1 / 1.15), { x: $event.clientX, y: $event.clientY })">
         <div class="image-canvas">
-          <img :key="index" :src="selected.src" :alt="selected.alt" :style="imageSize" draggable="false" referrerpolicy="no-referrer"
-            @load="natural = { width: ($event.target as HTMLImageElement).naturalWidth, height: ($event.target as HTMLImageElement).naturalHeight }" />
+          <img v-if="viewerSrc" :key="index" :src="viewerSrc" :alt="selected.alt" :style="imageSize" draggable="false" referrerpolicy="no-referrer"
+            class="image-pending" @error="handleImageError" @load="imageLoaded" />
+          <span v-else-if="!selected.path || !loadingPaths[selected.path]">{{ selected.alt }}</span>
+          <span v-if="viewerSrc || (selected.path && loadingPaths[selected.path])" class="image-spinner" role="status" :aria-label="t('Hämtar bild…')" />
         </div>
       </div>
       <div v-if="selected.caption" class="viewer-caption">
@@ -674,6 +711,7 @@ onBeforeUnmount(() => observer?.disconnect());
   opacity: 0.7;
 }
 .carousel-thumb-preview {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -763,21 +801,38 @@ onBeforeUnmount(() => observer?.disconnect());
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.carousel-thumb-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  color: var(--muted);
-  animation: pulse 1.2s infinite ease-in-out;
+:deep(.image-slot) { display: contents; }
+:deep(.image-slot:has(> .image-pending)) {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  max-width: 100%;
 }
-@keyframes pulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 1; }
+:deep(.image-slot:has(> .direct-image-preview.image-pending)) { display: grid; width: fit-content; }
+:deep(.image-slot > .image-pending) {
+  grid-area: 1 / 1;
+  width: 120px;
+  height: 80px;
 }
+:deep(.image-slot > .image-spinner) { grid-area: 1 / 1; }
+:deep(.image-pending) { opacity: 0; }
+:deep(.image-slot:has(> .image-pending:focus-visible)) { outline: 2px solid var(--focus); }
+.carousel-thumb-preview .image-spinner { position: absolute; }
+.image-canvas img.image-pending { display: none; }
+:deep(.image-spinner) {
+  display: block;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  box-sizing: border-box;
+  border: 2px solid var(--green);
+  border-top-color: transparent;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: spin 0.9s linear infinite;
+}
+:deep(img:not(.image-pending) + .image-spinner),
+:deep(.image-placeholder + .image-spinner) { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .carousel-thumb-loading {
-    animation: none;
-  }
+  :deep(.image-spinner) { animation: none; }
 }
 </style>

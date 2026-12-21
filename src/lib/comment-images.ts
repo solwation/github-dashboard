@@ -653,7 +653,21 @@ export function extractCommentImages(html: string, t: Translate): { cleanHtml: s
 
   let cleanHtml = "";
   if (typeof DOMParser !== "undefined") {
-    cleanHtml = imageDocument(preparedHtml, t).body.innerHTML;
+    const doc = imageDocument(preparedHtml, t);
+    // Keep the actual thumbnail focusable and lazy-loadable under its loading indicator.
+    for (const img of doc.querySelectorAll("img")) {
+      if (!img.getAttribute("src") && !img.dataset.repoPath) continue;
+      const slot = doc.createElement("span");
+      slot.className = "image-slot";
+      const spinner = doc.createElement("span");
+      spinner.className = "image-spinner";
+      spinner.setAttribute("role", "status");
+      spinner.setAttribute("aria-label", t("Hämtar bild…"));
+      img.classList.add("image-pending");
+      img.replaceWith(slot);
+      slot.append(img, spinner);
+    }
+    cleanHtml = doc.body.innerHTML;
   } else {
     cleanHtml = preparedHtml.replace(/<img\b([^>]*)>/gi, (match, attrs) => {
       let updated = match;
