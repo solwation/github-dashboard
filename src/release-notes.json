@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-21",
+    "summary": {
+      "sv": "En indikator visar när bilder i ärenden och kommentarer laddas.",
+      "en": "You can now see when images are loading in issues and comments."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Miniatyrer och bildvisaren visar en snurrande ring medan bilden laddas. Ringen står stilla om du valt minskad rörelse.",
+          "en": "Thumbnails and the image viewer show a spinning ring while images load. The ring stays still with reduced motion enabled."
+        },
+        "issues": [
+          527
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-20",
     "summary": {
       "sv": "Issue workflow-guiden visar var en agent kan sluta läsa.",

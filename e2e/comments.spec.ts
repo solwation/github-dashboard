@@ -1100,3 +1100,79 @@ test("backticked image links without ! and standalone image links render as imag
   await page.keyboard.press("Escape");
   await dialog.screenshot({ path: testInfo.outputPath("issue-469-comment.png") });
 });
+
+for (const scenario of [
+  { width: 1600, height: 1000, theme: "light", mobile: false },
+  { width: 950, height: 900, theme: "dark", mobile: false },
+  { width: 390, height: 844, theme: "dark", mobile: true },
+]) test(`image loading during Contents fallback and viewer navigation at ${scenario.width}px (#527)`, async ({ browser }, testInfo) => {
+  const { width, height, theme, mobile } = scenario;
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile, locale: "sv-SE" });
+  await page.addInitScript(value => localStorage.setItem("issueflow-theme", value), theme);
+  const raw = "https://raw.githubusercontent.com/sample/comment-project/main/docs/slow.png";
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  let releaseContents!: () => void, releaseBroken!: () => void;
+  const contents = new Promise<void>(resolve => { releaseContents = resolve; });
+  const broken = new Promise<void>(resolve => { releaseBroken = resolve; });
+  await page.route(raw, route => route.fulfill({ status: 404, body: "" }));
+  await page.route("https://images.example/missing.png", async route => {
+    await broken;
+    await route.fulfill({ status: 404, body: "" });
+  });
+  const body = `![Plan](${raw}) ![Karta](https://images.example/missing.png)`;
+  await connect(page, route => route.fulfill({ json: [comment(1, body)] }), "![Skiss](./docs/local.png)");
+  await page.route("https://api.github.com/repos/sample/comment-project/contents/**", async route => {
+    await contents;
+    await route.fulfill({ json: { type: "file", encoding: "base64", content: png } });
+  });
+
+  await page.locator(".issue-card .card-open").first().press("Enter");
+  const description = page.locator(".issue-markdown");
+  await expect(description.locator(".image-spinner")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "102 kommentarer", exact: true }).click();
+  const comments = page.getByRole("dialog", { name: "Kommentarer för #1" });
+  const inline = comments.locator("[data-image-content]");
+  const tile = comments.locator(".carousel-thumb-preview");
+  await expect(inline.locator(".image-spinner:visible")).toHaveCount(2);
+  await expect(tile.locator(".image-spinner")).toBeVisible();
+  await expect(tile.locator(".image-spinner")).toHaveCSS("animation-name", "spin");
+  await expect.poll(() => tile.locator(".image-spinner").evaluate(el => el.getAnimations().length)).toBe(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(tile.locator(".image-spinner")).toHaveCSS("animation-name", "none");
+  const [first, second, preview] = await Promise.all([
+    inline.locator(".image-spinner").first().boundingBox(),
+    inline.locator(".image-spinner").last().boundingBox(),
+    tile.locator(".image-spinner").boundingBox(),
+  ]);
+  expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(first!.x - preview!.x)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await comments.screenshot({ path: testInfo.outputPath("pending.png") });
+  await inline.getByRole("button", { name: "Öppna bild: Plan" }).press("Enter");
+  const viewer = page.getByRole("dialog", { name: "Bildvisare" });
+  const spinner = viewer.locator(".image-spinner");
+  await expect(spinner).toBeVisible();
+  await expect(spinner).toHaveCSS("animation-name", "none");
+  await expect(viewer.locator(".image-toolbar output")).toHaveText("—");
+  const area = (await viewer.locator(".image-viewport").boundingBox())!;
+  const indicator = (await spinner.boundingBox())!;
+  expect(Math.abs(indicator.x + indicator.width / 2 - area.x - area.width / 2)).toBeLessThanOrEqual(1);
+  expect(Math.abs(indicator.y + indicator.height / 2 - area.y - area.height / 2)).toBeLessThanOrEqual(1);
+  await viewer.screenshot({ path: testInfo.outputPath("viewer-pending.png") });
+  releaseContents();
+  await expect(viewer.locator("img")).toHaveAttribute("src", /^data:image\/png/);
+  await expect(spinner).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(spinner).toBeVisible();
+  releaseBroken();
+  await expect(spinner).toBeHidden();
+  await page.keyboard.press("ArrowLeft");
+  await expect(viewer.locator("img")).toHaveJSProperty("naturalWidth", 1);
+  await expect(spinner).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(comments.locator(".image-placeholder")).toBeVisible();
+  await expect(comments.locator(".image-spinner:visible")).toHaveCount(0);
+  await expect(inline.getByRole("button", { name: "Öppna bild: Plan" })).toBeFocused();
+  await page.close();
+});

@@ -1,10 +1,10 @@
 {
-  "baseCommit": "2db2cc8cefa0d179c9d19e6d96023407165dca6c",
+  "baseCommit": "ff6ddc15aa44b574f28374895788d71e3a71779e",
   "summary": {
-    "sv": "Issue workflow-guiden visar var en agent kan sluta läsa.",
-    "en": "The Issue workflow guide shows where an agent can stop reading."
+    "sv": "En indikator visar när bilder i ärenden och kommentarer laddas.",
+    "en": "You can now see when images are loading in issues and comments."
   },
   "issues": [
-    524
+    527
   ]
 }
