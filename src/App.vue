@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { statisticsRepositoryCollapsed } from "./lib/statistics-preferences";
 import { useLanguage } from "./lib/i18n";
+import { boosterHost, requestBoosterToken } from "./lib/boosterai";
+const booster = boosterHost();
 import { browserTimeZone } from "./lib/browser-time";
 const accountTimeZone = browserTimeZone();
 const { t, locale, preference, setLanguage } = useLanguage();
@@ -524,6 +526,7 @@ let persistTail: Promise<void> = Promise.resolve();
  * trailing write of the then-current state.
  */
 function persistContent(changedOnly = false): Promise<void> {
+  if (booster) return Promise.resolve();
   persistWaitingChangedOnly &&= changedOnly;
   if (persistWaiting) return persistWaiting;
   persistWaitingChangedOnly = changedOnly;
@@ -1822,12 +1825,15 @@ async function connect(token: string, imported?: HandoffSettings, cached?: Conte
       }
     }
     let storageWarning = "";
-    try {
-      await saveToken(token, signal);
-      if (!current()) return false;
-      savedSession.value = true;
-    } catch (cause) {
-      storageWarning = message(cause);
+    // The host owns the credential. Only per-account preferences persist in this WebView.
+    if (!booster) {
+      try {
+        await saveToken(token, signal);
+        if (!current()) return false;
+        savedSession.value = true;
+      } catch (cause) {
+        storageWarning = message(cause);
+      }
     }
     if (!current()) return false;
     if (!cached) generation++;
@@ -2120,7 +2126,7 @@ async function confirmLogout() {
   if (logoutBusy.value || authBusy.value) return;
   logoutBusy.value = true;
   try {
-    await clearToken();
+    if (!booster) await clearToken();
     try {
       await closeActiveNotifications();
     } catch {
@@ -2472,6 +2478,13 @@ onMounted(async () => {
   // restore the saved board as usual and show the error over it.
   let linkError = "";
   try {
+    if (booster) {
+      // Never restore another account from the browser, even after a timeout.
+      const token = await requestBoosterToken(booster);
+      if (token) await connect(token);
+      else error.value = t("Inloggningen från BoosterAI uteblev. Öppna rutan igen.");
+      return;
+    }
     // Remove recognized credential fragments before authentication or network calls.
     let incoming: ReturnType<typeof consumeHandoff> = null;
     try { incoming = consumeHandoff(); } catch (e) { linkError = message(e); }
@@ -2635,10 +2648,10 @@ onMounted(async () => {
       <button class="mobile-menu-button" aria-controls="mobile-tools-menu" :aria-expanded="mobileToolsOpen" :title="t('Meny')" @click="mobileToolsOpen = !mobileToolsOpen"><Menu :size="20" aria-hidden="true" /><span class="mobile-menu-label">{{ t("Meny") }}</span></button>
       <div id="mobile-tools-menu" class="topbar-right">
         <LanguageSettings v-model:hide-coordination="hideCoordination" v-model:repository-owner-display="repositoryOwnerDisplay" :repositories="sidebarRepos" :visibility="repositoryVisibilities" @toggle-visibility="toggleRepositoryVisibility" :hide-inactive="hideInactiveRepos" @update:hide-inactive="setHideInactiveRepos" :inactive-grace-minutes="inactiveGraceMinutes" :inactivity-now="inactivityNow" @update:inactive-grace-minutes="setInactiveGraceMinutes" :add-external="loggedIn && !publicMode ? addExternalRepository : undefined" @remove-external="removeExternalRepository" @reorder="reorderProject" :notification-sounds="notificationSounds" @update:notification-sounds="setNotificationSounds" :timeout-enabled="timeoutSettings.timeoutEnabled" @update:timeout-enabled="setTimeoutEnabled" :timeout-overrun-percent="timeoutSettings.timeoutOverrunPercent" @update:timeout-overrun-percent="setTimeoutOverrunPercent" :column-limit="columnLimit" :can-edit-limit="workspaceOpen" @update:column-limit="setColumnLimit" :permissions="permissionReport" :permissions-session="generation" :permission-acknowledgements="permissionAcknowledgements" @update:permission-acknowledgements="setPermissionAcknowledgements" :permissions-checking="permissionsChecking" :can-check-permissions="loggedIn"
-          :can-scan="loggedIn" @scan="scannerOpen = true" @open-updates="openUpdateDialog" @check-permissions="refreshPermissions()" @refresh-permissions="refreshPermissions(true)" />
-        <InstallApp />
+          :can-scan="loggedIn && !booster" @scan="scannerOpen = true" @open-updates="openUpdateDialog" @check-permissions="refreshPermissions()" @refresh-permissions="refreshPermissions(true)" />
+        <InstallApp v-if="!booster" />
         <button
-          v-if="user && sessionToken"
+          v-if="user && sessionToken && !booster"
           class="button small handoff-button"
           :aria-label="t('Öppna på mobilen')"
           :title="t('Öppna på mobilen')"
@@ -2651,6 +2664,7 @@ onMounted(async () => {
         ><template v-if="!publicMode && (user || savedSession)"
           ><img v-if="user" :src="user.avatar_url" alt="" class="avatar" :title="`${user.login} · ${connectionLabel}`" /><span class="account-context"><span class="username" v-if="user">{{ user.login }}</span><span class="account-timezone">{{ accountTimeZone }}</span></span
           ><button
+            v-if="!booster"
             class="icon-button"
             @click="logoutPrompt = true"
             :disabled="authBusy || restoring"
@@ -2694,6 +2708,7 @@ onMounted(async () => {
         </button>
       </div>
       <div v-if="restoring && !workspaceOpen" class="startup-placeholder" aria-hidden="true"><span class="skeleton short" /><span class="skeleton" /><span class="skeleton" /></div>
+      <template v-else-if="booster && !workspaceOpen"></template>
       <template v-else-if="!workspaceOpen"
         ><div class="welcome">
           <span class="eyebrow"

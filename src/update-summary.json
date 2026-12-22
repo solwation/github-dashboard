@@ -1,10 +1,10 @@
 {
-  "baseCommit": "10ce728909d1c01a98a519066fc8d5546c2aab55",
+  "baseCommit": "4652a513d93b01a1b97420c1bd0dee1aa2047878",
   "summary": {
-    "sv": "Om versionskontrollen fastnar eller omladdningen avbryts blir knapparna i uppdateringsrutan aktiva igen.",
-    "en": "If the version check stalls or a reload is cancelled, the buttons in the update prompt become available again."
+    "sv": "Issueflow kan nu logga in automatiskt i BoosterAI med den GitHub-token du har validerat där.",
+    "en": "Issueflow can now sign in automatically inside BoosterAI using the GitHub token you validated there."
   },
   "issues": [
-    529
+    530
   ]
 }

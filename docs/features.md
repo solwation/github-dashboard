@@ -133,3 +133,16 @@ agents in the available issue data, so no agent count is inferred or deduplicate
 issues, claims, commenters or sessions. The overview counts repositories with evidence.
 
 Projektikoner som tidigare inte hittades kan hämtas igen med projektets uppdateringsknapp eller F5/Ctrl+R. Befintliga ikoner återanvänds; bakgrundsuppdatering och hover gör inga extra ikonförsök. Äldre tomma ikonposter från första ikonversionen granskas en gång efter uppdateringen, därefter gäller fortsatt dygnscache, krypterad lagring och kvotgränser (#395).
+
+### Embedded in BoosterAI
+
+In the Windows pane, manage sign-in in BoosterAI settings. The pane keeps account-specific
+preferences but leaves credentials with BoosterAI. Reopening it requests the validated
+token again. The regular browser profile and its encrypted sign-in are independent.
+
+The host defines `window.BoosterAI.version` as `1` before the top-level page starts.
+This identifies the UI environment and grants no permissions. Issueflow posts the string
+`issueflow:ready:1` on `window.chrome.webview` and accepts a single
+`{ type: "boosterai:session:1", token: string }` reply on that same WebView2 channel.
+No URL parameters or window messages carry the credential. The host must restrict
+navigation and check the exact sending document before responding.
