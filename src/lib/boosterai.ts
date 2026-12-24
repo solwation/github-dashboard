@@ -1,7 +1,7 @@
 /** A UI hint, never a permission grant. Only the top-level WebView2 document can sign in. */
 interface HostWindow extends Window {
   BoosterAI?: { version?: number };
-  chrome?: { webview?: EventTarget & { postMessage(message: string): void } };
+  chrome?: { webview?: EventTarget & { postMessage(message: unknown): void } };
 }
 
 export function boosterHost(win: HostWindow = window) {
@@ -29,4 +29,45 @@ export function requestBoosterToken(channel: NonNullable<ReturnType<typeof boost
     try { channel.postMessage("issueflow:ready:1"); }
     catch { finish(null); }
   });
+}
+
+type HostChannel = NonNullable<ReturnType<typeof boosterHost>>;
+
+/** The size the in-page issue popup asks for, in CSS pixels; the host scales it by its zoom and clamps it to the screen. */
+export const POPUP_SIZE = { width: 720, height: 820 } as const;
+
+const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
+
+/** `#popup/issue/<owner>/<repo>/<number>`: the standalone page for one issue's details (#531). */
+export function issuePopupRoute(repository: string, number: number): string | null {
+  const [owner, repo, ...rest] = repository.split("/");
+  if (rest.length || !owner || !repo || !NAME.test(owner) || !NAME.test(repo) || repo === "." || repo === ".." ||
+      !Number.isSafeInteger(number) || number < 1) return null;
+  return `#popup/issue/${owner}/${repo}/${number}`;
+}
+
+export function parsePopupRoute(hash: string): { repository: string; number: number } | null {
+  const match = /^#popup\/issue\/([^/]+)\/([^/]+)\/([1-9]\d{0,9})$/.exec(hash);
+  if (!match) return null;
+  const repository = `${match[1]}/${match[2]}`, number = Number(match[3]);
+  return issuePopupRoute(repository, number) === hash ? { repository, number } : null;
+}
+
+/**
+ * Asks the host to show `route` in its own window (`issueflow:popup:1`). True when the request was posted, so the page
+ * must not draw the popup itself; false (nothing posted) leaves the in-page popup as in a browser.
+ */
+export function openHostPopup(channel: HostChannel | null, route: string | null, title: string): boolean {
+  if (!channel || !route) return false;
+  try {
+    channel.postMessage({ type: "issueflow:popup:1", route, title: title.slice(0, 200), ...POPUP_SIZE });
+    return true;
+  } catch { return false; }
+}
+
+/** Asks the host to close the popup window that shows this page (`issueflow:close:1`). */
+export function closeHostPopup(channel: HostChannel | null): boolean {
+  if (!channel) return false;
+  try { channel.postMessage("issueflow:close:1"); return true; }
+  catch { return false; }
 }

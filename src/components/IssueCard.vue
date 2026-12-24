@@ -6,6 +6,7 @@ import IssueRelationsView from "./IssueRelations.vue";
 import type { IssueRelations } from "../lib/issue-relations";
 import IssueDetails from "./IssueDetails.vue";
 import IssuePopup from "./IssuePopup.vue";
+import { issuePopupRoute } from "../lib/boosterai";
 import IssuePoints from "./IssuePoints.vue";
 import IssueTimeRemaining from "./IssueTimeRemaining.vue";
 import IssueImplementationTime from "./IssueImplementationTime.vue";
@@ -78,6 +79,8 @@ const props = defineProps<{
   timeoutEstimateMs?: number;
 }>();
 const repositoryLabel = useRepositoryDisplayName(() => props.repository);
+/** Demo issues exist only in this page, so they never open in a BoosterAI window (#531). */
+const popupRoute = computed(() => props.demo || !props.repository ? null : issuePopupRoute(props.repository, props.issue.number));
 const repositoryStyle = computed(() => {
   if (!props.repository) return undefined;
   const color = props.assignedColor || repositoryColor(props.repository);
@@ -475,6 +478,7 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
       :open="popupOpen"
       :panel-id="popupPanelId"
       :title="issue.title"
+      :route="popupRoute"
       @close="closePopup"
     >
       <IssueCard

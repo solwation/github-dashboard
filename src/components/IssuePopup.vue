@@ -2,16 +2,20 @@
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { X } from "@lucide/vue";
 import { useLanguage } from "../lib/i18n";
+import { boosterHost, openHostPopup } from "../lib/boosterai";
 
 /**
  * Shared modal popup dialog for full issue details in both Cards and List views (#488).
  * Locks page scroll, marks sibling body subtrees inert, traps Tab/Shift+Tab focus, and
  * defers Escape and focus management while any nested native <dialog open> is active.
+ * Inside BoosterAI (#531) a popup with a `route` opens in the host's own window instead and is never drawn here.
  */
 const props = defineProps<{
   open: boolean;
   panelId: string;
   title: string;
+  /** The standalone page for this popup (`#popup/...`); with it, BoosterAI shows the popup in its own window. */
+  route?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +25,9 @@ const emit = defineEmits<{
 const { t } = useLanguage();
 const dialog = ref<HTMLElement>();
 const closeButton = ref<HTMLButtonElement>();
+const host = boosterHost();
+/** Handed to the host: the parent still sees the open/close cycle, but nothing is drawn or locked here. */
+const delegated = ref(false);
 
 let pageLocked = false;
 let lockedScrollY = 0;
@@ -85,7 +92,10 @@ function onKeydown(event: KeyboardEvent) {
 watch(
   () => props.open,
   (isOpen) => {
-    if (isOpen) {
+    if (isOpen && openHostPopup(host, props.route ?? null, props.title)) {
+      delegated.value = true;
+      emit("close", false);
+    } else if (isOpen) {
       window.addEventListener("keydown", onKeydown);
       void nextTick(() => {
         if (!props.open) return;
@@ -93,6 +103,7 @@ watch(
         closeButton.value?.focus();
       });
     } else {
+      delegated.value = false;
       window.removeEventListener("keydown", onKeydown);
       unlockPage();
     }
@@ -120,7 +131,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="modal-backdrop row-popup-backdrop" @pointerdown="onBackdropPointerdown" @click="onBackdropClick">
+    <div v-if="open && !delegated" class="modal-backdrop row-popup-backdrop" @pointerdown="onBackdropPointerdown" @click="onBackdropClick">
       <div ref="dialog" :id="panelId" class="row-popup" role="dialog" aria-modal="true" :aria-label="title">
         <button
           ref="closeButton"

@@ -146,3 +146,17 @@ This identifies the UI environment and grants no permissions. Issueflow posts th
 `{ type: "boosterai:session:1", token: string }` reply on that same WebView2 channel.
 No URL parameters or window messages carry the credential. The host must restrict
 navigation and check the exact sending document before responding.
+
+Issue details open in their own BoosterAI window instead of over the board (#531). When a
+card or list row would open its popup, Issueflow instead posts
+`{ type: "issueflow:popup:1", route, title, width, height }` on the same channel and draws
+nothing: `route` is the standalone popup page `#popup/issue/<owner>/<repo>/<number>`,
+`title` the issue title (at most 200 characters) and `width`/`height` the wanted size in
+CSS pixels. The host opens the dashboard address with that hash in its own window. That
+document shows only the issue's details over the whole window, signs in through
+`issueflow:ready:1` like the pane, reads the board's encrypted content cache and then
+GitHub, and runs no sync, notifications or settings writes, so closing it changes nothing
+on the board. Escape or its close button posts the string `issueflow:close:1`, and parent
+or sub-issue links open another popup window. Confirmation and settings dialogs stay in the
+page. Without a host, popups open in the page as before; the popup route opened directly
+in a browser uses the saved session, and closing it returns to the board.

@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { ArrowDown, ArrowUp, Plus, Bug, CircleCheck, CircleQuestionMark, Clock3, CornerDownRight, FileText, GitMerge, HandHelping, Hourglass, ListTree, MessageCircle, Minus, ShieldAlert, Star, Wrench } from "@lucide/vue";
 import IssueComments from "./IssueComments.vue";
 import IssuePopup from "./IssuePopup.vue";
+import { issuePopupRoute } from "../lib/boosterai";
 import IssuePoints from "./IssuePoints.vue";
 import IssueTimeRemaining from "./IssueTimeRemaining.vue";
 import IssueTimeEstimate from "./IssueTimeEstimate.vue";
@@ -52,6 +53,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ read: [] }>();
 const repositoryLabel = useRepositoryDisplayName(() => props.repository);
+/** Demo issues exist only in this page, so they never open in a BoosterAI window (#531). */
+const popupRoute = computed(() => props.demo || !props.repository ? null : issuePopupRoute(props.repository, props.issue.number));
 const repositoryStyle = computed(() => {
   if (!props.repository) return undefined;
   const color = props.assignedColor || repositoryColor(props.repository);
@@ -392,7 +395,7 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
       <IssueTimeEstimate v-else :issue="issue" :repository="repository" :active="visible" />
     </span>
     </span>
-    <IssuePopup :open="expanded" :panel-id="panelId" :title="issue.title" @close="setExpanded(false, $event)">
+    <IssuePopup :open="expanded" :panel-id="panelId" :title="issue.title" :route="popupRoute" @close="setExpanded(false, $event)">
       <slot />
     </IssuePopup>
   </li>

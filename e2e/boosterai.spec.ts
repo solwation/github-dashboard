@@ -43,3 +43,78 @@ for (const mode of ["embedded", "timeout", "unsupported"] as const) {
     }
   });
 }
+
+// #531: inside BoosterAI an issue's details open in a host window (issueflow:popup:1); in a browser they stay in the page.
+for (const hosted of [true, false]) {
+  test(`issue popups ${hosted ? "open in a BoosterAI window" : "stay in the page in a browser"}`, async ({ context }) => {
+    const repo = { id: 1, name: "alpha", full_name: "sample/alpha", description: "Fictional popup fixture", private: true, html_url: "https://github.com/sample/alpha", owner: { login: "sample" } };
+    const stamp = new Date(Date.now() - 86_400_000).toISOString();
+    const issue = { id: 1, number: 1, title: "alpha task 1", body: "Fictional popup description.", comments: 0, state: "open", created_at: stamp, updated_at: stamp, closed_at: null, html_url: `${repo.html_url}/issues/1`, assignees: [], labels: [] };
+    await context.route("https://github.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>GitHub stub</title>" }));
+    await context.route("https://api.github.com/**", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/user") return route.fulfill({ json: { login: "popup-fixture", avatar_url: "" } });
+      if (url.pathname === "/user/repos") return route.fulfill({ json: [repo] });
+      if (url.pathname === "/graphql") return route.fulfill({ json: { data: { repository: { issue: { parent: null, subIssuesSummary: { total: 0, completed: 0 } } } } } });
+      if (url.pathname === "/repos/sample/alpha/issues/1") return route.fulfill({ json: issue });
+      if (url.pathname === "/repos/sample/alpha/issues") return route.fulfill({ json: url.searchParams.get("state") === "closed" ? [] : [issue] });
+      return route.fulfill({ json: [] });
+    });
+    if (hosted) await context.addInitScript(() => {
+      const posted: unknown[] = [];
+      const channel = Object.assign(new EventTarget(), {
+        postMessage(request: unknown) {
+          posted.push(request);
+          if (request === "issueflow:ready:1")
+            setTimeout(() => channel.dispatchEvent(new MessageEvent("message", { data: { type: "boosterai:session:1", token: "synthetic_popup" } })));
+        },
+      });
+      Object.assign(window, { BoosterAI: { version: 1 }, hostMessages: posted });
+      Object.assign((window as any).chrome ??= {}, { webview: channel });
+    });
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    if (!hosted) {
+      await page.getByRole("button", { name: "Anslut GitHub", exact: true }).click();
+      await page.getByLabel("GitHub personal access token").fill("fictional-popup-token");
+      await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
+    }
+    await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
+    await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
+    const messages = () => page.evaluate(() => (window as any).hostMessages?.filter((item: unknown) => typeof item === "object") ?? []);
+    const viewMode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
+    for (const mode of ["Kort", "Lista"] as const) {
+      await viewMode.getByRole("button", { name: mode, exact: true }).click();
+      if (mode === "Kort") await page.locator(".issue-card .issue-title").first().click();
+      else await page.getByRole("button", { name: "alpha task 1", exact: true }).first().click();
+      const dialog = page.getByRole("dialog", { name: /alpha task 1/ });
+      if (hosted) {
+        await expect.poll(async () => (await messages()).length).toBe(mode === "Kort" ? 1 : 2);
+        expect((await messages()).at(-1)).toEqual({ type: "issueflow:popup:1", route: "#popup/issue/sample/alpha/1", title: "alpha task 1", width: 720, height: 820 });
+        await expect(page.locator(".row-popup-backdrop")).toHaveCount(0);
+        await expect(dialog).toHaveCount(0);
+        await expect(page.locator("body")).not.toHaveAttribute("style", /fixed/);
+      } else {
+        await expect(dialog).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+      }
+    }
+    // The popup route as its own document: only the issue, signed in through the host (or, in a browser, the saved session).
+    const popup = await context.newPage();
+    await popup.goto("/#popup/issue/sample/alpha/1");
+    await expect(popup.locator(".popup-page .issue-card.in-popup .issue-title")).toHaveText("alpha task 1");
+    await expect(popup.locator(".sidebar")).toHaveCount(0);
+    await expect(popup).toHaveTitle(/alpha task 1/);
+    await popup.keyboard.press("Escape");
+    if (hosted) {
+      expect(await popup.evaluate(() => (window as any).hostMessages)).toEqual(["issueflow:ready:1", "issueflow:close:1"]);
+      await popup.getByRole("button", { name: "Stäng", exact: true }).click();
+      expect((await popup.evaluate(() => (window as any).hostMessages)).at(-1)).toBe("issueflow:close:1");
+    } else {
+      // Without a host there is no window to close: the page goes back to the board.
+      await expect(popup.locator(".sidebar")).toBeVisible();
+    }
+  });
+}

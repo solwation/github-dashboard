@@ -716,6 +716,9 @@ export const english: Record<string, string> = {
   "Issue tillbaka i backlog": "Issue moved back to backlog",
   "Issue återöppnad": "Issue reopened",
   "Inloggningen från BoosterAI uteblev. Öppna rutan igen.": "BoosterAI did not send a sign-in. Reopen the pane.",
+  "Hämtar issuet…": "Loading the issue…",
+  "Logga in i Issueflow för att se issuet.": "Sign in to Issueflow to see the issue.",
+  "Issuet kunde inte visas.": "The issue could not be shown.",
   "GitHub-inloggningen avbröts.": "GitHub sign-in was cancelled.",
   "Inloggningen kunde inte verifieras. Försök igen.":
     "Sign-in could not be verified. Please try again.",
