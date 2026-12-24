@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-24",
+    "summary": {
+      "sv": "I BoosterAI öppnas ärendedetaljer nu i ett eget fönster som du kan flytta och ändra storlek på.",
+      "en": "In BoosterAI, issue details now open in their own window that you can move and resize."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "I BoosterAI öppnas ett ärendes detaljer i ett eget fönster som går att flytta och ändra storlek på. I webbläsaren fungerar popupfönstren som förut.",
+          "en": "In BoosterAI, an issue's details open in their own window that you can move and resize. In the browser, popups work as before."
+        },
+        "issues": [
+          531
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-22",
     "summary": {
       "sv": "Issueflow kan nu logga in automatiskt i BoosterAI med den GitHub-token du har validerat där.",

@@ -1,10 +1,10 @@
 {
-  "baseCommit": "4652a513d93b01a1b97420c1bd0dee1aa2047878",
+  "baseCommit": "5dcda59ffdf5c97a96b639bd66d0d3240ed993d5",
   "summary": {
-    "sv": "Issueflow kan nu logga in automatiskt i BoosterAI med den GitHub-token du har validerat där.",
-    "en": "Issueflow can now sign in automatically inside BoosterAI using the GitHub token you validated there."
+    "sv": "I BoosterAI öppnas ärendedetaljer nu i ett eget fönster som du kan flytta och ändra storlek på.",
+    "en": "In BoosterAI, issue details now open in their own window that you can move and resize."
   },
   "issues": [
-    530
+    531
   ]
 }
