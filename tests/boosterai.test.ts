@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { boosterHost, closeHostPopup, issuePopupRoute, openHostPopup, parsePopupRoute, POPUP_SIZE } from "../src/lib/boosterai";
+import { boosterHost, boosterPopupHost, closeHostPopup, issuePopupRoute, openHostPopup, parsePopupRoute, POPUP_SIZE } from "../src/lib/boosterai";
 
 function hostWindow(post = vi.fn()) {
   const channel = Object.assign(new EventTarget(), { postMessage: post });
-  const win = { BoosterAI: { version: 1 }, chrome: { webview: channel } } as any;
+  const win = { BoosterAI: { version: 1, popups: 1 }, chrome: { webview: channel } } as any;
   win.top = win;
   return { win, channel, post };
 }
@@ -38,10 +38,21 @@ describe("BoosterAI popup protocol (#531)", () => {
     expect(closeHostPopup(null)).toBe(false);
   });
 
+  it("delegates popups only to a host that says it opens them", () => {
+    const { win } = hostWindow();
+    expect(boosterPopupHost(win)).not.toBeNull();
+    win.BoosterAI = { version: 1 };
+    expect(boosterHost(win)).not.toBeNull();
+    expect(boosterPopupHost(win)).toBeNull();
+    win.BoosterAI = { version: 1, popups: 2 };
+    expect(boosterPopupHost(win)).toBeNull();
+  });
+
   it("finds no host in a frame or with another protocol version", () => {
     const frame = hostWindow().win;
     frame.top = {};
     expect(boosterHost(frame)).toBeNull();
+    expect(boosterPopupHost(frame)).toBeNull();
     const other = hostWindow().win;
     other.BoosterAI.version = 2;
     expect(boosterHost(other)).toBeNull();

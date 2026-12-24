@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { X } from "@lucide/vue";
 import { useLanguage } from "../lib/i18n";
-import { boosterHost, openHostPopup } from "../lib/boosterai";
+import { boosterPopupHost, openHostPopup } from "../lib/boosterai";
 
 /**
  * Shared modal popup dialog for full issue details in both Cards and List views (#488).
@@ -25,7 +25,7 @@ const emit = defineEmits<{
 const { t } = useLanguage();
 const dialog = ref<HTMLElement>();
 const closeButton = ref<HTMLButtonElement>();
-const host = boosterHost();
+const host = boosterPopupHost();
 /** Handed to the host: the parent still sees the open/close cycle, but nothing is drawn or locked here. */
 const delegated = ref(false);
 

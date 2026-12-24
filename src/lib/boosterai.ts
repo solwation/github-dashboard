@@ -1,6 +1,6 @@
 /** A UI hint, never a permission grant. Only the top-level WebView2 document can sign in. */
 interface HostWindow extends Window {
-  BoosterAI?: { version?: number };
+  BoosterAI?: { version?: number; popups?: number };
   chrome?: { webview?: EventTarget & { postMessage(message: unknown): void } };
 }
 
@@ -32,6 +32,11 @@ export function requestBoosterToken(channel: NonNullable<ReturnType<typeof boost
 }
 
 type HostChannel = NonNullable<ReturnType<typeof boosterHost>>;
+
+/** A host that also opens popups in its own windows (`popups: 1`, #531); older BoosterAI versions keep them in the page. */
+export function boosterPopupHost(win: HostWindow = window) {
+  return win.BoosterAI?.popups === 1 ? boosterHost(win) : null;
+}
 
 /** The size the in-page issue popup asks for, in CSS pixels; the host scales it by its zoom and clamps it to the screen. */
 export const POPUP_SIZE = { width: 720, height: 820 } as const;

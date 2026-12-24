@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, provide, ref, shallowRef } from "vue";
 import { X } from "@lucide/vue";
 import IssueCard from "./components/IssueCard.vue";
-import { boosterHost, closeHostPopup, issuePopupRoute, openHostPopup, requestBoosterToken } from "./lib/boosterai";
+import { boosterHost, boosterPopupHost, closeHostPopup, issuePopupRoute, openHostPopup, requestBoosterToken } from "./lib/boosterai";
 import { readSnapshot } from "./lib/content-cache";
 import { loadSettings } from "./lib/settings-store";
 import { loadToken } from "./lib/vault";
@@ -20,7 +20,7 @@ import type { Issue, Repo, Rules } from "./lib/model";
  */
 const props = defineProps<{ repository: string; number: number }>();
 const { t } = useLanguage();
-const host = boosterHost();
+const host = boosterHost(), popupHost = boosterPopupHost();
 const state = ref<"loading" | "signin" | "missing" | "shown">("loading");
 const issue = shallowRef<Issue | null>(null);
 const rules = shallowRef<Rules>({});
@@ -82,12 +82,12 @@ async function load() {
 /** Parent and sub-issue links open that issue the same way: another host window, or this page in a browser. */
 function openIssue(name: string, number: number) {
   const route = issuePopupRoute(name, number);
-  if (!route || openHostPopup(host, route, `${name}#${number}`)) return;
+  if (!route || openHostPopup(popupHost, route, `${name}#${number}`)) return;
   window.location.hash = route;
 }
 
 function close() {
-  if (!closeHostPopup(host)) window.location.hash = "#overview";
+  if (!closeHostPopup(popupHost)) window.location.hash = "#overview";
 }
 
 function onKeydown(event: KeyboardEvent) {

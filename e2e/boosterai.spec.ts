@@ -44,9 +44,11 @@ for (const mode of ["embedded", "timeout", "unsupported"] as const) {
   });
 }
 
-// #531: inside BoosterAI an issue's details open in a host window (issueflow:popup:1); in a browser they stay in the page.
-for (const hosted of [true, false]) {
-  test(`issue popups ${hosted ? "open in a BoosterAI window" : "stay in the page in a browser"}`, async ({ context }) => {
+// #531: inside BoosterAI an issue's details open in a host window (issueflow:popup:1); with an older host
+// (no `popups: 1`) or in a browser they stay in the page.
+for (const mode of ["host window", "older host", "browser"] as const) {
+  test(`issue popups: ${mode}`, async ({ context }) => {
+    const hosted = mode !== "browser", windows = mode === "host window";
     const repo = { id: 1, name: "alpha", full_name: "sample/alpha", description: "Fictional popup fixture", private: true, html_url: "https://github.com/sample/alpha", owner: { login: "sample" } };
     const stamp = new Date(Date.now() - 86_400_000).toISOString();
     const issue = { id: 1, number: 1, title: "alpha task 1", body: "Fictional popup description.", comments: 0, state: "open", created_at: stamp, updated_at: stamp, closed_at: null, html_url: `${repo.html_url}/issues/1`, assignees: [], labels: [] };
@@ -60,7 +62,7 @@ for (const hosted of [true, false]) {
       if (url.pathname === "/repos/sample/alpha/issues") return route.fulfill({ json: url.searchParams.get("state") === "closed" ? [] : [issue] });
       return route.fulfill({ json: [] });
     });
-    if (hosted) await context.addInitScript(() => {
+    if (hosted) await context.addInitScript(windows => {
       const posted: unknown[] = [];
       const channel = Object.assign(new EventTarget(), {
         postMessage(request: unknown) {
@@ -69,9 +71,9 @@ for (const hosted of [true, false]) {
             setTimeout(() => channel.dispatchEvent(new MessageEvent("message", { data: { type: "boosterai:session:1", token: "synthetic_popup" } })));
         },
       });
-      Object.assign(window, { BoosterAI: { version: 1 }, hostMessages: posted });
+      Object.assign(window, { BoosterAI: windows ? { version: 1, popups: 1 } : { version: 1 }, hostMessages: posted });
       Object.assign((window as any).chrome ??= {}, { webview: channel });
-    });
+    }, windows);
     const page = await context.newPage();
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
@@ -89,7 +91,7 @@ for (const hosted of [true, false]) {
       if (mode === "Kort") await page.locator(".issue-card .issue-title").first().click();
       else await page.getByRole("button", { name: "alpha task 1", exact: true }).first().click();
       const dialog = page.getByRole("dialog", { name: /alpha task 1/ });
-      if (hosted) {
+      if (windows) {
         await expect.poll(async () => (await messages()).length).toBe(mode === "Kort" ? 1 : 2);
         expect((await messages()).at(-1)).toEqual({ type: "issueflow:popup:1", route: "#popup/issue/sample/alpha/1", title: "alpha task 1", width: 720, height: 820 });
         await expect(page.locator(".row-popup-backdrop")).toHaveCount(0);
@@ -99,6 +101,7 @@ for (const hosted of [true, false]) {
         await expect(dialog).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
+        expect(await messages()).toEqual([]);
       }
     }
     // The popup route as its own document: only the issue, signed in through the host (or, in a browser, the saved session).
@@ -108,12 +111,12 @@ for (const hosted of [true, false]) {
     await expect(popup.locator(".sidebar")).toHaveCount(0);
     await expect(popup).toHaveTitle(/alpha task 1/);
     await popup.keyboard.press("Escape");
-    if (hosted) {
+    if (windows) {
       expect(await popup.evaluate(() => (window as any).hostMessages)).toEqual(["issueflow:ready:1", "issueflow:close:1"]);
       await popup.getByRole("button", { name: "Stäng", exact: true }).click();
       expect((await popup.evaluate(() => (window as any).hostMessages)).at(-1)).toBe("issueflow:close:1");
     } else {
-      // Without a host there is no window to close: the page goes back to the board.
+      // Without a popup window to close, the page goes back to the board.
       await expect(popup.locator(".sidebar")).toBeVisible();
     }
   });

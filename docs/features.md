@@ -147,8 +147,9 @@ This identifies the UI environment and grants no permissions. Issueflow posts th
 No URL parameters or window messages carry the credential. The host must restrict
 navigation and check the exact sending document before responding.
 
-Issue details open in their own BoosterAI window instead of over the board (#531). When a
-card or list row would open its popup, Issueflow instead posts
+Issue details open in their own BoosterAI window instead of over the board (#531) when the
+host also defines `window.BoosterAI.popups` as `1`; with older hosts they stay in the page.
+When a card or list row would open its popup, Issueflow instead posts
 `{ type: "issueflow:popup:1", route, title, width, height }` on the same channel and draws
 nothing: `route` is the standalone popup page `#popup/issue/<owner>/<repo>/<number>`,
 `title` the issue title (at most 200 characters) and `width`/`height` the wanted size in
