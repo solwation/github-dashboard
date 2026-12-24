@@ -1,10 +1,10 @@
 {
-  "baseCommit": "5dcda59ffdf5c97a96b639bd66d0d3240ed993d5",
+  "baseCommit": "63f1b753d5ec78eeb91fa9cf60cae12608f10fbb",
   "summary": {
-    "sv": "I BoosterAI öppnas ärendedetaljer nu i ett eget fönster som du kan flytta och ändra storlek på.",
-    "en": "In BoosterAI, issue details now open in their own window that you can move and resize."
+    "sv": "I BoosterAI öppnas ärendets kommentarer nu i ett eget fönster när du klickar på kommentarsräknaren.",
+    "en": "In BoosterAI, clicking the comment count now opens the issue's comments in their own window."
   },
   "issues": [
-    531
+    532
   ]
 }
