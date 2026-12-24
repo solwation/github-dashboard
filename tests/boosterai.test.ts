@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { boosterHost, boosterPopupHost, closeHostPopup, issuePopupRoute, openHostPopup, parsePopupRoute, POPUP_SIZE } from "../src/lib/boosterai";
+import { boosterHost, boosterPopupHost, closeHostPopup, commentsPopupRoute, issuePopupRoute, openHostPopup, parsePopupRoute, POPUP_SIZE } from "../src/lib/boosterai";
 
 function hostWindow(post = vi.fn()) {
   const channel = Object.assign(new EventTarget(), { postMessage: post });
@@ -11,7 +11,10 @@ function hostWindow(post = vi.fn()) {
 describe("BoosterAI popup protocol (#531)", () => {
   it("builds and parses only canonical issue popup routes", () => {
     expect(issuePopupRoute("solwation/github-dashboard", 531)).toBe("#popup/issue/solwation/github-dashboard/531");
-    expect(parsePopupRoute("#popup/issue/solwation/github-dashboard/531")).toEqual({ repository: "solwation/github-dashboard", number: 531 });
+    expect(parsePopupRoute("#popup/issue/solwation/github-dashboard/531")).toEqual({ view: "issue", repository: "solwation/github-dashboard", number: 531 });
+    expect(commentsPopupRoute("solwation/github-dashboard", 532)).toBe("#popup/comments/solwation/github-dashboard/532");
+    expect(parsePopupRoute("#popup/comments/solwation/github-dashboard/532")).toEqual({ view: "comments", repository: "solwation/github-dashboard", number: 532 });
+    expect(commentsPopupRoute("a/..", 1)).toBeNull();
     for (const [repository, number] of [["solwation", 1], ["a/b/c", 1], ["a/..", 1], ["a/b c", 1], ["a/b", 0], ["a/b", 1.5], ["a/b", Number.MAX_SAFE_INTEGER + 1]] as const)
       expect(issuePopupRoute(repository, number)).toBeNull();
     for (const hash of ["", "#overview", "#popup/issue/a/b", "#popup/issue/a/b/0", "#popup/issue/a/b/01", "#popup/issue/a/b/1/extra",

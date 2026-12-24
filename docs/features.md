@@ -161,3 +161,9 @@ on the board. Escape or its close button posts the string `issueflow:close:1`, a
 or sub-issue links open another popup window. Confirmation and settings dialogs stay in the
 page. Without a host, popups open in the page as before; the popup route opened directly
 in a browser uses the saved session, and closing it returns to the board.
+
+The comment count on a card or row works the same way (#532): with such a host it posts
+the request with the route `#popup/comments/<owner>/<repo>/<number>` instead of opening
+the comments dialog, and the new-comment marker is acknowledged in the page that was
+clicked, exactly as when the dialog opens. That popup document shows only the comment
+list and image viewer over the whole window.

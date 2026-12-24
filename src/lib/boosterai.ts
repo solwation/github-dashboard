@@ -43,19 +43,27 @@ export const POPUP_SIZE = { width: 720, height: 820 } as const;
 
 const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
 
-/** `#popup/issue/<owner>/<repo>/<number>`: the standalone page for one issue's details (#531). */
-export function issuePopupRoute(repository: string, number: number): string | null {
+/** What a popup page shows: one issue's details (#531) or its comments (#532). */
+export type PopupView = "issue" | "comments";
+
+function popupRoute(view: PopupView, repository: string, number: number): string | null {
   const [owner, repo, ...rest] = repository.split("/");
   if (rest.length || !owner || !repo || !NAME.test(owner) || !NAME.test(repo) || repo === "." || repo === ".." ||
       !Number.isSafeInteger(number) || number < 1) return null;
-  return `#popup/issue/${owner}/${repo}/${number}`;
+  return `#popup/${view}/${owner}/${repo}/${number}`;
 }
 
-export function parsePopupRoute(hash: string): { repository: string; number: number } | null {
-  const match = /^#popup\/issue\/([^/]+)\/([^/]+)\/([1-9]\d{0,9})$/.exec(hash);
+/** `#popup/issue/<owner>/<repo>/<number>`: the standalone page for one issue's details (#531). */
+export const issuePopupRoute = (repository: string, number: number) => popupRoute("issue", repository, number);
+
+/** `#popup/comments/<owner>/<repo>/<number>`: the standalone page for one issue's comments (#532). */
+export const commentsPopupRoute = (repository: string, number: number) => popupRoute("comments", repository, number);
+
+export function parsePopupRoute(hash: string): { view: PopupView; repository: string; number: number } | null {
+  const match = /^#popup\/(issue|comments)\/([^/]+)\/([^/]+)\/([1-9]\d{0,9})$/.exec(hash);
   if (!match) return null;
-  const repository = `${match[1]}/${match[2]}`, number = Number(match[3]);
-  return issuePopupRoute(repository, number) === hash ? { repository, number } : null;
+  const view = match[1] as PopupView, repository = `${match[2]}/${match[3]}`, number = Number(match[4]);
+  return popupRoute(view, repository, number) === hash ? { view, repository, number } : null;
 }
 
 /**

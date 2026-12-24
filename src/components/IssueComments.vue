@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, useId, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, useId, watch } from "vue";
 import { MessageCircle, X } from "@lucide/vue";
 import { imageGalleryKey, issueRepository, type ImageSource } from "../lib/comment-images";
 import CommentImages from "./CommentImages.vue";
+import { boosterPopupHost, commentsPopupRoute, openHostPopup } from "../lib/boosterai";
 import { useLanguage } from "../lib/i18n";
 import { useMarkdown } from "../lib/lazy-markdown";
 import { commentTimeLabel } from "../lib/time";
@@ -21,8 +22,11 @@ const props = withDefaults(defineProps<{
   demo?: boolean;
   loadComments?: (issue: Issue) => Promise<IssueComment[]>;
   session?: number;
+  /** The comments popup page (#532): the list fills the window, without trigger button or dialog. */
+  standalone?: boolean;
 }>(), { showNewBadge: true, showCountText: false, compactCount: false });
-const emit = defineEmits<{ read: [] }>();
+const emit = defineEmits<{ read: []; close: [] }>();
+const popupHost = boosterPopupHost();
 const { t, locale } = useLanguage();
 const hasNew = computed(() => Boolean(props.newComments && props.newComments > 0));
 const countLabel = computed(() => {
@@ -88,15 +92,26 @@ async function load() {
     if (open.value && current === revision) state.value = "error";
   }
 }
+/** Inside BoosterAI (#532) the comments open in a window of their own instead of a dialog here. */
+function openInHost() {
+  const repository = issueRepository(props.issue);
+  if (props.demo || !repository) return false;
+  return openHostPopup(popupHost, commentsPopupRoute(repository, props.issue.number),
+    `${t("Kommentarer för #{number}", { number: props.issue.number })} · ${props.issue.title}`);
+}
 async function show() {
   if (open.value) return;
+  // Reading is acknowledged here, in the board that shows the unread marker.
+  if (!props.standalone && openInHost()) { emit("read"); return; }
   now.value = Date.now();
   clock = setInterval(() => { now.value = Date.now(); }, 10000);
   open.value = true;
   await nextTick();
   if (!open.value) return;
-  dialog.value?.showModal();
-  emit("read");
+  if (!props.standalone) {
+    dialog.value?.showModal();
+    emit("read");
+  }
   void markdown.load();
   void load();
 }
@@ -129,6 +144,7 @@ function clear() {
   comments.value = [];
 }
 function close() {
+  if (props.standalone) { emit("close"); return; }
   const wasOpen = open.value || Boolean(dialog.value?.open);
   dialog.value?.close();
   clear();
@@ -138,10 +154,12 @@ function close() {
   }
 }
 watch([() => props.issue.id, () => props.issue.html_url, () => props.demo, () => props.session], close);
+onMounted(() => { if (props.standalone) void show(); });
 onBeforeUnmount(clear);
 </script>
 <template>
   <button
+    v-if="!standalone"
     ref="trigger"
     type="button"
     class="comment-count"
@@ -155,7 +173,8 @@ onBeforeUnmount(clear);
     <span class="comment-count-value">{{ countLabel }}</span>
     <span v-if="hasNew && showNewBadge !== false" class="new-comments-badge" aria-hidden="true">+{{ newComments }}</span>
   </button>
-  <dialog ref="dialog" class="comments-dialog" :aria-labelledby="titleId" @cancel.prevent="close" @close="clear" @keydown.esc.stop.prevent="close">
+  <component :is="standalone ? 'section' : 'dialog'" ref="dialog" class="comments-dialog" :class="{ 'comments-page': standalone }"
+    :aria-labelledby="titleId" @cancel.prevent="close" @close="clear" @keydown.esc.stop.prevent="close">
     <template v-if="open">
       <div class="comments-heading">
         <h2 :id="titleId">{{ t('Kommentarer för #{number}', { number: issue.number }) }}</h2>
@@ -188,7 +207,7 @@ onBeforeUnmount(clear);
         </div>
       </div>
     </template>
-  </dialog>
+  </component>
 </template>
 <style scoped>
 .comment-count { display: inline-flex; align-items: center; gap: .3rem; padding: .4rem; border: 0; background: transparent; color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; cursor: pointer; min-height: 32px; border-radius: .4rem; }
@@ -254,7 +273,8 @@ onBeforeUnmount(clear);
 }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .comments-dialog { box-sizing: border-box; width: min(44rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); overflow: hidden; border: 1px solid var(--line); border-radius: .8rem; padding: 1.2rem; color: var(--text); background: var(--surface); }
-.comments-dialog[open] { display: flex; flex-direction: column; }
+.comments-dialog[open], .comments-page { display: flex; flex-direction: column; }
+.comments-dialog.comments-page { flex: 1; width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
 .comments-body { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .comments-body:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 .comments-dialog::backdrop { background: #102b2a88; }

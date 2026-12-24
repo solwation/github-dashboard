@@ -2,7 +2,8 @@
 import { onBeforeUnmount, onMounted, provide, ref, shallowRef } from "vue";
 import { X } from "@lucide/vue";
 import IssueCard from "./components/IssueCard.vue";
-import { boosterHost, boosterPopupHost, closeHostPopup, issuePopupRoute, openHostPopup, requestBoosterToken } from "./lib/boosterai";
+import IssueComments from "./components/IssueComments.vue";
+import { boosterHost, boosterPopupHost, closeHostPopup, issuePopupRoute, openHostPopup, requestBoosterToken, type PopupView } from "./lib/boosterai";
 import { readSnapshot } from "./lib/content-cache";
 import { loadSettings } from "./lib/settings-store";
 import { loadToken } from "./lib/vault";
@@ -13,12 +14,12 @@ import { useLanguage } from "./lib/i18n";
 import type { Issue, Repo, Rules } from "./lib/model";
 
 /**
- * The standalone page for one issue's details (#531), `#popup/issue/<owner>/<repo>/<number>`: BoosterAI opens it in its own
- * window instead of drawing the popup over the board. It shows only the popup's content, signed in through the host channel
+ * The standalone page for one issue's details (#531) or comments (#532), `#popup/<view>/<owner>/<repo>/<number>`: BoosterAI
+ * opens it in its own window instead of drawing the popup over the board. It shows only the popup's content, signed in through the host channel
  * (in a browser, the saved session), from the board's encrypted content cache first and then GitHub. It runs no board
  * sync, notifications or settings writes, so closing it changes nothing in the board that opened it.
  */
-const props = defineProps<{ repository: string; number: number }>();
+const props = defineProps<{ view: PopupView; repository: string; number: number }>();
 const { t } = useLanguage();
 const host = boosterHost(), popupHost = boosterPopupHost();
 const state = ref<"loading" | "signin" | "missing" | "shown">("loading");
@@ -54,7 +55,8 @@ provide(fileLoaderKey, async (name: string, path: string, ref?: string) => {
 function show(next: Issue) {
   issue.value = next;
   state.value = "shown";
-  document.title = `#${next.number} ${next.title} · Issueflow`;
+  const heading = props.view === "comments" ? t("Kommentarer för #{number}", { number: next.number }) : `#${next.number}`;
+  document.title = `${heading} ${next.title} · Issueflow`;
 }
 
 async function load() {
@@ -112,7 +114,9 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="popup-page">
-    <div class="row-popup" role="region" :aria-label="issue?.title ?? `${repository}#${number}`">
+    <IssueComments v-if="view === 'comments' && state === 'shown' && issue" standalone :issue="issue" :count="issue.comments ?? 0"
+      :load-comments="loaders.comments" @close="close" />
+    <div v-else class="row-popup" role="region" :aria-label="issue?.title ?? `${repository}#${number}`">
       <button type="button" class="row-popup-close" :aria-label="t('Stäng')" :title="t('Stäng')" @click="close">
         <X :size="20" aria-hidden="true" />
       </button>
