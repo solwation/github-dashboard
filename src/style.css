@@ -3247,6 +3247,24 @@ a.sidebar-repository:focus-visible {
 /* List swimlanes are one joined table: repository columns and shared status bands. */
 .swimlane-table-viewport { width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: var(--space-2); container-type: inline-size; background: var(--surface); }
 .swimlane-table-viewport:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* #534: inside BoosterAI the page is a pane's content, so a table wider than the pane scrolls the document: its
+   scrollbar is the pane's own, at the bottom edge beside the vertical one, not an inner one above the footer. The board
+   becomes the width container (100cqi stays the visible width), the box takes the table's full width, and the status
+   labels, focus and jumps stop at main's content edge (--host-board-left, App.vue) instead of under the fixed sidebar.
+   #536: the workspace grows with the board, so its other parts can be sticky sideways and keep the visible width.
+   Browsers keep the inner scroller, which leaves the page chrome in place. */
+:root[data-host="boosterai"] { scroll-padding-left: var(--host-board-left, 0px); }
+.host-wide-board { width: max(var(--host-workspace-width, 100%), calc(var(--project-count) * min(22rem, var(--host-board-width, 100%)) + 2px + var(--host-workspace-width, 100%) - var(--host-board-width, 100%))); }
+.host-wide-board > .topbar { left: var(--host-workspace-left, 0px); width: var(--host-workspace-width, 100%); }
+.host-wide-board > main > .notice,
+.host-wide-board .board-chrome,
+.host-wide-board .board-footer { position: sticky; left: var(--host-board-left, 0px); width: var(--host-board-width, 100%); }
+/* Tooltips and menus that open downwards stay above the board, and below the sticky header. */
+.host-wide-board .board-chrome { z-index: 3; }
+.host-wide-board .swimlane-board.list-mode { width: var(--host-board-width, 100%); container-type: inline-size; }
+.host-wide-board .swimlane-table-viewport { width: max(100%, calc(var(--project-count) * min(22rem, 100cqi) + 2px)); overflow-x: visible; overscroll-behavior-x: auto; container-type: normal; }
+.host-wide-board .swimlane-table-status .board-column { left: var(--host-board-left, 0px); }
+.host-wide-board .swimlane-table-project { scroll-margin-inline: 0; }
 .swimlane-table { width: 100%; min-width: calc(var(--project-count) * min(22rem, 100cqi)); table-layout: fixed; border-collapse: collapse; text-align: left; }
 .swimlane-table th, .swimlane-table td { padding: 0; vertical-align: top; font-weight: normal; }
 .swimlane-table-project { padding: var(--space-3) !important; border-inline-end: 1px solid var(--line); border-bottom: 1px solid var(--line); box-shadow: inset 0 3px var(--repository-color); scroll-margin: calc(var(--topbar-height, 58px) + var(--space-2)) var(--space-2); }

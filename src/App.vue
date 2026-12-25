@@ -3,6 +3,8 @@ import { statisticsRepositoryCollapsed } from "./lib/statistics-preferences";
 import { useLanguage } from "./lib/i18n";
 import { boosterHost, requestBoosterToken } from "./lib/boosterai";
 const booster = boosterHost();
+// #534: inside BoosterAI the page is a pane's content, so a wide board scrolls the document (style.css).
+if (booster) document.documentElement.dataset.host = "boosterai";
 import { browserTimeZone } from "./lib/browser-time";
 const accountTimeZone = browserTimeZone();
 const { t, locale, preference, setLanguage } = useLanguage();
@@ -2481,6 +2483,35 @@ onMounted(() => {
   }
 });
 onUnmounted(() => topbarObserver?.disconnect());
+// #534: in BoosterAI a List board wider than the pane scrolls the document beside the fixed sidebar. The rest of the page
+// stays in view (#536): the workspace grows with the board, and its other parts are sticky at the pane's visible width.
+const hostWideBoard = computed(() => !!booster && workspaceOpen.value && currentView.value === "overview" && swimlanes.value && listMode.value && contentLanes.value.length > 0);
+const mainElement = ref<HTMLElement | null>(null);
+// The sticky toolbar is its own layer, so the full-screen handle on the pane's edge leaves it to stay above the open sidebar.
+const handleBesideSidebar = ref(false);
+let boardInsetObserver: ResizeObserver | undefined;
+function updateBoardInset() {
+  const main = mainElement.value;
+  if (!booster || !main) return;
+  const root = document.documentElement, style = getComputedStyle(main);
+  const left = Math.round(main.getBoundingClientRect().left + window.scrollX), width = root.clientWidth - left;
+  const paddingLeft = parseFloat(style.paddingLeft), paddingRight = parseFloat(style.paddingRight);
+  root.style.setProperty("--host-workspace-left", `${left}px`);
+  root.style.setProperty("--host-workspace-width", `${width}px`);
+  root.style.setProperty("--host-board-left", `${left + paddingLeft}px`);
+  root.style.setProperty("--host-board-width", `${width - paddingLeft - paddingRight}px`);
+  handleBesideSidebar.value = hostWideBoard.value && matchMedia("(min-width: 651px) and (min-height: 501px)").matches;
+}
+// The sidebar's width follows the pane's width and full screen. Observing main as well would loop: it grows with the values set here.
+onMounted(() => {
+  if (!booster || typeof ResizeObserver === "undefined") return;
+  boardInsetObserver = new ResizeObserver(updateBoardInset);
+  boardInsetObserver.observe(document.documentElement);
+  // Before the other observers measure; the observer above catches the rest, such as a vertical scrollbar.
+  window.addEventListener("resize", updateBoardInset);
+});
+watch([boardFullscreen, hostWideBoard], updateBoardInset, { flush: "post" });
+onUnmounted(() => { boardInsetObserver?.disconnect(); window.removeEventListener("resize", updateBoardInset); });
 onMounted(() => {
   sync.start();
   window.addEventListener("hashchange", navigateWorkspace);
@@ -2633,7 +2664,8 @@ onMounted(async () => {
     @click="closeMobileSidebar"
     aria-hidden="true"
   ></div>
-  <div class="workspace">
+  <div id="board-fullscreen-handle-slot"></div>
+  <div class="workspace" :class="{ 'host-wide-board': hostWideBoard }" :style="hostWideBoard ? { '--project-count': contentLanes.length } : undefined">
     <header v-show="!boardFullscreen" ref="topbar" class="topbar">
       <button type="button" class="mobile-drawer-opener" :aria-label="t('Öppna vänstermeny')" :title="t('Öppna vänstermeny')"
         aria-controls="app-sidebar" :aria-expanded="mobileSidebarOpen" @click="openMobileSidebar"><PanelLeft :size="20" aria-hidden="true" /></button>
@@ -2709,7 +2741,7 @@ onMounted(async () => {
       </div>
       </div>
     </header>
-    <main :id="currentView === 'statistics' && workspaceOpen ? 'statistics' : 'overview'" tabindex="-1">
+    <main ref="mainElement" :id="currentView === 'statistics' && workspaceOpen ? 'statistics' : 'overview'" tabindex="-1">
       <div v-if="cacheWarning" class="notice" role="status">{{ t("Innehållscachen kunde inte sparas. Översikten fungerar, men nästa start kan behöva hämta innehållet igen.") }} {{ t(cacheWarning) }}</div>
       <div
         v-if="notificationNotice && !editing"
@@ -2855,6 +2887,7 @@ onMounted(async () => {
       <template v-else>
         <StatisticsView :navigation="statisticsNavigation" v-if="currentView === 'statistics'" :client="api" :credential="sessionToken" :repositories="statisticsRepositories" v-model:preferences="statisticsPreferences" :demo="isDemo" :session="generation" :rules="rules" />
         <div v-show="currentView === 'overview'">
+        <div class="board-chrome">
         <section v-show="!boardFullscreen" class="page-heading">
           <h1>
             {{ t("Projektöversikt") }}<span class="heading-dot">.</span>
@@ -2876,10 +2909,11 @@ onMounted(async () => {
           @choose-repositories="picker = true" />
         <!-- data-busy (#151): non-visual "sync finished" signal for tests; per-repository and combined headers show status. -->
         <div class="board-toolbar" :data-busy="busy ? 'true' : 'false'">
-          <button v-if="boardFullscreen" type="button" class="board-fullscreen-handle"
+          <Teleport defer to="#board-fullscreen-handle-slot" :disabled="!handleBesideSidebar"
+          ><button v-if="boardFullscreen" type="button" class="board-fullscreen-handle"
             :aria-label="mobileSidebarOpen ? t('Dölj vänstermeny') : t('Öppna vänstermeny')" :title="mobileSidebarOpen ? t('Dölj vänstermeny') : t('Öppna vänstermeny')"
             aria-controls="app-sidebar" :aria-expanded="mobileSidebarOpen" @click="toggleFullscreenSidebar"
-            ><PanelLeftClose v-if="mobileSidebarOpen" :size="16" aria-hidden="true" /><PanelLeftOpen v-else :size="16" aria-hidden="true" /></button>
+            ><PanelLeftClose v-if="mobileSidebarOpen" :size="16" aria-hidden="true" /><PanelLeftOpen v-else :size="16" aria-hidden="true" /></button></Teleport>
           <label id="issue-search" class="search"
             ><Search :size="17" /><input ref="issueSearch"
               v-model="query"
@@ -2935,6 +2969,7 @@ onMounted(async () => {
           <EyeOff :size="32" aria-hidden="true" />
           <h2>{{ t("Alla repositories är dolda") }}</h2>
           <p>{{ t("Visa dem igen i vänstermenyn eller under Ordna repositories i Inställningar.") }}</p>
+        </div>
         </div>
         <p class="sr-only" role="status" aria-live="polite">{{ layoutAnnouncement }}</p>
         <p class="sr-only" role="status" aria-live="polite">{{ mobileNavigationAnnouncement }}</p>
@@ -3033,8 +3068,8 @@ onMounted(async () => {
         </RepositorySection>
         </template>
         <section v-else-if="swimlanes && contentLanes.length" class="swimlane-board" :class="{ 'list-mode': listMode }" :aria-label="t('Simbanor per repository')">
-          <div v-if="listMode" class="swimlane-table-viewport" tabindex="0" :aria-label="t('Simbanor per repository')">
-            <table class="swimlane-table" :style="{ '--project-count': contentLanes.length }">
+          <div v-if="listMode" class="swimlane-table-viewport" tabindex="0" :aria-label="t('Simbanor per repository')" :style="{ '--project-count': contentLanes.length }">
+            <table class="swimlane-table">
               <caption class="sr-only">{{ t('Simbanor per repository') }}</caption>
               <thead><tr>
                 <th v-for="lane in contentLanes" :id="'repo-' + lane.repo.id" :key="lane.repo.id" scope="col" class="swimlane-table-project" tabindex="-1" :data-repository="lane.repo.full_name" :style="{ '--repository-color': workspaceRepositoryColors[lane.repo.full_name] }">
