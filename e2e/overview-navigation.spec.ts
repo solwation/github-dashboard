@@ -62,8 +62,8 @@ for (const width of [390, 1440]) {
     // Main lands just below the sticky header on every width (#145, #153).
     expect(await page.locator("main").evaluate(element => Math.abs(element.getBoundingClientRect().top
       - document.querySelector(".topbar")!.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
-    expect(Math.abs((await page.locator(".topbar").boundingBox())!.y
-      - (await page.evaluate(() => innerWidth <= 650 ? document.querySelector(".sidebar")!.getBoundingClientRect().bottom : 0)))).toBeLessThanOrEqual(1);
+    // The sidebar is a fixed column or an off-canvas drawer, so the header is at the top on every width (#538).
+    expect(Math.abs((await page.locator(".topbar").boundingBox())!.y)).toBeLessThanOrEqual(1);
     await expect(search).toHaveValue("Keep");
     await expect(page.locator(".issue-title")).toHaveCount(6);
     // Still signed in; on phones Logga ut lives in the collapsed menu (#266).
@@ -81,8 +81,8 @@ for (const width of [390, 1440]) {
     // Main lands just below the sticky header on every width (#145, #153).
     expect(await page.locator("main").evaluate(element => Math.abs(element.getBoundingClientRect().top
       - document.querySelector(".topbar")!.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
-    expect(Math.abs((await page.locator(".topbar").boundingBox())!.y
-      - (await page.evaluate(() => innerWidth <= 650 ? document.querySelector(".sidebar")!.getBoundingClientRect().bottom : 0)))).toBeLessThanOrEqual(1);
+    // The sidebar is a fixed column or an off-canvas drawer, so the header is at the top on every width (#538).
+    expect(Math.abs((await page.locator(".topbar").boundingBox())!.y)).toBeLessThanOrEqual(1);
   });
 }
 
