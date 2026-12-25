@@ -23,6 +23,15 @@
         "issues": [
           534
         ]
+      },
+      {
+        "text": {
+          "sv": "Kan en bild i en kommentar inte visas leder länken Visa på GitHub nu till rätt gren eller commit, även när bilden inte ligger på main.",
+          "en": "When a comment image cannot be shown, its View on GitHub link now opens the right branch or commit, even if the image is not on main."
+        },
+        "issues": [
+          535
+        ]
       }
     ]
   },

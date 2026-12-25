@@ -1,10 +1,11 @@
 {
   "baseCommit": "e52e51acbaaa62e3d1ffb5099936142371fd6163",
   "summary": {
-    "sv": "I BoosterAI rullar en bred tavla nu i sidled med hela rutan, så att rullningslisten ligger längst ner i rutan och inte inne i tavlan.",
-    "en": "In BoosterAI, a wide board now scrolls sideways with the whole pane, so the scrollbar sits at the pane's bottom edge, not inside the board."
+    "sv": "I BoosterAI rullar en bred tavla nu i sidled med hela rutan. Länken Visa på GitHub för bilder som inte kan visas leder till rätt gren eller commit.",
+    "en": "In BoosterAI, a wide board now scrolls sideways with the whole pane. View on GitHub links for images that cannot be shown open the right branch or commit."
   },
   "issues": [
-    534
+    534,
+    535
   ]
 }
