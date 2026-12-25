@@ -9,6 +9,7 @@ import {
   fileLoaderKey,
   imageDocument,
   imageGalleryKey,
+  imageSourcePageUrl,
   normalizeRepoPath,
   parseGitHubRepoFileUrl,
   renderLoadedImages,
@@ -108,15 +109,7 @@ function renderPlaceholder(attrs: Record<string, string>, fallbackUrl?: string):
     fallbackUrl,
   ]);
 
-  let targetUrl = rawSrc;
-  if (rawSrc && !rawSrc.includes("://") && props.repository) {
-    targetUrl = `https://github.com/${props.repository}/blob/main/${rawSrc.replace(/^\/+/, "")}`;
-  } else if (rawSrc) {
-    const repoRef = parseGitHubRepoFileUrl(rawSrc);
-    if (repoRef) {
-      targetUrl = `https://github.com/${repoRef.repository}/blob/main/${repoRef.path}`;
-    }
-  }
+  const targetUrl = imageSourcePageUrl(rawSrc, props.repository);
 
   const reasonHtml = reason
     ? `<span class="image-placeholder-reason">${escapeHtml(reason)}</span>`

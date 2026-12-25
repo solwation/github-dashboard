@@ -1176,3 +1176,22 @@ for (const scenario of [
   await expect(inline.getByRole("button", { name: "Öppna bild: Plan" })).toBeFocused();
   await page.close();
 });
+
+test("a failed image's placeholder links to the commit or branch in its address (#535)", async ({ page }, testInfo) => {
+  await page.route("https://github.com/sample/comment-project/**", route => route.abort());
+  const base = "https://github.com/sample/comment-project";
+  await connect(page, async route => {
+    await route.fulfill({ json: [comment(1, [
+      `![Commit](${base}/blob/c6b23ea02a7b8e57929ce6bf3f090bb7090aa0b9/534/commit.png?raw=true)`,
+      `![Branch](${base}/blob/evidence/534/branch.png?raw=true)`,
+      "![Relative](docs/relative.png)",
+    ].join("\n\n"))] });
+  });
+  await page.getByRole("button", { name: "102 kommentarer" }).click();
+  const dialog = page.getByRole("dialog", { name: "Kommentarer för #1" });
+  const link = (name: string) => dialog.getByRole("group", { name: `Bild: ${name}`, exact: true }).first().getByRole("link", { name: "Visa på GitHub" });
+  await expect(link("Commit")).toHaveAttribute("href", `${base}/blob/c6b23ea02a7b8e57929ce6bf3f090bb7090aa0b9/534/commit.png`);
+  await expect(link("Branch")).toHaveAttribute("href", `${base}/blob/evidence/534/branch.png`);
+  await expect(link("Relative")).toHaveAttribute("href", `${base}/blob/main/docs/relative.png`);
+  await page.screenshot({ path: testInfo.outputPath("placeholder-links.png") });
+});

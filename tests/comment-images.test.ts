@@ -5,6 +5,7 @@ import {
   isDescriptiveImageText,
   issueRepository,
   normalizeRepoPath,
+  imageSourcePageUrl,
   parseGitHubRepoFileUrl,
   parseReleaseAssetUrl,
   renderLoadedImages,
@@ -281,6 +282,17 @@ describe("comment image detection and carousel extraction (#442)", () => {
     expect(parseGitHubRepoFileUrl("https://example.com/owner/repo/raw/main/pic.png")).toBeNull();
     expect(parseGitHubRepoFileUrl("")).toBeNull();
     expect(parseGitHubRepoFileUrl(null)).toBeNull();
+  });
+
+  it.each([
+    ["a commit in a blob URL", "https://github.com/o/r/blob/c6b23ea02a7b/534/wide.png?raw=true", "https://github.com/o/r/blob/c6b23ea02a7b/534/wide.png"],
+    ["a commit in a raw.githubusercontent.com URL", "https://raw.githubusercontent.com/o/r/c6b23ea02a7b/534/wide.png?token=x", "https://github.com/o/r/blob/c6b23ea02a7b/534/wide.png"],
+    ["a branch", "https://github.com/o/r/raw/evidence/534/wide.png", "https://github.com/o/r/blob/evidence/534/wide.png"],
+    ["a branch and encoded characters", "https://github.com/o/r/blob/fix%23534/my%20shot.png", "https://github.com/o/r/blob/fix%23534/my%20shot.png"],
+    ["a relative path", "/docs/wide.png", "https://github.com/sample/project/blob/main/docs/wide.png"],
+    ["another address", "https://example.com/wide.png", "https://example.com/wide.png"],
+  ])("links a failed image to its GitHub page, for %s (#535)", (_, src, expected) => {
+    expect(imageSourcePageUrl(src, "sample/project")).toBe(expected);
   });
 
   it("sanitizes and renders escaped HTML img tags into safe comment thumbnails (#450)", () => {

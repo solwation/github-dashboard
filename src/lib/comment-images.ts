@@ -104,6 +104,24 @@ export function parseGitHubRepoFileUrl(urlStr: string | null | undefined): GitHu
   }
 }
 
+/**
+ * The GitHub page of an image source. A repository file URL keeps its own commit or branch, since the
+ * file may not exist on `main` (#535); a relative path has none and points at `main`.
+ */
+export function imageSourcePageUrl(rawSrc: string, repository?: string): string {
+  if (!rawSrc) return "";
+  if (!rawSrc.includes("://")) {
+    return repository ? `https://github.com/${repository}/blob/main/${rawSrc.replace(/^\/+/, "")}` : rawSrc;
+  }
+  const file = parseGitHubRepoFileUrl(rawSrc);
+  if (!file) return rawSrc;
+  // Taken from the URL's own path, so characters such as %20 and %23 stay encoded.
+  const url = new URL(file.url);
+  const segments = url.pathname.replace(/^\/+/, "").split("/");
+  const refAndPath = segments.slice(url.hostname === "github.com" ? 3 : 2).join("/");
+  return `https://github.com/${file.repository}/blob/${refAndPath}`;
+}
+
 export function parseReleaseAssetUrl(urlStr: string | null | undefined): ReleaseAssetRef | null {
   if (!urlStr) return null;
   const clean = urlStr.trim();
