@@ -1,11 +1,10 @@
 {
-  "baseCommit": "e52e51acbaaa62e3d1ffb5099936142371fd6163",
+  "baseCommit": "01dab8aa616a2840cb96d65c900cf7bd171e6c31",
   "summary": {
-    "sv": "I BoosterAI rullar en bred tavla nu i sidled med hela rutan. Länken Visa på GitHub för bilder som inte kan visas leder till rätt gren eller commit.",
-    "en": "In BoosterAI, a wide board now scrolls sideways with the whole pane. View on GitHub links for images that cannot be shown open the right branch or commit."
+    "sv": "Kan en bild i en kommentar inte visas leder länken Visa på GitHub nu till rätt gren eller commit, även när bilden inte ligger på main.",
+    "en": "When a comment image cannot be shown, its View on GitHub link now opens the right branch or commit, even if the image is not on main."
   },
   "issues": [
-    534,
     535
   ]
 }
