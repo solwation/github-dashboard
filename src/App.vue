@@ -2483,24 +2483,35 @@ onMounted(() => {
   }
 });
 onUnmounted(() => topbarObserver?.disconnect());
-// #534: in BoosterAI the board scrolls with the document beside the fixed sidebar; main's content edge
-// keeps sticky status labels, focus and jumps clear of the sidebar.
+// #534: in BoosterAI a List board wider than the pane scrolls the document beside the fixed sidebar. The rest of the page
+// stays in view (#536): the workspace grows with the board, and its other parts are sticky at the pane's visible width.
+const hostWideBoard = computed(() => !!booster && workspaceOpen.value && currentView.value === "overview" && swimlanes.value && listMode.value && contentLanes.value.length > 0);
 const mainElement = ref<HTMLElement | null>(null);
+// The sticky toolbar is its own layer, so the full-screen handle on the pane's edge leaves it to stay above the open sidebar.
+const handleBesideSidebar = ref(false);
 let boardInsetObserver: ResizeObserver | undefined;
 function updateBoardInset() {
   const main = mainElement.value;
-  if (!main) return;
-  const style = getComputedStyle(main), padding = parseFloat(style.paddingLeft);
-  document.documentElement.style.setProperty("--host-board-left", `${Math.round(main.getBoundingClientRect().left + window.scrollX + padding)}px`);
-  document.documentElement.style.setProperty("--host-board-end-padding", `${parseFloat(style.paddingRight)}px`);
+  if (!booster || !main) return;
+  const root = document.documentElement, style = getComputedStyle(main);
+  const left = Math.round(main.getBoundingClientRect().left + window.scrollX), width = root.clientWidth - left;
+  const paddingLeft = parseFloat(style.paddingLeft), paddingRight = parseFloat(style.paddingRight);
+  root.style.setProperty("--host-workspace-left", `${left}px`);
+  root.style.setProperty("--host-workspace-width", `${width}px`);
+  root.style.setProperty("--host-board-left", `${left + paddingLeft}px`);
+  root.style.setProperty("--host-board-width", `${width - paddingLeft - paddingRight}px`);
+  handleBesideSidebar.value = hostWideBoard.value && matchMedia("(min-width: 651px) and (min-height: 501px)").matches;
 }
-watch(mainElement, main => {
-  boardInsetObserver?.disconnect();
-  if (!booster || !main || typeof ResizeObserver === "undefined") return;
+// The sidebar's width follows the pane's width and full screen. Observing main as well would loop: it grows with the values set here.
+onMounted(() => {
+  if (!booster || typeof ResizeObserver === "undefined") return;
   boardInsetObserver = new ResizeObserver(updateBoardInset);
-  boardInsetObserver.observe(main);
+  boardInsetObserver.observe(document.documentElement);
+  // Before the other observers measure; the observer above catches the rest, such as a vertical scrollbar.
+  window.addEventListener("resize", updateBoardInset);
 });
-onUnmounted(() => boardInsetObserver?.disconnect());
+watch([boardFullscreen, hostWideBoard], updateBoardInset, { flush: "post" });
+onUnmounted(() => { boardInsetObserver?.disconnect(); window.removeEventListener("resize", updateBoardInset); });
 onMounted(() => {
   sync.start();
   window.addEventListener("hashchange", navigateWorkspace);
@@ -2653,7 +2664,8 @@ onMounted(async () => {
     @click="closeMobileSidebar"
     aria-hidden="true"
   ></div>
-  <div class="workspace">
+  <div id="board-fullscreen-handle-slot"></div>
+  <div class="workspace" :class="{ 'host-wide-board': hostWideBoard }" :style="hostWideBoard ? { '--project-count': contentLanes.length } : undefined">
     <header v-show="!boardFullscreen" ref="topbar" class="topbar">
       <button type="button" class="mobile-drawer-opener" :aria-label="t('Öppna vänstermeny')" :title="t('Öppna vänstermeny')"
         aria-controls="app-sidebar" :aria-expanded="mobileSidebarOpen" @click="openMobileSidebar"><PanelLeft :size="20" aria-hidden="true" /></button>
@@ -2875,6 +2887,7 @@ onMounted(async () => {
       <template v-else>
         <StatisticsView :navigation="statisticsNavigation" v-if="currentView === 'statistics'" :client="api" :credential="sessionToken" :repositories="statisticsRepositories" v-model:preferences="statisticsPreferences" :demo="isDemo" :session="generation" :rules="rules" />
         <div v-show="currentView === 'overview'">
+        <div class="board-chrome">
         <section v-show="!boardFullscreen" class="page-heading">
           <h1>
             {{ t("Projektöversikt") }}<span class="heading-dot">.</span>
@@ -2896,10 +2909,11 @@ onMounted(async () => {
           @choose-repositories="picker = true" />
         <!-- data-busy (#151): non-visual "sync finished" signal for tests; per-repository and combined headers show status. -->
         <div class="board-toolbar" :data-busy="busy ? 'true' : 'false'">
-          <button v-if="boardFullscreen" type="button" class="board-fullscreen-handle"
+          <Teleport defer to="#board-fullscreen-handle-slot" :disabled="!handleBesideSidebar"
+          ><button v-if="boardFullscreen" type="button" class="board-fullscreen-handle"
             :aria-label="mobileSidebarOpen ? t('Dölj vänstermeny') : t('Öppna vänstermeny')" :title="mobileSidebarOpen ? t('Dölj vänstermeny') : t('Öppna vänstermeny')"
             aria-controls="app-sidebar" :aria-expanded="mobileSidebarOpen" @click="toggleFullscreenSidebar"
-            ><PanelLeftClose v-if="mobileSidebarOpen" :size="16" aria-hidden="true" /><PanelLeftOpen v-else :size="16" aria-hidden="true" /></button>
+            ><PanelLeftClose v-if="mobileSidebarOpen" :size="16" aria-hidden="true" /><PanelLeftOpen v-else :size="16" aria-hidden="true" /></button></Teleport>
           <label id="issue-search" class="search"
             ><Search :size="17" /><input ref="issueSearch"
               v-model="query"
@@ -2955,6 +2969,7 @@ onMounted(async () => {
           <EyeOff :size="32" aria-hidden="true" />
           <h2>{{ t("Alla repositories är dolda") }}</h2>
           <p>{{ t("Visa dem igen i vänstermenyn eller under Ordna repositories i Inställningar.") }}</p>
+        </div>
         </div>
         <p class="sr-only" role="status" aria-live="polite">{{ layoutAnnouncement }}</p>
         <p class="sr-only" role="status" aria-live="polite">{{ mobileNavigationAnnouncement }}</p>

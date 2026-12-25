@@ -273,7 +273,7 @@ for (const mode of ["host", "browser"] as const) {
           if (evidence) await page.screenshot({ path: `${evidence}/${mode}-list-${size.width}x${size.height}-${theme}.png` });
           continue;
         }
-        // The inner box is no scroller any more (its scrollWidth includes the end gap), so the document scrolls.
+        // The inner box is no scroller any more, so the document scrolls.
         await expect(viewport).toHaveCSS("overflow-x", "visible");
         expect(measured.document).toBeGreaterThan(100);
         // The box reaches the table's right edge, and the footer is below it rather than beside an inner scrollbar.
@@ -295,7 +295,17 @@ for (const mode of ["host", "browser"] as const) {
         await expect.poll(async () => (await overflow()).scrollX).toBeGreaterThan(0);
         expect(await viewport.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle)).toBe("solid");
         await page.keyboard.press("End");
+        // #536: the header, summary, toolbar and footer stay where they were while only the board moves sideways.
+        await page.evaluate(() => scrollTo(0, 0));
+        const chrome = () => page.evaluate(() => [".topbar", ".page-heading", ".stats", ".board-toolbar", ".board-footer"].map(selector => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          return { selector, left: Math.round(box.left), right: Math.round(box.right) };
+        }));
+        const before = await chrome();
+        for (const part of before) { expect(part.left).toBeGreaterThanOrEqual(edges.content - edges.padding - 1); expect(part.right).toBeLessThanOrEqual(size.width); }
         await page.evaluate(() => scrollTo(document.documentElement.scrollWidth, scrollY));
+        expect((await overflow()).scrollX).toBeGreaterThan(100);
+        expect(await chrome()).toEqual(before);
         const scrolled = await page.evaluate(() => {
           const label = document.querySelector(".swimlane-table-status .board-column")!.getBoundingClientRect();
           const last = [...document.querySelectorAll(".swimlane-table-project")].at(-1)!.getBoundingClientRect();
@@ -310,6 +320,8 @@ for (const mode of ["host", "browser"] as const) {
         expect(scrolled.labelRight).toBeLessThanOrEqual(size.width);
         // Scrolled to the end, main's side padding remains to the right of the board.
         expect(Math.abs(size.width - scrolled.last - edges.padding)).toBeLessThanOrEqual(2);
+        // A long jump paints its far end a moment later.
+        if (evidence) await page.waitForTimeout(500);
         if (evidence) await page.screenshot({ path: `${evidence}/${mode}-list-${size.width}x${size.height}-${theme}-scrolled.png` });
         // A jump to the first repository column brings it back beside the sidebar, not under it.
         await page.locator(".swimlane-table-project").first().evaluate(el => el.scrollIntoView({ block: "nearest", inline: "nearest" }));
@@ -318,5 +330,34 @@ for (const mode of ["host", "browser"] as const) {
         await page.evaluate(() => scrollTo(0, 0));
       }
     }
+    if (!hosted) return;
+    // #536: in full screen the toolbar stays too, and the edge handle stays usable above the open sidebar's backdrop.
+    await page.getByRole("button", { name: "Helskärm", exact: true }).click();
+    const toolbar = page.locator(".board-toolbar"), left = async () => Math.round((await toolbar.boundingBox())!.x);
+    const start = await left();
+    expect(start).toBeLessThan(60);
+    await page.evaluate(() => scrollTo(document.documentElement.scrollWidth, 0));
+    expect((await overflow()).scrollX).toBeGreaterThan(50);
+    expect(await left()).toBe(start);
+    await expect(page.getByRole("button", { name: "Stäng helskärm", exact: true })).toBeInViewport();
+    await page.getByRole("button", { name: "Öppna vänstermeny", exact: true }).click();
+    await expect(page.locator("aside.sidebar")).toBeVisible();
+    if (evidence) await page.screenshot({ path: `${evidence}/${mode}-fullscreen-menu.png` });
+    await page.getByRole("button", { name: "Dölj vänstermeny", exact: true }).click();
+    await expect(page.locator("aside.sidebar")).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("header.topbar")).toBeVisible();
+    // A phone-width pane keeps the handle in the toolbar row, and leaving List hands the page its ordinary width back.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Helskärm", exact: true }).click();
+    await expect(toolbar.locator(".board-fullscreen-handle")).toBeVisible();
+    await page.evaluate(() => scrollTo(document.documentElement.scrollWidth, 0));
+    expect((await overflow()).scrollX).toBeGreaterThan(100);
+    if (evidence) await page.screenshot({ path: `${evidence}/${mode}-fullscreen-390.png` });
+    await page.getByRole("button", { name: "Stäng helskärm", exact: true }).click();
+    await page.evaluate(() => scrollTo(document.documentElement.scrollWidth, 0));
+    if (evidence) await page.screenshot({ path: `${evidence}/${mode}-list-390-scrolled.png` });
+    await viewMode.getByRole("button", { name: "Kort", exact: true }).click();
+    await expect.poll(async () => (await overflow()).document).toBeLessThanOrEqual(0);
   });
 }

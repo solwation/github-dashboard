@@ -17,11 +17,12 @@
       },
       {
         "text": {
-          "sv": "I BoosterAI rullar en bred tavla i listläge nu med hela sidan, så att rullningslisten ligger längst ner i rutan. Statusbanden står kvar till vänster.",
-          "en": "In BoosterAI, a wide board in list mode now scrolls with the whole page, so the scrollbar sits at the bottom of the pane. Status bands stay on the left."
+          "sv": "I BoosterAI rullar en bred tavla i listläge nu med hela sidan, så att rullningslisten ligger längst ner i rutan. Sidhuvud, sammanfattning, verktygsrad, statusband och sidfot står kvar.",
+          "en": "In BoosterAI, a wide board in list mode now scrolls with the whole page, so the scrollbar sits at the bottom of the pane. The header, summary, toolbar, status bands and footer stay in place."
         },
         "issues": [
-          534
+          534,
+          536
         ]
       },
       {

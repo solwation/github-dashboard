@@ -172,5 +172,5 @@ list and image viewer over the whole window.
 Inside the pane (`<html data-host="boosterai">`), a Swimlanes List wider than the pane
 scrolls the page itself (#534), so its horizontal scrollbar is the pane's own at the bottom
 edge rather than an inner one above the footer. Status band labels stay at the board's left
-edge beside the sidebar while the repository columns scroll, and the page header and
-footer scroll with the page. In a browser the board keeps its own horizontal scroller.
+edge beside the sidebar while the repository columns scroll. The page header, summary,
+toolbar and footer keep the visible width and stay in place too (#536). In a browser the board keeps its own horizontal scroller.
