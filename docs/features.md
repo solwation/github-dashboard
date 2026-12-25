@@ -168,3 +168,9 @@ the request with the route `#popup/comments/<owner>/<repo>/<number>` instead of 
 the comments dialog, and the new-comment marker is acknowledged in the page that was
 clicked, exactly as when the dialog opens. That popup document shows only the comment
 list and image viewer over the whole window.
+
+Inside the pane (`<html data-host="boosterai">`), a Swimlanes List wider than the pane
+scrolls the page itself (#534), so its horizontal scrollbar is the pane's own at the bottom
+edge rather than an inner one above the footer. Status band labels stay at the board's left
+edge beside the sidebar while the repository columns scroll, and the page header and
+footer scroll with the page. In a browser the board keeps its own horizontal scroller.

@@ -3,6 +3,8 @@ import { statisticsRepositoryCollapsed } from "./lib/statistics-preferences";
 import { useLanguage } from "./lib/i18n";
 import { boosterHost, requestBoosterToken } from "./lib/boosterai";
 const booster = boosterHost();
+// #534: inside BoosterAI the page is a pane's content, so a wide board scrolls the document (style.css).
+if (booster) document.documentElement.dataset.host = "boosterai";
 import { browserTimeZone } from "./lib/browser-time";
 const accountTimeZone = browserTimeZone();
 const { t, locale, preference, setLanguage } = useLanguage();
@@ -2481,6 +2483,24 @@ onMounted(() => {
   }
 });
 onUnmounted(() => topbarObserver?.disconnect());
+// #534: in BoosterAI the board scrolls with the document beside the fixed sidebar; main's content edge
+// keeps sticky status labels, focus and jumps clear of the sidebar.
+const mainElement = ref<HTMLElement | null>(null);
+let boardInsetObserver: ResizeObserver | undefined;
+function updateBoardInset() {
+  const main = mainElement.value;
+  if (!main) return;
+  const style = getComputedStyle(main), padding = parseFloat(style.paddingLeft);
+  document.documentElement.style.setProperty("--host-board-left", `${Math.round(main.getBoundingClientRect().left + window.scrollX + padding)}px`);
+  document.documentElement.style.setProperty("--host-board-end-padding", `${parseFloat(style.paddingRight)}px`);
+}
+watch(mainElement, main => {
+  boardInsetObserver?.disconnect();
+  if (!booster || !main || typeof ResizeObserver === "undefined") return;
+  boardInsetObserver = new ResizeObserver(updateBoardInset);
+  boardInsetObserver.observe(main);
+});
+onUnmounted(() => boardInsetObserver?.disconnect());
 onMounted(() => {
   sync.start();
   window.addEventListener("hashchange", navigateWorkspace);
@@ -2709,7 +2729,7 @@ onMounted(async () => {
       </div>
       </div>
     </header>
-    <main :id="currentView === 'statistics' && workspaceOpen ? 'statistics' : 'overview'" tabindex="-1">
+    <main ref="mainElement" :id="currentView === 'statistics' && workspaceOpen ? 'statistics' : 'overview'" tabindex="-1">
       <div v-if="cacheWarning" class="notice" role="status">{{ t("Innehållscachen kunde inte sparas. Översikten fungerar, men nästa start kan behöva hämta innehållet igen.") }} {{ t(cacheWarning) }}</div>
       <div
         v-if="notificationNotice && !editing"
@@ -3033,8 +3053,8 @@ onMounted(async () => {
         </RepositorySection>
         </template>
         <section v-else-if="swimlanes && contentLanes.length" class="swimlane-board" :class="{ 'list-mode': listMode }" :aria-label="t('Simbanor per repository')">
-          <div v-if="listMode" class="swimlane-table-viewport" tabindex="0" :aria-label="t('Simbanor per repository')">
-            <table class="swimlane-table" :style="{ '--project-count': contentLanes.length }">
+          <div v-if="listMode" class="swimlane-table-viewport" tabindex="0" :aria-label="t('Simbanor per repository')" :style="{ '--project-count': contentLanes.length }">
+            <table class="swimlane-table">
               <caption class="sr-only">{{ t('Simbanor per repository') }}</caption>
               <thead><tr>
                 <th v-for="lane in contentLanes" :id="'repo-' + lane.repo.id" :key="lane.repo.id" scope="col" class="swimlane-table-project" tabindex="-1" :data-repository="lane.repo.full_name" :style="{ '--repository-color': workspaceRepositoryColors[lane.repo.full_name] }">
