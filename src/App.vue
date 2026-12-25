@@ -207,6 +207,8 @@ const hiddenRepos = ref<string[]>([]);
 const revealedRepos = ref<string[]>([]);
 // #467: the inactive repository the last sidebar click revealed; it hides again on the next activation.
 const clickRevealedRepo = ref<string | null>(null);
+// #533: the only repository on the board; the choices above are kept for "Show all".
+const soloRepository = ref<string | null>(null);
 const layoutAnnouncement = ref("");
 /** Other people's public repositories: their own group, in their own order, below the account's projects. */
 const externalRepos = ref<Repo[]>([]);
@@ -255,7 +257,7 @@ function setInactiveGraceMinutes(value: number) {
   void save();
 }
 function visibilityState() {
-  return { hidden: hiddenRepos.value, hideInactive: hideInactiveRepos.value, revealed: revealedRepos.value, now: inactivityNow.value, inactiveGraceMs: inactiveGraceMs.value };
+  return { hidden: hiddenRepos.value, hideInactive: hideInactiveRepos.value, revealed: revealedRepos.value, now: inactivityNow.value, inactiveGraceMs: inactiveGraceMs.value, solo: activeSoloRepository.value };
 }
 function setRepositoryVisible(name: string, visible: boolean) {
   const next = (visible ? showRepository : hideRepository)(visibilityState(), name);
@@ -263,6 +265,8 @@ function setRepositoryVisible(name: string, visible: boolean) {
   revealedRepos.value = next.revealed;
   // An explicit choice replaces a click reveal (#467).
   if (clickRevealedRepo.value === name) clickRevealedRepo.value = null;
+  // Showing or hiding one repository (Settings) also ends showing another alone (#533).
+  soloRepository.value = null;
   if (!visible && selectedCombinedRepository.value === name) selectedCombinedRepository.value = null;
   layoutAnnouncement.value = t(visible ? "{name} visas i innehållsvyn" : "{name} dold i innehållsvyn", { name: name.split("/").pop()! });
   void save();
@@ -272,6 +276,25 @@ function hiddenFromBoard(name: string) {
 }
 function toggleRepositoryVisibility(name: string) {
   setRepositoryVisible(name, hiddenFromBoard(name));
+}
+function setSoloRepository(name: string | null) {
+  const previous = soloRepository.value;
+  soloRepository.value = name;
+  if (name) {
+    if (selectedCombinedRepository.value !== name) selectedCombinedRepository.value = null;
+    // Its issues are the point, so a collapsed section opens like after a sidebar click.
+    collapsedRepos.value = collapsedRepos.value.filter(repo => repo !== name);
+    layoutAnnouncement.value = t("Visar endast {name} i innehållsvyn", { name: name.split("/").pop()! });
+  } else if (previous) layoutAnnouncement.value = t("{name} visas inte längre ensam i innehållsvyn", { name: previous.split("/").pop()! });
+  void save();
+}
+function toggleSoloRepository(name: string) {
+  setSoloRepository(activeSoloRepository.value === name ? null : name);
+}
+/** Explicit navigation to a hidden repository shows it (#367), alone while another one is alone (#533). */
+function revealHiddenRepository(name: string) {
+  if (activeSoloRepository.value) setSoloRepository(name);
+  else setRepositoryVisible(name, true);
 }
 let highlightedRepositories: HTMLElement[] = [];
 let repositoryHighlightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -380,7 +403,7 @@ function activateSidebarRepository(name: string) {
   const repo = lanes.value.find(lane => lane.repo.full_name === name)?.repo;
   if (!repo) return;
   let clickRevealed = false;
-  if (currentView.value === "overview") {
+  if (currentView.value === "overview" && !activeSoloRepository.value) {
     // #467: a click-revealed inactive repository hides again on the next sidebar activation.
     const step = stepClickReveal(revealedRepos.value, clickRevealedRepo.value, name, repositoryVisibilities.value[name] === "inactive");
     revealedRepos.value = step.revealed;
@@ -395,7 +418,7 @@ function activateSidebarRepository(name: string) {
   }
   // A hidden repository is shown and expanded rather than toggled away (#367).
   const hidden = currentView.value === "overview" && hiddenFromBoard(name);
-  if (hidden) setRepositoryVisible(name, true);
+  if (hidden) revealHiddenRepository(name);
   else if (clickRevealed) layoutAnnouncement.value = t("{name} visas i innehållsvyn", { name: name.split("/").pop()! });
   const toggle = !hidden && !clickRevealed && (currentView.value === "overview" && !groupedByRepository.value
     ? selectedCombinedRepository.value === name : focusedSidebarRepository.value === name);
@@ -705,7 +728,7 @@ async function revealParentIssue(repository: string, number: number): Promise<bo
     if (repositoryQueries.value[lane.repo.full_name]) repositoryQueries.value = { ...repositoryQueries.value, [lane.repo.full_name]: "" };
   }
   // Like a filter, a hidden repository yields to explicit navigation to one of its issues (#367).
-  if (hiddenFromBoard(lane.repo.full_name)) setRepositoryVisible(lane.repo.full_name, true);
+  if (hiddenFromBoard(lane.repo.full_name)) revealHiddenRepository(lane.repo.full_name);
   if (groupedByRepository.value) {
     const laneIndex = contentLanes.value.findIndex(item => item.repo.full_name === lane.repo.full_name);
     if (laneIndex >= renderedLanes.value) renderedLanes.value = laneIndex + 1;
@@ -1320,6 +1343,8 @@ const inactivityNow = useNow(at => {
   return wait;
 });
 const sidebarRepoByName = computed(() => new Map(sidebarRepos.value.map(repo => [repo.fullName, repo])));
+// A saved choice without a loaded repository never empties the board.
+const activeSoloRepository = computed(() => soloRepository.value && sidebarRepoByName.value.has(soloRepository.value) ? soloRepository.value : null);
 const repositoryVisibilities = computed<Record<string, RepositoryVisibility>>(() => {
   const state = visibilityState();
   return Object.fromEntries(sidebarRepos.value.map(repo => [repo.fullName, repositoryVisibility(repo, state)]));
@@ -1577,6 +1602,7 @@ function save(): Promise<void> {
         hideInactiveRepos: hideInactiveRepos.value,
         inactiveGraceMinutes: inactiveGraceMinutes.value,
         hiddenRepos: hiddenRepos.value,
+        soloRepository: soloRepository.value,
         rules: rules.value,
         columnLimit: columnLimit.value,
         repositoryColumnLimits: repositoryColumnLimits.value,
@@ -1600,7 +1626,7 @@ function restorePreferences(available: Repo[], settings: LoadedSettings) {
     collapsedRepos.value = [];
     hideInactiveRepos.value = false;
     inactiveGraceMinutes.value = normalizeInactiveGraceMinutes(undefined);
-    hiddenRepos.value = []; revealedRepos.value = []; clickRevealedRepo.value = null;
+    hiddenRepos.value = []; revealedRepos.value = []; clickRevealedRepo.value = null; soloRepository.value = null;
     columnLimit.value = defaultColumnLimit;
     timeoutSettings.value = normalizeTimeoutSettings({});
     repositoryColumnLimits.value = {};
@@ -1625,6 +1651,7 @@ function restorePreferences(available: Repo[], settings: LoadedSettings) {
         // The older showInactiveRepos only expanded the sidebar group; it never hid board content.
         if (typeof saved.hideInactiveRepos === "boolean") hideInactiveRepos.value = saved.hideInactiveRepos;
         hiddenRepos.value = restoreHiddenRepositories(saved.hiddenRepos, available.map(repo => repo.full_name));
+        soloRepository.value = restoreHiddenRepositories([saved.soloRepository], available.map(repo => repo.full_name))[0] ?? null;
         activity.restore(saved.activityRead);
         permissionAcknowledgements.value = restorePermissionAcknowledgements(saved.permissionAcknowledgements);
         selected.value = Array.isArray(saved.selected)
@@ -1897,6 +1924,7 @@ function reconcileSelection() {
   busy.value = false;
   const accessible = new Set(repos.value.map(repo => repo.full_name));
   selected.value = [...new Set(selected.value)].filter(name => accessible.has(name));
+  if (soloRepository.value && !selected.value.includes(soloRepository.value)) soloRepository.value = null;
   lanes.value = selectedLanes(lanes.value, repos.value, selected.value);
   closureTracker.retain(selected.value);
   pendingClosures.retain(selected.value);
@@ -2115,7 +2143,7 @@ function showDemo() {
   collapsedRepos.value = [];
   hideInactiveRepos.value = false;
   inactiveGraceMinutes.value = normalizeInactiveGraceMinutes(undefined);
-  hiddenRepos.value = []; revealedRepos.value = []; clickRevealedRepo.value = null;
+  hiddenRepos.value = []; revealedRepos.value = []; clickRevealedRepo.value = null; soloRepository.value = null;
   lanes.value = demo();
   refreshed.value = Date.now();
   repoSyncedAt.value = {};
@@ -2182,7 +2210,7 @@ function logout() {
   collapsedRepos.value = [];
   hideInactiveRepos.value = false;
   inactiveGraceMinutes.value = normalizeInactiveGraceMinutes(undefined);
-  hiddenRepos.value = []; revealedRepos.value = []; clickRevealedRepo.value = null;
+  hiddenRepos.value = []; revealedRepos.value = []; clickRevealedRepo.value = null; soloRepository.value = null;
   layoutAnnouncement.value = "";
   rules.value = {};
   columnLimit.value = defaultColumnLimit;
@@ -2580,8 +2608,10 @@ onMounted(async () => {
       :hide-inactive="hideInactiveRepos"
       :inactivity-now="inactivityNow" :inactive-grace-ms="inactiveGraceMs"
       :visibility="repositoryVisibilities"
+      :solo-repository="activeSoloRepository"
       @update:hide-inactive="setHideInactiveRepos"
       @toggle-visibility="toggleRepositoryVisibility"
+      @toggle-solo="toggleSoloRepository"
       @select="picker = true; closeMobileSidebar()"
       @interest="refreshStaleRepository"
       @activate="activateSidebarRepository($event); closeMobileSidebar()"

@@ -3,9 +3,10 @@ import { isInactiveRepository, type SidebarRepository } from "./sidebar";
 /**
  * Content visibility of a repository (#367). The left menu always lists it; only the board
  * leaves out a hidden one. `hidden` is the account's saved choice, `inactive` comes from
- * "Hide inactive repositories" and yields to a reveal for this session.
+ * "Hide inactive repositories" and yields to a reveal for this session. `excluded` means another
+ * repository is shown alone (#533).
  */
-export type RepositoryVisibility = "visible" | "hidden" | "inactive";
+export type RepositoryVisibility = "visible" | "hidden" | "inactive" | "excluded";
 
 export interface VisibilityState {
   /** Manually hidden repositories, saved per account. */
@@ -17,15 +18,19 @@ export interface VisibilityState {
   /** Clock and grace for the inactivity rule (#430); omitted means inactive at once. */
   now?: number;
   inactiveGraceMs?: number;
+  /** The only repository on the board (#533); the choices above are kept and apply again without it. */
+  solo?: string | null;
 }
 
 type VisibilityRepository = Pick<SidebarRepository, "fullName" | "backlog" | "progress" | "loading" | "lastClosedAt" | "external" | "unavailable">;
 
 /**
- * A manual choice wins over everything. Automatic hiding uses the sidebar's own inactive group
- * (the account's projects only) and never hides a repository whose error must stay visible.
+ * Showing one repository alone wins over everything, then a manual choice. Automatic hiding uses
+ * the sidebar's own inactive group (the account's projects only) and never hides a repository
+ * whose error must stay visible.
  */
 export function repositoryVisibility(repo: VisibilityRepository, state: VisibilityState): RepositoryVisibility {
+  if (state.solo) return state.solo === repo.fullName ? "visible" : "excluded";
   if (state.hidden.includes(repo.fullName)) return "hidden";
   if (state.hideInactive && !repo.external && !repo.unavailable && isInactiveRepository(repo, state.now, state.inactiveGraceMs) && !state.revealed.includes(repo.fullName)) return "inactive";
   return "visible";

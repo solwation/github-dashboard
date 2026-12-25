@@ -24,6 +24,8 @@ const props = withDefaults(
     inactiveGraceMs?: number;
     /** Board visibility per repository (#367); absent means every repository is shown. */
     visibility?: Record<string, RepositoryVisibility>;
+    /** The repository shown alone on the board (#533). */
+    soloRepository?: string | null;
   }>(),
   {
     hideInactive: false,
@@ -40,6 +42,7 @@ const emit = defineEmits<{
   activate: [name: string];
   "update:hideInactive": [value: boolean];
   toggleVisibility: [name: string];
+  toggleSolo: [name: string];
 }>();
 // "Hide inactive repositories" leaves inactive projects greyed here and off the board (#367).
 function setHideInactive(event: Event) {
@@ -48,6 +51,8 @@ function setHideInactive(event: Event) {
 function hiddenFromBoard(repo: SidebarRepository) {
   return (props.visibility?.[repo.fullName] ?? "visible") !== "visible";
 }
+// Alone on the board makes sense with other repositories to leave out, and must always be possible to undo.
+const canSolo = computed(() => !!props.visibility && (props.repos.length > 1 || !!props.soloRepository));
 const ownRepos = computed(() => props.repos.filter(repo => !repo.external));
 const externalRepos = computed(() => props.repos.filter(repo => repo.external));
 const activeRepos = computed(() => ownRepos.value.filter(repo => !isInactiveRepository(repo, props.inactivityNow, props.inactiveGraceMs)));
@@ -74,6 +79,7 @@ function lastChange(changedAt: string | null) {
 function repositoryStatus(repo: SidebarRepository) {
   return [
     hiddenFromBoard(repo) ? t("Dold i innehållsvyn") : "",
+    props.soloRepository === repo.fullName ? t("Visas ensam i innehållsvyn") : "",
     repo.loading ? t("Hämtar…") : !repo.unavailable ? [
       t("Backlog: {count}", { count: repo.backlog }),
       t("Pågående: {count}", { count: repo.progress }),
@@ -108,7 +114,7 @@ function repositoryStatus(repo: SidebarRepository) {
       </span>
       <span :id="`sidebar-repository-status-${repo.id}`" class="sr-only">{{ repositoryStatus(repo) }}</span>
     </a>
-    <RepositoryActions :repository="repo" :hidden="hiddenFromBoard(repo)" :can-toggle="!!visibility" @toggle-visibility="emit('toggleVisibility', repo.fullName)" />
+    <RepositoryActions :repository="repo" :hidden="hiddenFromBoard(repo)" :can-toggle="!!visibility && !soloRepository" :can-solo="canSolo" :solo="soloRepository === repo.fullName" @toggle-visibility="emit('toggleVisibility', repo.fullName)" @toggle-solo="emit('toggleSolo', repo.fullName)" />
     </div>
     </div>
 
@@ -135,7 +141,7 @@ function repositoryStatus(repo: SidebarRepository) {
         </span>
         <span :id="`sidebar-repository-status-${repo.id}`" class="sr-only">{{ repositoryStatus(repo) }}</span>
       </a>
-    <RepositoryActions :repository="repo" :hidden="hiddenFromBoard(repo)" :can-toggle="!!visibility" @toggle-visibility="emit('toggleVisibility', repo.fullName)" />
+    <RepositoryActions :repository="repo" :hidden="hiddenFromBoard(repo)" :can-toggle="!!visibility && !soloRepository" :can-solo="canSolo" :solo="soloRepository === repo.fullName" @toggle-visibility="emit('toggleVisibility', repo.fullName)" @toggle-solo="emit('toggleSolo', repo.fullName)" />
       </div>
       </div>
     </div>
@@ -158,7 +164,7 @@ function repositoryStatus(repo: SidebarRepository) {
         </span>
         <span :id="`sidebar-repository-status-${repo.id}`" class="sr-only">{{ repositoryStatus(repo) }}</span>
       </a>
-    <RepositoryActions :repository="repo" :hidden="hiddenFromBoard(repo)" :can-toggle="!!visibility" @toggle-visibility="emit('toggleVisibility', repo.fullName)" />
+    <RepositoryActions :repository="repo" :hidden="hiddenFromBoard(repo)" :can-toggle="!!visibility && !soloRepository" :can-solo="canSolo" :solo="soloRepository === repo.fullName" @toggle-visibility="emit('toggleVisibility', repo.fullName)" @toggle-solo="emit('toggleSolo', repo.fullName)" />
       </div>
       </div>
     </section>

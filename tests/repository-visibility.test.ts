@@ -46,6 +46,16 @@ describe("repository board visibility (#367)", () => {
     expect(hideRepository(hidden, "me/inactive").hidden).toEqual(["me/inactive"]);
   });
 
+  it("shows one repository alone over every other choice and keeps those choices (#533)", () => {
+    const base = state({ hidden: ["me/active"], hideInactive: true });
+    const solo = { ...base, solo: "me/active" };
+    expect(repositoryVisibility(active, solo)).toBe("visible");
+    expect(repositoryVisibility(external, solo)).toBe("excluded");
+    expect(repositoryVisibility(inactive, { ...base, solo: "me/inactive" })).toBe("visible");
+    const back = { ...solo, solo: null };
+    expect([active, inactive, external].map(repo => repositoryVisibility(repo, back))).toEqual(["hidden", "inactive", "visible"]);
+  });
+
   it("restores saved choices for available repositories only", () => {
     expect(restoreHiddenRepositories(["me/a", "me/a", 3, "gone/x", "other/b"], ["me/a", "other/b"])).toEqual(["me/a", "other/b"]);
     expect(restoreHiddenRepositories("me/a", ["me/a"])).toEqual([]);

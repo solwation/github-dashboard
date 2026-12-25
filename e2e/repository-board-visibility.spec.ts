@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readSettings } from "./support/settings";
 import { closePhoneMenu, openSettings } from "./support/phone-menu";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardGrouping } from "./support/board-grouping";
 
 // Fictional fixtures: an active public and private repository, an inactive one and another person's public project.
 const repo = (full_name: string, id: number, extra: Record<string, unknown> = {}) => ({
@@ -166,6 +166,91 @@ test.describe("desktop", () => {
   });
 });
 
+/** Theme and drawer transitions finish before an evidence screenshot. */
+const settled = (page: Page) => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))).then(() => Promise.allSettled(document.getAnimations().filter(item => item.effect?.getTiming().iterations !== Infinity).map(item => item.finished))));
+const soloItem = (page: Page, name: string) => row(page, name).locator(".repo-solo-toggle");
+async function chooseSolo(page: Page, name: string, label: "Visa endast" | "Visa alla") {
+  await row(page, name).locator(".repository-actions-trigger").click();
+  await expect(soloItem(page, name)).toHaveText(label);
+  await expect(soloItem(page, name)).toHaveAccessibleName(`${label}, ${name}`);
+  await soloItem(page, name).click();
+  await expect(row(page, name).getByRole("menu")).toBeHidden();
+  await expect(row(page, name).locator(".repository-actions-trigger")).toBeFocused();
+}
+const visibleRepositories = (page: Page) => expect.poll(async () => (await boardRepositories(page)).items);
+
+test.describe("one repository alone", () => {
+  test.use({ viewport: { width: 1600, height: 1000 } });
+  test("shows only the chosen project and restores the earlier view from the same menu item (#533)", async ({ page }) => {
+    await connect(page, "board-solo");
+    await page.getByRole("checkbox", { name: "Dölj inaktiva repositories" }).check();
+    await row(page, "octo/hello").locator(".repository-actions-trigger").click();
+    await row(page, "octo/hello").locator(".repo-board-toggle").click();
+    await expect(page.locator(".repo-lane")).toHaveCount(2);
+
+    // Split: a collapsed project opens, the others leave the board and stay greyed in the menu.
+    await page.getByRole("button", { name: "Kollapsa alpha" }).click();
+    await chooseSolo(page, "sample/alpha", "Visa endast");
+    await expect(page.locator(".repo-lane")).toHaveCount(1);
+    await expect(page.locator("#repo-1 .swimlane")).toBeVisible();
+    for (const name of ["sample/beta", "sample/quiet", "octo/hello"]) await expect(row(page, name)).toHaveClass(/repository-hidden/);
+    await expect(row(page, "sample/alpha")).not.toHaveClass(/repository-hidden/);
+    await expect(row(page, "sample/alpha").locator(".sidebar-repository")).toHaveAccessibleDescription(/Visas ensam i innehållsvyn/);
+    await expect(stat(page, "open")).toHaveText(/^1/);
+    await expect(page.getByRole("status").filter({ hasText: "Visar endast alpha i innehållsvyn" })).toHaveCount(1);
+    await row(page, "sample/alpha").locator(".repository-actions-trigger").click();
+    await expect(row(page, "sample/alpha").locator(".repo-board-toggle")).toHaveCount(0);
+    if (evidence) for (const theme of ["dark", "light"]) {
+      await page.evaluate(async theme => { const path = "/src/lib/theme.ts"; (await import(path)).setTheme(theme); }, theme);
+      await settled(page);
+      await page.screenshot({ path: `${evidence}/solo-split-${theme}.png` });
+    }
+    await page.keyboard.press("Escape");
+
+    // Joined and swimlanes, in Cards and List, follow the same choice.
+    for (const mode of ["Lista", "Kort"]) {
+      await page.getByRole("button", { name: mode, exact: true }).click();
+      await setBoardGrouping(page, "none");
+      await visibleRepositories(page).toEqual(["sample/alpha"]);
+      await setBoardGrouping(page, "swimlanes");
+      await expect(page.locator("#repo-1")).toBeVisible();
+      await expect(page.locator("#repo-2, #repo-3, #repo-11")).toHaveCount(0);
+      await expect(page.locator(".swimlane-board")).not.toContainText("beta open task");
+      await expect(page.locator(".swimlane-board")).toContainText("alpha open task");
+    }
+    await setBoardGrouping(page, "none");
+
+    // The choice is encrypted with the account's settings and survives a reload.
+    await expect.poll(() => readSettings(page, "board-solo").then(saved => saved?.soloRepository)).toBe("sample/alpha");
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes("sample/alpha"))).toBe(false);
+    await page.reload();
+    await expect(page.locator(".board-toolbar")).toHaveAttribute("data-busy", "false");
+    await visibleRepositories(page).toEqual(["sample/alpha"]);
+
+    // A manually hidden or inactive project can be alone; a click on a greyed row moves the choice there.
+    await chooseSolo(page, "octo/hello", "Visa endast");
+    await visibleRepositories(page).toEqual(["octo/hello"]);
+    await row(page, "sample/quiet").locator(".sidebar-repository").click();
+    await visibleRepositories(page).toEqual(["sample/quiet"]);
+
+    // Show all brings back the earlier view, hidden and inactive choices included.
+    await chooseSolo(page, "sample/quiet", "Visa alla");
+    await visibleRepositories(page).toEqual(["sample/alpha", "sample/beta"]);
+    for (const name of ["sample/quiet", "octo/hello"]) await expect(row(page, name)).toHaveClass(/repository-hidden/);
+    await expect.poll(() => readSettings(page, "board-solo").then(saved => [saved?.soloRepository, saved?.hiddenRepos])).toEqual([null, ["octo/hello"]]);
+
+    // Leaving the selection ends the choice instead of hiding everything else.
+    await chooseSolo(page, "sample/beta", "Visa endast");
+    await visibleRepositories(page).toEqual(["sample/beta"]);
+    await page.locator(".sidebar-add").click();
+    const picker = page.getByRole("dialog", { name: "Välj repositories" });
+    await picker.getByRole("checkbox", { name: /sample\/beta/ }).uncheck();
+    await picker.getByRole("button", { name: "Visa översikt", exact: true }).click();
+    await visibleRepositories(page).toEqual(["sample/alpha"]);
+    await expect.poll(() => readSettings(page, "board-solo").then(saved => saved?.soloRepository)).toBe(null);
+  });
+});
+
 test.describe("touch tablet", () => {
   test.use({ viewport: { width: 1000, height: 900 }, isMobile: true, hasTouch: true });
   test("hides from Settings and shows again by tapping the greyed row, without hover (#367)", async ({ page }) => {
@@ -216,5 +301,28 @@ test.describe("phone", () => {
     await expect(page.locator("#repo-3")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (evidence) await page.screenshot({ path: `${evidence}/phone-split-390.png` });
+  });
+
+  test("shows one project alone from the left-menu drawer and leaves it from Settings (#533)", async ({ page }) => {
+    await connect(page, "board-solo-phone");
+    await page.locator("[aria-controls=app-sidebar]").tap();
+    await row(page, "sample/beta").locator(".repository-actions-trigger").tap();
+    const item = soloItem(page, "sample/beta");
+    await expect(item).toHaveText("Visa endast");
+    expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (evidence) await page.screenshot({ path: `${evidence}/solo-phone-menu.png` });
+    await item.tap();
+    await expect(row(page, "sample/alpha")).toHaveClass(/repository-hidden/);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".repo-lane")).toHaveCount(1);
+    await expect(page.locator("#repo-2")).toBeVisible();
+    if (evidence) { await settled(page); await page.screenshot({ path: `${evidence}/solo-phone-board.png` }); }
+    await openSettings(page, "Inställningar", true);
+    await page.getByRole("button", { name: "Ordna repositories", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Ordna repositories" });
+    await dialog.getByRole("button", { name: "Visa sample/alpha i innehållsvyn" }).tap();
+    await dialog.getByRole("button", { name: "Klart" }).tap();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".repo-lane")).toHaveCount(4);
   });
 });

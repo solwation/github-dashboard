@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useId } from "vue";
-import { Ellipsis, Eye, EyeOff, Globe, Lock, SquareArrowOutUpRight } from "@lucide/vue";
+import { Ellipsis, Eye, EyeOff, Focus, Globe, Lock, SquareArrowOutUpRight } from "@lucide/vue";
 import { useLanguage } from "../lib/i18n";
 import type { SidebarRepository } from "../lib/sidebar";
-const props = defineProps<{ repository: SidebarRepository; hidden: boolean; canToggle: boolean }>();
-const emit = defineEmits<{ toggleVisibility: [] }>();
+const props = defineProps<{ repository: SidebarRepository; hidden: boolean; canToggle: boolean; canSolo?: boolean; solo?: boolean }>();
+const emit = defineEmits<{ toggleVisibility: []; toggleSolo: [] }>();
 const { t } = useLanguage();
 const id = "repository-actions-" + useId();
 const trigger = ref<HTMLButtonElement>();
@@ -57,6 +57,7 @@ function focusLeft(event: FocusEvent) {
   if (target instanceof Node && !menu.value?.contains(target) && target !== trigger.value) close();
 }
 function visibility() { close(true); emit("toggleVisibility"); }
+function toggleSolo() { close(true); emit("toggleSolo"); }
 // Top-layer menus cannot be clipped by the sidebar scroller. Dismiss if their anchor moves.
 function anchorMoved(event: Event) { if (event.target instanceof Node && menu.value?.contains(event.target)) return; if (open.value) close(); }
 onBeforeUnmount(() => { close(); window.removeEventListener("resize", anchorMoved); document.removeEventListener("scroll", anchorMoved, true); });
@@ -72,6 +73,7 @@ onBeforeUnmount(() => { close(); window.removeEventListener("resize", anchorMove
       <span v-if="repository.private && !repository.pagesUrl" class="repo-visibility" :aria-label="t('Privat repository')"><Lock :size="16" aria-hidden="true" />{{ t("Privat repository") }}</span>
       <a class="repo-github" role="menuitem" :aria-label="t('Öppna på GitHub') + ', ' + repository.fullName" :href="`https://github.com/${repository.fullName}`" target="_blank" rel="noopener" :title="t('Öppna {repo} på GitHub', { repo: repository.fullName })" @click="close(true)"><SquareArrowOutUpRight :size="16" aria-hidden="true" />{{ t("Öppna på GitHub") }}</a>
       <a v-if="repository.websiteUrl" class="repo-pages" role="menuitem" :aria-label="t('Öppna webbplats') + ', ' + repository.fullName" :href="repository.websiteUrl" target="_blank" rel="noopener" :title="t('Öppna webbplatsen för {repo}', { repo: repository.fullName })" @click="close(true)"><Globe :size="16" aria-hidden="true" />{{ t("Öppna webbplats") }}</a>
+      <button v-if="canSolo" type="button" class="repo-solo-toggle" role="menuitem" :aria-label="t(solo ? 'Visa alla' : 'Visa endast') + ', ' + repository.fullName" @click="toggleSolo"><component :is="solo ? Eye : Focus" :size="16" aria-hidden="true" />{{ t(solo ? "Visa alla" : "Visa endast") }}</button>
       <button v-if="canToggle" type="button" class="repo-board-toggle" role="menuitem" :aria-label="t(hidden ? 'Visa i innehållsvyn' : 'Dölj i innehållsvyn') + ', ' + repository.fullName" @click="visibility"><component :is="hidden ? Eye : EyeOff" :size="16" aria-hidden="true" />{{ t(hidden ? "Visa i innehållsvyn" : "Dölj i innehållsvyn") }}</button>
       <slot />
     </div>

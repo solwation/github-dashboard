@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-25",
+    "summary": {
+      "sv": "Visa bara ett repository i taget med ett klick på dess ikon i vänstermenyn.",
+      "en": "Show just one repository at a time from its icon in the left menu."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Klicka på ett repositorys ikon i vänstermenyn och välj Visa endast för att dölja alla andras issues. Visa alla på samma ställe återställer vyn.",
+          "en": "Click a repository's icon in the left menu and choose Show only to hide issues from all others. Show all in the same place restores the view."
+        },
+        "issues": [
+          533
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-24",
     "summary": {
       "sv": "I BoosterAI öppnas ärendedetaljer och kommentarer nu i egna fönster som du kan flytta och ändra storlek på.",

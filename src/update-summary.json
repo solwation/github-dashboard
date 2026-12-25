@@ -1,10 +1,10 @@
 {
-  "baseCommit": "63f1b753d5ec78eeb91fa9cf60cae12608f10fbb",
+  "baseCommit": "629f3443ff4049a38da8fff015c945a5770f2060",
   "summary": {
-    "sv": "I BoosterAI öppnas ärendets kommentarer nu i ett eget fönster när du klickar på kommentarsräknaren.",
-    "en": "In BoosterAI, clicking the comment count now opens the issue's comments in their own window."
+    "sv": "Klicka på ett repositorys ikon i vänstermenyn och välj Visa endast för att dölja alla andras issues. Visa alla återställer vyn.",
+    "en": "Click a repository's icon in the left menu and choose Show only to hide all other issues. Show all restores the view."
   },
   "issues": [
-    532
+    533
   ]
 }

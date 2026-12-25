@@ -124,7 +124,7 @@ for (const scenario of scenarios) test.describe(scenario.name, () => {
     expect(item.fullCounts).toBe(true);
     if (scenario.mobile) expect(item.triggerWidth).toBeGreaterThanOrEqual(44);
   }
-  await expect(row('unknown').locator('[role=menuitem]')).toHaveCount(2);
+  await expect(row('unknown').locator('[role=menuitem]')).toHaveCount(3);
   await expect(row('pages-only').locator('.repo-visibility')).toHaveCount(0);
   await expect(row('pages-only').locator('.repo-pages')).toHaveCount(1);
   await expect(row('private-only').locator('.repo-visibility')).toHaveCount(1);
