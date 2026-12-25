@@ -2,8 +2,8 @@
   {
     "date": "2026-12-25",
     "summary": {
-      "sv": "Visa bara ett repository i taget med ett klick på dess ikon i vänstermenyn.",
-      "en": "Show just one repository at a time from its icon in the left menu."
+      "sv": "Visa bara ett repository i taget från vänstermenyn, och en bred tavla rullar nu i sidled med hela rutan i BoosterAI.",
+      "en": "Show just one repository at a time from the left menu, and a wide board now scrolls sideways with the whole pane in BoosterAI."
     },
     "sections": [
       {
@@ -13,6 +13,15 @@
         },
         "issues": [
           533
+        ]
+      },
+      {
+        "text": {
+          "sv": "I BoosterAI rullar en bred tavla i listläge nu med hela sidan, så att rullningslisten ligger längst ner i rutan. Statusbanden står kvar till vänster.",
+          "en": "In BoosterAI, a wide board in list mode now scrolls with the whole page, so the scrollbar sits at the bottom of the pane. Status bands stay on the left."
+        },
+        "issues": [
+          534
         ]
       }
     ]

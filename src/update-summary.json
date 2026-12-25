@@ -1,10 +1,10 @@
 {
-  "baseCommit": "629f3443ff4049a38da8fff015c945a5770f2060",
+  "baseCommit": "e52e51acbaaa62e3d1ffb5099936142371fd6163",
   "summary": {
-    "sv": "Klicka på ett repositorys ikon i vänstermenyn och välj Visa endast för att dölja alla andras issues. Visa alla återställer vyn.",
-    "en": "Click a repository's icon in the left menu and choose Show only to hide all other issues. Show all restores the view."
+    "sv": "I BoosterAI rullar en bred tavla nu i sidled med hela rutan, så att rullningslisten ligger längst ner i rutan och inte inne i tavlan.",
+    "en": "In BoosterAI, a wide board now scrolls sideways with the whole pane, so the scrollbar sits at the pane's bottom edge, not inside the board."
   },
   "issues": [
-    533
+    534
   ]
 }
