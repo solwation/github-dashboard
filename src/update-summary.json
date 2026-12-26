@@ -1,10 +1,10 @@
 {
-  "baseCommit": "f507216763c2e53b70bc0666f0958d899b3e5b5e",
+  "baseCommit": "782569ebe2651e3c20c4f5e937b28270e3cc8fc6",
   "summary": {
-    "sv": "På telefon i stående läge ligger knappen för helskärm, och krysset som stänger den, sist på sökraden. Uppdateringsstatusen ligger på raden under.",
-    "en": "On phones in portrait, the full-screen button and the X that closes it sit at the end of the search row. The update status is on the row below."
+    "sv": "Sidan Orkestrar har samma helskärmsknapp som Översikt. Den lämnar bara valen och orkestrarna, och läget följer med mellan de två sidorna.",
+    "en": "The Orchestras page has the same full-screen button as Overview. It leaves only the choices and the orchestras, and the mode carries over between the two pages."
   },
   "issues": [
-    547
+    548
   ]
 }

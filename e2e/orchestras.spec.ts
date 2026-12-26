@@ -216,6 +216,55 @@ for (const vp of [matrix[0]!, matrix[1]!, matrix[2]!, matrix[4]!]) test(`closed 
   await context.close();
 });
 
+for (const vp of matrix) test(`the Orchestras page has Overview's full screen (${vp.name})`, async ({ browser }) => {
+  const { page, context } = await open(browser, { ...vp, hash: "#orchestras" });
+  const view = page.locator(".orchestras-view"), panels = view.locator(".orchestra-panel"), projects = page.getByRole("group", { name: "Orkestrar per projekt" });
+  const enter = view.getByRole("button", { name: "Helskärm", exact: true }), exit = view.getByRole("button", { name: "Stäng helskärm", exact: true });
+  await expect(panels).toHaveCount(3);
+  await expect(view.locator(".orchestra-closed").first()).toBeVisible();
+  const place = async (button: typeof enter) => {
+    const box = (await button.boundingBox())!, others = await view.locator(".orchestras-heading button").evaluateAll(items => items.map(item => item.getBoundingClientRect()).map(item => ({ right: item.right, top: item.top })));
+    expect(box.x + box.width).toBeGreaterThanOrEqual(Math.max(...others.map(item => item.right)) - 0.5);
+    expect(box.y).toBeLessThanOrEqual(Math.min(...others.map(item => item.top)) + 8);
+    if (vp.phone) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    return box.x;
+  };
+  const before = await place(enter);
+  await noOverflow(page); await shot(page, `max-off-${vp.name}`);
+  await enter.click();
+  await expect(exit).toBeFocused();
+  for (const hidden of [page.locator("header.topbar"), page.locator("aside.sidebar"), projects]) await expect(hidden).toBeHidden();
+  await expect(panels).toHaveCount(3);
+  if (vp.phone) expect(Math.abs(await place(exit) - before)).toBeLessThanOrEqual(1); else await place(exit);
+  await page.mouse.move(0, 0); await page.waitForTimeout(250);
+  await noOverflow(page); await shot(page, `max-on-${vp.name}`);
+  // The menu slides in from the handle, and the mode follows to Overview and back.
+  const handle = page.getByRole("button", { name: "Öppna vänstermeny", exact: true });
+  await expect(handle).toHaveCount(1);
+  await handle.click();
+  await page.locator("aside.sidebar").locator('a[href="#overview"]').first().click();
+  await expect(page.locator(".board-toolbar")).toBeVisible();
+  await expect(page.locator("header.topbar")).toBeHidden();
+  await expect(page.locator(".board-fullscreen-handle")).toHaveCount(1);
+  await page.evaluate(() => { location.hash = "#orchestras"; });
+  await expect(exit).toBeVisible();
+  // A project limit stays visible and can be removed; Escape then restores the page.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("header.topbar")).toBeVisible();
+  await projects.getByRole("button", { name: /alpha/ }).click();
+  await enter.click();
+  await expect(projects.getByRole("button")).toHaveCount(1);
+  await noOverflow(page); await shot(page, `max-project-${vp.name}`);
+  await projects.getByRole("button").click();
+  await expect(projects).toBeHidden();
+  await expect(exit).toBeFocused();
+  await exit.click();
+  await expect(projects).toBeVisible();
+  await expect(enter).toBeFocused();
+  expect(await page.evaluate(() => localStorage.getItem("board-fullscreen"))).toBeNull();
+  await context.close();
+});
+
 test("the summary card needs a repository that works with orchestras, and then also shows zero", async ({ browser }) => {
   const saved = { ...plan };
   const stats = (page: Page) => page.locator(".stats .stat");

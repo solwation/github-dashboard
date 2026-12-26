@@ -45,6 +45,15 @@
       },
       {
         "text": {
+          "sv": "Sidan Orkestrar har samma helskärmsknapp som Översikt. Den lämnar bara valen och orkestrarna, och läget följer med mellan de två sidorna.",
+          "en": "The Orchestras page has the same full-screen button as Overview. It leaves only the choices and the orchestras, and the mode carries over between the two pages."
+        },
+        "issues": [
+          548
+        ]
+      },
+      {
+        "text": {
           "sv": "Knappen Orkestrar i Översikt grupperar Pågående efter orkesterns namn. Varje repository visar hur många orkestrar som har pågående issues.",
           "en": "The Orchestras button in Overview groups In progress by orchestra name. Each repository shows how many orchestras have issues in progress."
         },

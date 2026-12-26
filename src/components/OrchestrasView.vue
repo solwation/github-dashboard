@@ -34,6 +34,8 @@ const props = defineProps<{
   historiesLoading: boolean;
   /** The board's Cards/List choice, shared with Overview (#545). */
   list: boolean;
+  /** Full screen (#548) leaves the choices and the orchestras; App owns the mode and its buttons. */
+  fullscreen: boolean;
   cardProps: (lane: Lane, issue: Issue, showRepository?: boolean) => CardPropsResult;
   rowProps: (lane: Lane, issue: Issue, showRepository?: boolean) => RowPropsResult;
 }>();
@@ -43,7 +45,14 @@ const emit = defineEmits<{
   read: [repository: string, issue: Issue];
   parentSelect: [repository: string, number: number];
 }>();
+defineSlots<{ handle(): unknown; fullscreen(): unknown }>();
 const { t, locale } = useLanguage();
+const heading = ref<HTMLElement | null>(null);
+function chooseProject(name: string | null) {
+  emit("update:repository", name);
+  // In full screen the project buttons go away with the limit; keep keyboard focus in the toolbar.
+  if (props.fullscreen && !name) heading.value?.querySelector<HTMLElement>(".board-fullscreen-toggle")?.focus();
+}
 const clock = useNow(at => untilNext(at, 60000), { board: true });
 // New data is read with the current time rather than the last minute's.
 const all = computed(() => { const at = clock.value; return listOrchestras(props.lanes, props.rules, Math.max(at, boardNow())); });
@@ -145,8 +154,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="orchestras-view">
-    <header class="orchestras-heading">
+  <section class="orchestras-view" :class="{ 'is-fullscreen': fullscreen }">
+    <header ref="heading" class="orchestras-heading">
+      <slot name="handle" />
       <h1>{{ t("Orkestrar") }}<span class="heading-dot">.</span></h1>
       <div class="orchestras-choices">
         <div class="board-grouping-toggle orchestras-scope" role="group" :aria-label="t('Vilka orkestrar som visas')">
@@ -156,14 +166,15 @@ onMounted(() => {
         </div>
         <BoardModeToggle v-if="scope !== 'finished'" :list="list" :label="t('Visningsläge för orkestrar')" @update:list="emit('update:list', $event)" />
       </div>
+      <slot name="fullscreen" />
     </header>
-    <div v-if="projects.length" class="orchestras-projects" role="group" :aria-label="t('Orkestrar per projekt')">
-      <button type="button" class="orchestras-project" :aria-pressed="repository === null" @click="emit('update:repository', null)">
+    <div v-if="projects.length" v-show="!fullscreen || repository" class="orchestras-projects" role="group" :aria-label="t('Orkestrar per projekt')">
+      <button type="button" class="orchestras-project" :aria-pressed="repository === null" @click="chooseProject(null)">
         <Layers3 :size="16" aria-hidden="true" /><span class="orchestras-project-name">{{ t("Alla projekt") }}</span>
         <span class="orchestras-project-count">{{ orchestraCount(totals.orchestras) }} · {{ totals.detail }}</span>
       </button>
       <button v-for="project in projects" :key="project.name" type="button" class="orchestras-project" :data-repository="project.name" :title="project.name"
-        :aria-pressed="repository === project.name" @click="emit('update:repository', repository === project.name ? null : project.name)">
+        :aria-pressed="repository === project.name" @click="chooseProject(repository === project.name ? null : project.name)">
         <ProjectIcon :repository="project.name" :size="16" /><span class="orchestras-project-name">{{ displayName(project.name) }}</span>
         <span class="orchestras-project-count">{{ orchestraCount(project.orchestras) }} · {{ project.detail }}</span>
       </button>
@@ -216,8 +227,8 @@ onMounted(() => {
 
 <style scoped>
 .orchestras-view { min-width: 0; }
-.orchestras-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
-.orchestras-heading h1 { margin: 0; font-size: 33px; }
+.orchestras-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
+.orchestras-heading h1 { margin: 0 auto 0 0; font-size: 33px; }
 .orchestras-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
 .orchestras-project { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 0 var(--space-2); min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: border-color .15s; }
 .orchestras-project:hover { border-color: var(--green); }
@@ -245,6 +256,18 @@ onMounted(() => {
 .orchestra-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); align-items: start; gap: var(--space-2); }
 .orchestra-panel.finished .orchestra-panel-header { margin-bottom: 0; }
 .orchestra-open { display: inline-flex; align-items: center; gap: var(--space-1); }
+/* Full screen (#548): the choices fill the row, with Cards/List beside the X as in Overview. */
+.is-fullscreen .orchestras-heading { margin-bottom: var(--space-2); }
+.is-fullscreen .orchestras-choices { flex: 1 1 0; }
+.is-fullscreen .orchestras-choices :deep(.board-mode-toggle) { margin-left: auto; }
+.is-fullscreen .orchestras-project[aria-pressed="false"] { display: none; }
+@media (min-width: 651px) { .is-fullscreen .orchestras-heading h1 { display: none; } }
+@media (max-width: 650px) {
+  /* The button ends the title row, so it stays put when full screen starts; the choices take the next row. */
+  .orchestras-heading { gap: var(--space-2); }
+  .orchestras-heading .orchestras-choices { order: 1; flex: 1 1 100%; }
+  .is-fullscreen .orchestras-choices :deep(.board-mode-toggle) { margin-left: 0; }
+}
 @media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
   .orchestras-heading { margin-bottom: var(--space-3); }
   .orchestras-heading h1 { font-size: 22px; }
