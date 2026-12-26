@@ -27,6 +27,7 @@ import {
   LogOut,
   Maximize2,
   Menu,
+  Music,
   QrCode,
   Plus,
   RefreshCw,
@@ -40,6 +41,9 @@ import RepositoryActivity from "./components/RepositoryActivity.vue";
 import { repositoryActivity } from "./lib/repository-activity";
 import RepositorySection from "./components/RepositorySection.vue";
 import BoardColumn from "./components/BoardColumn.vue";
+import OrchestraCount from "./components/OrchestraCount.vue";
+import OrchestrasView from "./components/OrchestrasView.vue";
+import { isOrchestrasHash, orchestraFromHash, progressOrchestras } from "./lib/orchestras";
 import RepositoryHeading from "./components/RepositoryHeading.vue";
 import RepositoryFilter from "./components/RepositoryFilter.vue";
 import OverviewSummary from "./components/OverviewSummary.vue";
@@ -404,6 +408,10 @@ async function navigateToBoardStatus(key: string) {
 function activateSidebarRepository(name: string) {
   const repo = lanes.value.find(lane => lane.repo.full_name === name)?.repo;
   if (!repo) return;
+  if (currentView.value === "orchestras") {
+    orchestraRepository.value = orchestraRepository.value === name ? null : name;
+    return;
+  }
   let clickRevealed = false;
   if (currentView.value === "overview" && !activeSoloRepository.value) {
     // #467: a click-revealed inactive repository hides again on the next sidebar activation.
@@ -487,9 +495,18 @@ const publicRepoInput = ref("");
 const publicRepoBusy = ref(false);
 const publicRepoError = ref("");
 const isStatisticsHash = () => /^#statistics(?:-repo-\d+)?$/.test(window.location.hash);
-const currentView = ref(isStatisticsHash() ? "statistics" : "overview");
-// Board time labels keep their own clocks and stop while Statistics is shown.
-watch(currentView, view => setBoardVisible(view === "overview"), { immediate: true });
+const hashView = () => isStatisticsHash() ? "statistics" : isOrchestrasHash(window.location.hash) ? "orchestras" : "overview";
+const currentView = ref(hashView());
+/** The Orchestras page (#542): the orchestra its address names and the project it is limited to. */
+const orchestraTarget = ref<{ name: string } | null>(null);
+const orchestraRepository = ref<string | null>(null);
+function followOrchestraHash() {
+  const name = orchestraFromHash(window.location.hash);
+  orchestraTarget.value = name === null ? null : { name };
+}
+followOrchestraHash();
+// Board and Orchestras time labels keep their own clocks and stop while Statistics is shown.
+watch(currentView, view => setBoardVisible(view !== "statistics"), { immediate: true });
 // Received GitHub timestamps keep board clocks from running behind GitHub (#375); a pre-flush
 // watcher in the root runs before the cards render the new data.
 watch(lanes, observeLaneTimes, { immediate: true });
@@ -503,7 +520,8 @@ async function navigateWorkspace() {
   focusedSidebarRepository.value = null;
   statisticsNavigation.value = undefined;
   if (window.location.hash !== "#" + repositoryNavigationTarget) clearRepositoryHighlight();
-  currentView.value = isStatisticsHash() ? "statistics" : "overview";
+  currentView.value = hashView();
+  followOrchestraHash();
   await nextTick();
   if (currentView.value === "overview" && !groupedByRepository.value) {
     const match = window.location.hash.match(/^#repo-(\d+)$/);
@@ -671,6 +689,8 @@ const splitByRepository = computed(() => boardGrouping.value === "split");
 /** Split boards and swimlanes both place each repository's issues in its own area. */
 const groupedByRepository = computed(() => boardGrouping.value !== "none");
 const swimlanes = computed(() => boardGrouping.value === "swimlanes");
+/** In progress grouped by orchestra (#541), together with any grouping per repository. */
+const groupOrchestras = ref(false);
 // Card/list choice (#127): one global choice for every repository and the combined board (#147).
 const listMode = ref(false);
 const combinedLimits = ref<Record<string, number>>({});
@@ -1353,6 +1373,11 @@ const repositoryVisibilities = computed<Record<string, RepositoryVisibility>>(()
 });
 /** The board's repositories (#367): the left menu keeps hidden ones, split and combined boards leave them out. */
 const contentLanes = computed(() => orderedLanes.value.filter(lane => !hiddenFromBoard(lane.repo.full_name)));
+function laneHasOrchestras(lane: Lane) {
+  return !lane.loading && progressOrchestras(lane.issues, rules.value[lane.repo.full_name]).length > 0;
+}
+/** The choice shows while there is an orchestra to group by, and stays while it is on so it can be turned off (#541). */
+const canGroupOrchestras = computed(() => groupOrchestras.value || contentLanes.value.some(laneHasOrchestras));
 watch(() => contentLanes.value.map(lane => lane.repo.full_name).join("\n"), () => {
   if (!contentLanes.value.some(lane => lane.repo.full_name === mobileNavigationRepository.value)) {
     mobileNavigationRepository.value = contentLanes.value[0]?.repo.full_name ?? "";
@@ -1529,8 +1554,10 @@ const transferablePreferences = computed<HandoffPreferences>(() => ({
   notificationRepos: notificationRepos.value, notificationSounds: notificationSounds.value, language: preference.value,
   query: query.value, repositoryQueries: repositoryQueries.value, repoQuery: repoQuery.value,
   hideCoordination: hideCoordination.value, splitByRepository: splitByRepository.value, boardGrouping: boardGrouping.value,
+  groupOrchestras: groupOrchestras.value,
   listMode: listMode.value, inactiveGraceMinutes: inactiveGraceMinutes.value, ...timeoutSettings.value,
-  currentView: currentView.value as "overview" | "statistics", statistics: statisticsPreferences.value,
+  // Earlier versions reject a view they do not know, so the Orchestras page is kept by its address only (#542).
+  currentView: currentView.value === "statistics" ? "statistics" as const : "overview" as const, statistics: statisticsPreferences.value,
 }));
 function applyChosenPreferences(value: HandoffPreferences, preserveNavigation = false) {
   repositoryOwnerDisplay.value = normalizeRepositoryOwnerDisplay(value.repositoryOwnerDisplay ?? repositoryOwnerDisplay.value);
@@ -1547,12 +1574,13 @@ function applyChosenPreferences(value: HandoffPreferences, preserveNavigation = 
   repoQuery.value = value.repoQuery ?? repoQuery.value;
   hideCoordination.value = value.hideCoordination ?? hideCoordination.value;
   boardGrouping.value = boardGroupingFrom(value, boardGrouping.value);
+  groupOrchestras.value = value.groupOrchestras ?? groupOrchestras.value;
   listMode.value = value.listMode ?? listMode.value;
   const legacyTimeout = value.timeoutMinutes !== undefined && value.timeoutEnabled === undefined && value.timeoutOverrunPercent === undefined;
   inactiveGraceMinutes.value = value.inactiveGraceMinutes ?? inactiveGraceMinutes.value;
   timeoutSettings.value = normalizeTimeoutSettings(legacyTimeout ? {} : { ...timeoutSettings.value, ...value });
   statisticsPreferences.value = value.statistics ?? statisticsPreferences.value;
-  if (value.currentView && !(preserveNavigation && /^#(?:overview|statistics(?:-repo-\d+)?|repo-\d+(?:-issue-\d+)?)$/.test(window.location.hash))) {
+  if (value.currentView && !(preserveNavigation && /^#(?:overview|orchestras(?:\/[^/]+)?|statistics(?:-repo-\d+)?|repo-\d+(?:-issue-\d+)?)$/.test(window.location.hash))) {
     currentView.value = value.currentView;
     history.replaceState(null, "", "#" + value.currentView);
   }
@@ -1566,7 +1594,7 @@ function applyImportedPreferences(incoming: HandoffSettings, available: Repo[]) 
   applyChosenPreferences(state);
   return save();
 }
-watch([repositoryOwnerDisplay, query, repositoryQueries, repoQuery, hideCoordination, boardGrouping, listMode, currentView, statisticsPreferences, preference], () => save(), { deep: true });
+watch([repositoryOwnerDisplay, query, repositoryQueries, repoQuery, hideCoordination, boardGrouping, groupOrchestras, listMode, currentView, statisticsPreferences, preference], () => save(), { deep: true });
 // Periodic Background Sync (#129): keep the installed app's background check registered only
 // while a signed-in account has notifications on for a selected repository. Untouched elsewhere.
 const scheduleBackgroundCheck = createBackgroundCheckScheduler();
@@ -1635,7 +1663,7 @@ function restorePreferences(available: Repo[], settings: LoadedSettings) {
     visibleLimit.value = {};
     combinedLimits.value = {};
     query.value = ""; repositoryQueries.value = {}; repoQuery.value = "";
-    hideCoordination.value = true; boardGrouping.value = defaultBoardGrouping; statisticsPreferences.value = {};
+    hideCoordination.value = true; boardGrouping.value = defaultBoardGrouping; groupOrchestras.value = false; orchestraRepository.value = null; statisticsPreferences.value = {};
     listMode.value = false;
     notificationSounds.value = true;
     repositoryOwnerDisplay.value = "auto";
@@ -2131,6 +2159,7 @@ function showDemo() {
   permissionAcknowledgements.value = [];
   repositoryColors.value = {};
   boardGrouping.value = defaultBoardGrouping;
+  groupOrchestras.value = false; orchestraRepository.value = null;
   listMode.value = false;
   combinedLimits.value = {};
   generation++;
@@ -2225,6 +2254,7 @@ function logout() {
   currentView.value = "overview";
   history.replaceState(null, "", "#overview");
   boardGrouping.value = defaultBoardGrouping;
+  groupOrchestras.value = false; orchestraRepository.value = null;
   listMode.value = false;
   combinedLimits.value = {};
   repositoryQueries.value = {};
@@ -2624,6 +2654,10 @@ onMounted(async () => {
       <LayoutDashboard :size="20" /> {{ t("Översikt") }}
       <span id="overview-unread-count" class="nav-count" :title="t('{count} olästa händelser', { count: unreadOverviewCount })" :aria-label="t('{count} olästa händelser', { count: unreadOverviewCount })">{{ unreadOverviewCount }}</span>
     </a>
+    <a v-if="workspaceOpen" class="nav-item orchestras-nav" :class="{ active: currentView === 'orchestras' }" href="#orchestras"
+      :aria-label="t('Orkestrar')" :title="t('Orkestrar')" :aria-current="currentView === 'orchestras' ? 'page' : undefined" @click="closeMobileSidebar">
+      <Music :size="20" /><span>{{ t("Orkestrar") }}</span>
+    </a>
     <a v-if="workspaceOpen" class="nav-item statistics-nav" :class="{ active: currentView === 'statistics' }" href="#statistics"
       :aria-label="t('Statistik')" :title="t('Statistik')" :aria-current="currentView === 'statistics' ? 'page' : undefined" @click="closeMobileSidebar">
       <Activity :size="20" /><span>{{ t("Statistik") }}</span>
@@ -2671,10 +2705,11 @@ onMounted(async () => {
         aria-controls="app-sidebar" :aria-expanded="mobileSidebarOpen" @click="openMobileSidebar"><PanelLeft :size="20" aria-hidden="true" /></button>
       <div class="breadcrumb">
         <!-- Deliberate brand/workspace breadcrumb context (#315) -->
-        <span class="breadcrumb-context">Workspace <i>/</i></span><strong>{{ currentView === "statistics" && workspaceOpen ? t("Statistik") : t("Översikt") }}</strong>
+        <span class="breadcrumb-context">Workspace <i>/</i></span><strong>{{ !workspaceOpen || currentView === "overview" ? t("Översikt") : currentView === "statistics" ? t("Statistik") : t("Orkestrar") }}</strong>
       </div>
       <nav class="mobile-navigation" :aria-label="t('Navigering')">
         <a href="#overview" :aria-label="t('Översikt')" :title="t('Översikt')" :aria-current="workspaceOpen && currentView === 'overview' ? 'page' : undefined"><LayoutDashboard :size="20" /></a>
+        <a v-if="workspaceOpen" href="#orchestras" :aria-label="t('Orkestrar')" :title="t('Orkestrar')" :aria-current="currentView === 'orchestras' ? 'page' : undefined"><Music :size="20" /></a>
         <a v-if="workspaceOpen" href="#statistics" :aria-label="t('Statistik')" :title="t('Statistik')" :aria-current="currentView === 'statistics' ? 'page' : undefined"><Activity :size="20" /></a>
         <button type="button" class="mobile-search-link" :aria-label="t('Sök issues')" :title="t('Sök issues')" @click="openIssueSearch"><Search :size="20" /></button>
         <button v-if="workspaceOpen && currentView === 'overview'" ref="mobileBoardNavigatorButton" type="button" class="mobile-search-link mobile-board-navigator-toggle"
@@ -2741,7 +2776,7 @@ onMounted(async () => {
       </div>
       </div>
     </header>
-    <main ref="mainElement" :id="currentView === 'statistics' && workspaceOpen ? 'statistics' : 'overview'" tabindex="-1">
+    <main ref="mainElement" :id="workspaceOpen ? currentView : 'overview'" tabindex="-1">
       <div v-if="cacheWarning" class="notice" role="status">{{ t("Innehållscachen kunde inte sparas. Översikten fungerar, men nästa start kan behöva hämta innehållet igen.") }} {{ t(cacheWarning) }}</div>
       <div
         v-if="notificationNotice && !editing"
@@ -2886,6 +2921,8 @@ onMounted(async () => {
       >
       <template v-else>
         <StatisticsView :navigation="statisticsNavigation" v-if="currentView === 'statistics'" :client="api" :credential="sessionToken" :repositories="statisticsRepositories" v-model:preferences="statisticsPreferences" :demo="isDemo" :session="generation" :rules="rules" />
+        <OrchestrasView v-else-if="currentView === 'orchestras'" v-model:repository="orchestraRepository" :lanes="contentLanes" :rules="rules" :target="orchestraTarget" :owner-display="repositoryOwnerDisplay"
+          :row-props="rowProps" :card-props="cardProps" @read="readIssue" @parent-select="revealParentIssue" />
         <div v-show="currentView === 'overview'">
         <div class="board-chrome">
         <section v-show="!boardFullscreen" class="page-heading">
@@ -2920,6 +2957,9 @@ onMounted(async () => {
               :aria-label="t('Sök issues')"
               :placeholder="t('Sök issues, labels eller nummer…')" /></label
           ><BoardGroupingToggle v-model="boardGrouping" :list="listMode" />
+          <button v-if="canGroupOrchestras" type="button" class="orchestra-grouping" :aria-pressed="groupOrchestras"
+            :aria-label="t('Gruppera Pågående efter orkester')" :title="t('Gruppera Pågående efter orkester')" @click="groupOrchestras = !groupOrchestras"
+            ><Music :size="16" aria-hidden="true" /><span class="orchestra-grouping-text">{{ t("Orkestrar") }}</span></button>
           <template v-if="!splitByRepository && contentLanes.length">
           <span v-if="isDemo" class="lane-sync combined-sync">
             <time v-if="refreshed" :datetime="new Date(refreshed).toISOString()"
@@ -2983,7 +3023,7 @@ onMounted(async () => {
           <template #header>
             <RepositoryHeading :repository="lane.repo" :collapsed="collapsedRepos.includes(lane.repo.full_name)"
               :controls="'lane-content-' + lane.repo.id" :toggle-name="lane.repo.name" @toggle="toggleCollapsed(lane.repo.full_name)">
-              <template #badges><span v-if="!lane.loading" class="private-badge workflow-badge" :title="t('Identifierat labelflöde för prioritering och status')">{{ workflow(lane.labels) }}</span></template>
+              <template #badges><span v-if="!lane.loading" class="private-badge workflow-badge" :title="t('Identifierat labelflöde för prioritering och status')">{{ workflow(lane.labels) }}</span><OrchestraCount :lane="lane" :rules="rules[lane.repo.full_name]" /></template>
             </RepositoryHeading>
             <RepositoryActivity :activities="observedRepositoryActivity(lane)" />
             <div class="lane-meta">
@@ -3049,7 +3089,7 @@ onMounted(async () => {
               :lane="lane"
               :items="items(lane, col.key)"
               :list-mode="listMode"
-              :limit="shownLimit(lane.repo.full_name, col.key)"
+              :group-orchestras="groupOrchestras" :limit="shownLimit(lane.repo.full_name, col.key)"
               :limit-increment="initialLimit(lane.repo.full_name)" :base-limit="initialLimit(lane.repo.full_name)"
               :estimate-groups="laneEstimateGroups.get(lane.repo.full_name) ?? []"
               :sort="columnSorts[col.key]"
@@ -3074,7 +3114,9 @@ onMounted(async () => {
               <thead><tr>
                 <th v-for="lane in contentLanes" :id="'repo-' + lane.repo.id" :key="lane.repo.id" scope="col" class="swimlane-table-project" tabindex="-1" :data-repository="lane.repo.full_name" :style="{ '--repository-color': workspaceRepositoryColors[lane.repo.full_name] }">
                   <RepositoryHeading :repository="lane.repo" :collapsible="false" :controls="'swimlane-content-' + lane.repo.id" :heading-id="'swimlane-title-' + lane.repo.id"
-                    :label="sidebarRepositoryDisplayName(lane.repo.full_name, orderedLanes.map(item => item.repo.full_name), repositoryOwnerDisplay)" />
+                    :label="sidebarRepositoryDisplayName(lane.repo.full_name, orderedLanes.map(item => item.repo.full_name), repositoryOwnerDisplay)">
+                    <template v-if="laneHasOrchestras(lane)" #badges><OrchestraCount :lane="lane" :rules="rules[lane.repo.full_name]" compact /></template>
+                  </RepositoryHeading>
                 </th>
               </tr></thead>
               <tbody v-for="col in columns" :key="col.key" :data-status="col.key">
@@ -3096,7 +3138,7 @@ onMounted(async () => {
                       <span v-if="hiddenCellCount(lane, laneIndex, col.key) !== null" class="swimlane-cell-count-label sr-only">{{ t('{status}: visar {shown} av {total}', { status: col.title, shown: shownLimit(lane.repo.full_name, col.key), total: items(lane, col.key).length }) }}</span>
                       <BoardColumn cell list-mode :id="'board-' + lane.repo.id + '-' + col.key"
                         :aria-label="t('{status} i {repository}', { status: mobileStatusLabel(col.key), repository: lane.repo.full_name })"
-                        :column="col" :lane="lane" :items="items(lane, col.key)" :limit="shownLimit(lane.repo.full_name, col.key)" :limit-increment="initialLimit(lane.repo.full_name)" :base-limit="initialLimit(lane.repo.full_name)"
+                        :column="col" :lane="lane" :items="items(lane, col.key)" :group-orchestras="groupOrchestras" :limit="shownLimit(lane.repo.full_name, col.key)" :limit-increment="initialLimit(lane.repo.full_name)" :base-limit="initialLimit(lane.repo.full_name)"
                         :estimate-groups="laneEstimateGroups.get(lane.repo.full_name) ?? []" :sort="columnSorts[col.key]" :filtered="Boolean(query)" :card-props="cardProps" :row-props="rowProps"
                         @show-more="visibleLimit[lane.repo.full_name + col.key] = shownLimit(lane.repo.full_name, col.key) + initialLimit(lane.repo.full_name)"
                         @collapse="delete visibleLimit[lane.repo.full_name + col.key]"
@@ -3137,7 +3179,9 @@ onMounted(async () => {
           >
             <header class="swimlane-band-header">
               <RepositoryHeading :repository="lane.repo" :collapsed="collapsedRepos.includes(lane.repo.full_name)" :heading-id="'swimlane-title-' + lane.repo.id"
-                :controls="'swimlane-content-' + lane.repo.id" :toggle-name="lane.repo.name" @toggle="toggleCollapsed(lane.repo.full_name)" />
+                :controls="'swimlane-content-' + lane.repo.id" :toggle-name="lane.repo.name" @toggle="toggleCollapsed(lane.repo.full_name)">
+                <template v-if="laneHasOrchestras(lane)" #badges><OrchestraCount :lane="lane" :rules="rules[lane.repo.full_name]" /></template>
+              </RepositoryHeading>
               <span v-if="!lane.loading && (!lane.error || lane.issues.length)" class="swimlane-counts">
                 <span v-for="col in columns" :key="col.key" class="swimlane-count" :class="col.key"
                   ><i aria-hidden="true" />{{ t("{status}: {count}", { status: col.title, count: items(lane, col.key).length }) }}</span>
@@ -3160,7 +3204,7 @@ onMounted(async () => {
                   :lane="lane"
                   :items="items(lane, col.key)"
                   :list-mode="listMode"
-                  :limit="shownLimit(lane.repo.full_name, col.key)"
+                  :group-orchestras="groupOrchestras" :limit="shownLimit(lane.repo.full_name, col.key)"
                   :limit-increment="initialLimit(lane.repo.full_name)" :base-limit="initialLimit(lane.repo.full_name)"
                   :estimate-groups="laneEstimateGroups.get(lane.repo.full_name) ?? []"
                   :sort="columnSorts[col.key]"
@@ -3195,7 +3239,7 @@ onMounted(async () => {
               :selected-repository="selectedCombinedRepository"
               :show-repository="true"
               :list-mode="listMode"
-              :limit="combinedLimit(col.key)"
+              :group-orchestras="groupOrchestras" :limit="combinedLimit(col.key)"
               :limit-increment="columnLimit"
               :base-limit="columnLimit"
               :estimate-groups="combinedEstimateGroups"

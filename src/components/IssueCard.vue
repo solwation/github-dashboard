@@ -7,6 +7,7 @@ import type { IssueRelations } from "../lib/issue-relations";
 import IssueDetails from "./IssueDetails.vue";
 import IssuePopup from "./IssuePopup.vue";
 import { issuePopupRoute } from "../lib/boosterai";
+import IssueOrchestra from "./IssueOrchestra.vue";
 import IssuePoints from "./IssuePoints.vue";
 import IssueTimeRemaining from "./IssueTimeRemaining.vue";
 import IssueImplementationTime from "./IssueImplementationTime.vue";
@@ -21,6 +22,7 @@ import { computed, nextTick, onMounted, onBeforeUnmount, ref, useId, watch } fro
 import { repositoryColor, repositoryTextColor } from "../lib/repository-color";
 import type { ClosingCommit } from "../lib/commits";
 import type { ActivityMarker } from "../lib/activity";
+import { issueOrchestras, orchestraName } from "../lib/orchestras";
 import {
   ArrowUpRight,
   Clock3,
@@ -63,6 +65,8 @@ const props = defineProps<{
   assignedColor?: string;
   inPopup?: boolean;
   showTimeExplanation?: boolean;
+  /** Shown under its orchestra's own heading (#541), which already names it; the popup still does. */
+  hideOrchestra?: boolean;
   loadRelations?: (issue: Issue) => Promise<IssueRelations | null>;
   relationsRevision?: number;
   loadCommit?: (issue: Issue) => Promise<ClosingCommit | null>;
@@ -258,8 +262,13 @@ const parentTitle = computed(() => {
   return base + " · " + t("Typ: {type}", { type: name });
 });
 const rank = computed(() => priority(props.issue, props.rules));
+// #540: the owning orchestra has its own field, so its label is not repeated as a chip.
+const orchestras = computed(() => {
+  const names = issueOrchestras(props.issue);
+  return props.hideOrchestra && !props.inPopup && names.length === 1 ? [] : names;
+});
 const allLabels = computed(() =>
-  props.issue.labels.filter((l) => !/^priority\s*:/i.test(l.name) && l !== typeLabel.value && !hidesWorkLabel(col.value, l.name, props.rules)),
+  props.issue.labels.filter((l) => !/^priority\s*:/i.test(l.name) && !orchestraName(l.name) && l !== typeLabel.value && !hidesWorkLabel(col.value, l.name, props.rules)),
 );
 let labelCanvas: HTMLCanvasElement | undefined;
 function labelWidth(name: string) {
@@ -353,6 +362,7 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
       </div>
     </div>
     <span class="issue-title" :title="issue.title">{{ issue.title }}</span>
+      <IssueOrchestra v-if="inPopup && orchestras.length" :names="orchestras" caption />
       <div v-if="inPopup && allLabels.length" class="row-expanded-labels" role="group" :aria-label="t('Labels')">
         <span
           v-for="label in allLabels"
@@ -363,7 +373,8 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
           <span class="label-text">{{ label.name }}</span>
         </span>
       </div>
-      <span v-else-if="!inPopup" v-show="allLabels.length" class="card-label-line">
+      <span v-else-if="!inPopup" v-show="allLabels.length || orchestras.length" class="card-label-line">
+        <IssueOrchestra v-if="orchestras.length" :names="orchestras" />
         <span ref="labelsContainer" class="card-labels">
         <span
           v-for="label in visibleLabels"

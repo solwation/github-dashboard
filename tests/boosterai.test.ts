@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { boosterHost, boosterPopupHost, closeHostPopup, commentsPopupRoute, issuePopupRoute, openHostPopup, parsePopupRoute, POPUP_SIZE } from "../src/lib/boosterai";
+import { boosterHost, boosterOrchestraHost, boosterPopupHost, closeHostPopup, commentsPopupRoute, issuePopupRoute, openHostOrchestra, openHostPopup, parseHostOrchestras, parsePopupRoute, POPUP_SIZE, watchHostOrchestras } from "../src/lib/boosterai";
 
 function hostWindow(post = vi.fn()) {
   const channel = Object.assign(new EventTarget(), { postMessage: post });
@@ -59,5 +59,44 @@ describe("BoosterAI popup protocol (#531)", () => {
     const other = hostWindow().win;
     other.BoosterAI.version = 2;
     expect(boosterHost(other)).toBeNull();
+  });
+});
+
+describe("BoosterAI orchestra protocol (#543)", () => {
+  const list = (orchestras: unknown) => ({ type: "boosterai:orchestras:1", orchestras });
+  it("asks only a host that announces orchestras", () => {
+    const { win } = hostWindow();
+    expect(boosterOrchestraHost(win)).toBeNull();
+    win.BoosterAI = { version: 1, orchestras: 1 };
+    expect(boosterOrchestraHost(win)).not.toBeNull();
+    win.BoosterAI = { version: 1, orchestras: 2 };
+    expect(boosterOrchestraHost(win)).toBeNull();
+  });
+  it("accepts a complete valid list and rejects anything else", () => {
+    expect(parseHostOrchestras(list([]))).toEqual([]);
+    expect(parseHostOrchestras(list([{ id: "vm-1", state: "working", canOpen: true, extra: 1 }, { id: "vm-2", state: "idle", canOpen: "yes" }])))
+      .toEqual([{ id: "vm-1", state: "working", canOpen: true }, { id: "vm-2", state: "idle", canOpen: false }]);
+    for (const data of [null, "boosterai:orchestras:1", { type: "boosterai:session:1", orchestras: [] }, list(null), list([null]), list([{ id: "", state: "idle" }]),
+      list([{ id: "a\nb", state: "idle" }]), list([{ id: "x".repeat(51), state: "idle" }]), list([{ id: "vm", state: "toString" }]), list(Array(201).fill({ id: "vm", state: "idle" }))])
+      expect(parseHostOrchestras(data)).toBeNull();
+  });
+  it("requests the list once, follows changes and stops when released", () => {
+    const { win, channel, post } = hostWindow();
+    const seen = vi.fn();
+    const stop = watchHostOrchestras(boosterHost(win), seen);
+    expect(post.mock.calls).toEqual([["issueflow:orchestras:1"]]);
+    const send = (data: unknown) => channel.dispatchEvent(new MessageEvent("message", { data }));
+    send(list([{ id: "vm-1", state: "blocked" }]));
+    send(list("broken"));
+    expect(seen.mock.calls).toEqual([[[{ id: "vm-1", state: "blocked", canOpen: false }]]]);
+    stop();
+    send(list([]));
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+  it("asks the host to open one orchestra", () => {
+    const { win, post } = hostWindow();
+    expect(openHostOrchestra(boosterHost(win), "vm-1")).toBe(true);
+    expect(post).toHaveBeenCalledWith({ type: "issueflow:orchestra:1", id: "vm-1" });
+    expect(openHostOrchestra(null, "vm-1")).toBe(false);
   });
 });

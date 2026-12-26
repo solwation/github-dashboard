@@ -14,8 +14,8 @@ async function expectHeaderPinned(page: Page) {
   const bar = (await page.locator(".topbar").boundingBox())!;
   expect(Math.abs(bar.y)).toBeLessThanOrEqual(1);
   expect(bar.height).toBeLessThanOrEqual(80);
-  await expect(page.locator(".topbar .breadcrumb strong")).toBeInViewport();
-  await expect(page.locator(".mobile-navigation")).toBeInViewport();
+  // The marked link names the page; the text beside it gives way when the row is full (#542).
+  await expect(page.locator('.mobile-navigation a[aria-current="page"]')).toBeInViewport();
   await expect(page.locator(".mobile-menu-button")).toBeInViewport();
   await expect(page.locator(".sidebar")).toBeHidden();
   return bar.y + bar.height;
@@ -52,7 +52,7 @@ test("phone header rows stay pinned while scrolling overview and statistics", as
   await expectHeaderPinned(page);
 
   // Secondary actions stay easy to reach in the menu and dialogs open above it.
-  await page.getByRole("button", { name: "Meny" }).click();
+  await page.getByRole("button", { name: "Meny", exact: true }).click();
   await expect(page.locator(".topbar-right").getByRole("button", { name: "Inställningar", exact: true })).toBeVisible();
   await openSettings(page);
   await expect(page.getByRole("dialog")).toBeVisible();

@@ -1,4 +1,5 @@
 import { column, isActiveWork, isCoordination, type Issue, type Lane, type Rules } from "./model";
+import { issueOrchestras } from "./orchestras";
 import { WORK_INACTIVITY_MS } from "./work-activity";
 
 export const REPOSITORY_ACTIVITY_MS = WORK_INACTIVITY_MS;
@@ -24,7 +25,7 @@ export function repositoryActivity(lane: Lane, rules: Rules, now: number): Repos
     repository: lane.repo.full_name,
     latestAt: Math.max(...active.map(issue => Date.parse(issue.updated_at))),
     issues: new Set(active.map(issue => issue.id)).size,
-    claimed: active.some(issue => issue.labels.some(label => /^orkester:\s*\S/i.test(label.name.trim()))),
+    claimed: active.some(issue => issueOrchestras(issue).length > 0),
     coordination,
   };
 }

@@ -2,10 +2,37 @@
   {
     "date": "2026-12-26",
     "summary": {
-      "sv": "Ärenden och kommentarer i egna BoosterAI-fönster visar nu bara fönstrets egen stängknapp.",
-      "en": "Issues and comments in their own BoosterAI windows now show only the window's own close button."
+      "sv": "Se vilka orkestrar som arbetar och med vad, på den nya sidan Orkestrar eller grupperat i Översikt.",
+      "en": "See which orchestras are working and on what, on the new Orchestras page or grouped in Overview."
     },
     "sections": [
+      {
+        "text": {
+          "sv": "Den nya sidan Orkestrar, mellan Översikt och Statistik, visar varje orkester med läge och issues. Projektknapparna visar antalet orkestrar och filtrerar sidan.",
+          "en": "The new Orchestras page, between Overview and Statistics, shows each orchestra with its state and issues. Project buttons show the number of orchestras and filter the page."
+        },
+        "issues": [
+          542
+        ]
+      },
+      {
+        "text": {
+          "sv": "Knappen Orkestrar i Översikt grupperar Pågående efter orkesterns namn. Varje repository visar hur många orkestrar som har pågående issues.",
+          "en": "The Orchestras button in Overview groups In progress by orchestra name. Each repository shows how many orchestras have issues in progress."
+        },
+        "issues": [
+          541
+        ]
+      },
+      {
+        "text": {
+          "sv": "Labels som börjar med orkester: visas nu som ett eget orkesterfält på ärendet i stället för bland de andra etiketterna.",
+          "en": "Labels starting with orkester: now appear as an orchestra field on the issue instead of among the other labels."
+        },
+        "issues": [
+          540
+        ]
+      },
       {
         "text": {
           "sv": "I ett eget BoosterAI-fönster för ett ärende eller dess kommentarer ritas inget extra kryss; fönstrets titelrad och Esc stänger det.",

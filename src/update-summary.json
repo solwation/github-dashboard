@@ -1,10 +1,12 @@
 {
-  "baseCommit": "7efc1f68db11837941ee7931421d8dba2193cbc0",
+  "baseCommit": "fbb8f263e5df52d3dc23b1cd3a228a5a6b5d8661",
   "summary": {
-    "sv": "Ärenden och kommentarer i egna BoosterAI-fönster visar inte längre en extra stängknapp bredvid fönstrets eget kryss.",
-    "en": "Issues and comments in their own BoosterAI windows no longer show an extra close button beside the window's own X."
+    "sv": "Ny sida Orkestrar visar vilka orkestrar som arbetar och med vad. Pågående kan grupperas efter orkester i Översikt, och orkestern visas som ett fält.",
+    "en": "A new Orchestras page shows which orchestras are working and on what. Overview can group In progress by orchestra, shown as a field on each issue."
   },
   "issues": [
-    539
+    540,
+    541,
+    542
   ]
 }
