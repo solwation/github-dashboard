@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { ChevronDown, ChevronUp, CircleCheck, Clock3, Layers3 } from "@lucide/vue";
+import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
+import { ChevronDown, ChevronUp, CircleCheck, Clock3, Layers3, Music } from "@lucide/vue";
 import { useLanguage } from "../lib/i18n";
 import { boardEntryKey, type BoardEntry } from "../lib/combined-board";
+import { groupByOrchestra, orchestraRoute } from "../lib/orchestras";
 import { canCollapseColumn } from "../lib/column-limits";
 import { issueDomId } from "../lib/issue-navigation";
 import type { ColumnSort, Issue, Lane, Rules } from "../lib/model";
@@ -81,6 +82,8 @@ const props = withDefaults(
     floatingSort?: boolean;
     /** Swimlanes (#390): one repository's status cell inside a lane. */
     cell?: boolean;
+    /** In progress only (#541): a heading per orchestra, issues without one last. */
+    groupOrchestras?: boolean;
     cardProps: (lane: Lane, issue: Issue, showRepository?: boolean) => CardPropsResult;
     rowProps: (lane: Lane, issue: Issue, showRepository?: boolean) => RowPropsResult;
   }>(),
@@ -103,6 +106,7 @@ const props = withDefaults(
     headerOnly: false,
     floatingSort: false,
     cell: false,
+    groupOrchestras: false,
   },
 );
 
@@ -126,10 +130,22 @@ const columnEntries = computed<BoardEntry[]>(() => {
   return props.items as BoardEntry[];
 });
 
-const visibleEntries = computed<BoardEntry[]>(() => {
-  const entries = columnEntries.value;
-  return props.limit !== undefined ? entries.slice(0, props.limit) : entries;
+interface EntryGroup { key: string; name: string | null; total: number; entries: BoardEntry[] }
+const groupId = useId();
+/** One group without a heading, or one per orchestra (#541). The display limit counts issues across the groups. */
+const visibleGroups = computed<EntryGroup[]>(() => {
+  const groups = props.groupOrchestras && props.column.key === "progress"
+    ? groupByOrchestra(columnEntries.value, (entry) => entry.issue)
+    : [{ key: "", name: null, entries: columnEntries.value }];
+  let left = props.limit ?? Infinity;
+  return groups.flatMap((group) => {
+    const entries = group.entries.slice(0, left);
+    left -= entries.length;
+    return entries.length ? [{ ...group, total: group.entries.length, entries }] : [];
+  });
 });
+/** Headings only where some issue has an orchestra; otherwise the column looks as usual. */
+const grouped = computed(() => visibleGroups.value.some((group) => group.name !== null));
 
 const shouldShowCount = computed(() => {
   if (props.showCount !== undefined) return props.showCount;
@@ -252,14 +268,22 @@ const collapseLabel = computed(() =>
       </div>
     </div>
     <div v-if="!headerOnly" class="cards">
-      <ul v-if="listMode && items.length" class="issue-rows">
+      <template v-for="group in visibleGroups" :key="group.key">
+      <h3 v-if="grouped" :id="groupId + group.key" class="orchestra-heading" :class="{ unowned: group.name === null }">
+        <Music v-if="group.name !== null" :size="12" aria-hidden="true" />
+        <a v-if="group.name !== null" :href="orchestraRoute(group.name)" :title="t('Visa {name} på sidan Orkestrar', { name: group.name })">{{ group.name }}</a>
+        <span v-else>{{ t("Utan orkester") }}</span>
+        <span class="column-count">{{ group.total }}</span>
+      </h3>
+      <ul v-if="listMode" class="issue-rows" :aria-labelledby="grouped ? groupId + group.key : undefined">
         <IssueRow
-          v-for="{ lane, issue } in visibleEntries"
+          v-for="{ lane, issue } in group.entries"
           :key="boardEntryKey({ lane, issue }, column.key)"
           :id="issueDomId(lane.repo.full_name, issue.number)"
           :data-repository="lane.repo.full_name"
           :class="{ 'repository-selected': lane.repo.full_name === selectedRepository }"
           v-bind="rowProps(lane, issue, showRepository)"
+          :hide-orchestra="grouped"
           @read="emit('read', lane.repo.full_name, issue)"
         >
           <IssueCard
@@ -272,19 +296,21 @@ const collapseLabel = computed(() =>
           />
         </IssueRow>
       </ul>
-      <template v-else-if="!listMode">
+      <template v-else>
         <IssueCard
-          v-for="{ lane, issue } in visibleEntries"
+          v-for="{ lane, issue } in group.entries"
           :key="boardEntryKey({ lane, issue }, column.key)"
           :id="issueDomId(lane.repo.full_name, issue.number)"
           :data-repository="lane.repo.full_name"
           :class="{ 'repository-selected': lane.repo.full_name === selectedRepository }"
           v-bind="cardProps(lane, issue, showRepository)"
+          :hide-orchestra="grouped"
           show-time-explanation
           @read="emit('read', lane.repo.full_name, issue)"
           @parent-select="(repo, num) => emit('parentSelect', repo, num)"
           @child-select="(repo, num) => emit('childSelect', repo, num)"
         />
+      </template>
       </template>
       <div
         v-if="shouldShowEmpty"

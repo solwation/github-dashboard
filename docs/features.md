@@ -132,6 +132,35 @@ owner claim qualifies alone. GitHub metadata/comments are only an estimate of ac
 not proof of a live process. There is no machine-readable heartbeat identifying individual
 agents in the available issue data, so no agent count is inferred or deduplicated from
 issues, claims, commenters or sessions. The overview counts repositories with evidence.
+Orchestras are counted, but only as the names in owner labels; see Orchestras below.
+
+### Orchestras
+
+An orchestra marks the issues it owns with the label `orkester: <name>`. Cards, rows and
+popups show that name in a fixed orchestra field instead of a label chip (#540). Phone list
+rows show neither labels nor the field; their popup does. The exact label `orkester` marks a
+coordination issue and names no orchestra. Names differing only in case are one orchestra.
+
+**Orchestras** in the Overview toolbar groups In progress by orchestra name in every board
+grouping and in Cards and List (#541). Issues without an orchestra come last, the column's
+sort order applies inside each group, and an issue with several owner labels stays in the
+group of the first. The choice is saved with the account's other view settings. The button
+shows when an open issue in progress has an owner. Repository headings show how many orchestras
+have issues in In progress, and hide the count when there are none.
+
+The **Orchestras** page, between Overview and Statistics, lists each orchestra with its open
+issues (#542). It uses the issues already loaded and makes no requests of its own.
+**Active** covers issues with a work label; **All open** adds those waiting for integration
+or not started. Project buttons show the number of orchestras and issues and limit the page to that
+project. An orchestra has the most active state among its issues:
+
+- Active: a work label, with visible activity in the last 60 minutes.
+- Possibly stalled: a work label but no visible activity for at least 60 minutes.
+- Awaiting integration: handed over with `integration-ready`.
+- Not started: owned but without a work label.
+
+These states are read from GitHub labels and timestamps, not from a running process.
+`#orchestras/<name>` (URL-encoded) opens the page at one orchestra.
 
 Projektikoner som tidigare inte hittades kan hämtas igen med projektets uppdateringsknapp eller F5/Ctrl+R. Befintliga ikoner återanvänds; bakgrundsuppdatering och hover gör inga extra ikonförsök. Äldre tomma ikonposter från första ikonversionen granskas en gång efter uppdateringen, därefter gäller fortsatt dygnscache, krypterad lagring och kvotgränser (#395).
 
@@ -170,6 +199,22 @@ the request with the route `#popup/comments/<owner>/<repo>/<number>` instead of 
 the comments dialog, and the new-comment marker is acknowledged in the page that was
 clicked, exactly as when the dialog opens. That popup document shows only the comment
 list and image viewer over the whole window, likewise without its own close button.
+
+A host that knows its running orchestras can add that to the Orchestras page (#543) by also
+defining `window.BoosterAI.orchestras` as `1`. Hosts without it get no orchestra messages.
+When the page opens, Issueflow posts the string `issueflow:orchestras:1`. The host replies on
+the same channel, and sends the complete list again whenever it changes:
+`{ type: "boosterai:orchestras:1", orchestras: [{ id, state, canOpen }] }`.
+
+- `id` is the name after `orkester:` in the owner label, 1–50 characters without control characters.
+- `state` is `working`, `waiting` (watching with nothing to do), `blocked` (needs the user) or `idle`.
+- `canOpen` is optional; `true` means the host can show that orchestra's tab.
+
+A list has at most 200 entries, and one invalid entry rejects the whole message. The state is
+shown beside the GitHub state, never instead of it; names without an open issue are ignored and
+nothing is stored. **Open in BoosterAI** posts `{ type: "issueflow:orchestra:1", id }` with the
+host's own `id`. The host can link the other way by opening `#orchestras/<name>`. BoosterAI
+does not implement its side yet, so the page shows only GitHub states there.
 
 Inside the pane (`<html data-host="boosterai">`), a Swimlanes List wider than the pane
 scrolls the page itself (#534), so its horizontal scrollbar is the pane's own at the bottom

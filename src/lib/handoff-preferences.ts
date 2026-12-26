@@ -60,6 +60,8 @@ export interface HandoffPreferences {
   timeoutOverrunPercent?: number;
   /** Minutes a repository stays active after its last closed issue (#430). */
   inactiveGraceMinutes?: number;
+  /** In progress grouped by orchestra (#541). */
+  groupOrchestras?: boolean;
   currentView?: "overview" | "statistics";
   statistics?: HandoffStatisticsPreferences;
 }
@@ -96,6 +98,7 @@ const validators: Record<keyof HandoffPreferences, (value: unknown) => boolean> 
   hideCoordination: value => typeof value === "boolean",
   splitByRepository: value => typeof value === "boolean",
   boardGrouping: validBoardGrouping,
+  groupOrchestras: value => typeof value === "boolean",
   listMode: value => typeof value === "boolean",
   listRepos: handoffRepositoryList, combinedList: value => typeof value === "boolean",
   timeoutEnabled: value => typeof value === "boolean",
