@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Issue, Lane } from "../src/lib/model";
-import { groupByOrchestra, isOrchestrasHash, issueOrchestras, listOrchestras, orchestraFromHash, orchestraName, orchestraRoute, progressOrchestras } from "../src/lib/orchestras";
+import { groupByOrchestra, isOrchestrasHash, issueOrchestras, listOrchestras, orchestraFromHash, orchestraName, orchestraRoute, progressOrchestras, usesOrchestras } from "../src/lib/orchestras";
 
 const now = Date.parse("2026-12-26T12:00:00Z");
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
@@ -52,5 +52,15 @@ describe("the Orchestras page (#542)", () => {
     expect(orchestraFromHash("#orchestras")).toBeNull();
     expect(orchestraFromHash("#orchestras/%E0%A4%A")).toBeNull();
     for (const hash of ["", "#overview", "#orchestras/a/b", "#orchestrasx"]) expect(isOrchestrasHash(hash)).toBe(false);
+  });
+});
+
+describe("usesOrchestras (#546)", () => {
+  const lane = (labels: string[], issueLabels: string[] = []) => ({ labels: labels.map(name => ({ name, color: "" })), issues: [{ labels: issueLabels.map(name => ({ name, color: "" })) }] }) as unknown as Parameters<typeof usesOrchestras>[0];
+  it("follows the repository's orchestra labels, not other coordination labels", () => {
+    expect(usesOrchestras(lane(["bug", "Orkester"]))).toBe(true);
+    expect(usesOrchestras(lane(["orkester: a"]))).toBe(true);
+    expect(usesOrchestras(lane([], ["orkester: a"]))).toBe(true);
+    expect(usesOrchestras(lane(["agent-coordination", "orkestern", "bug"], ["in-progress"]))).toBe(false);
   });
 });

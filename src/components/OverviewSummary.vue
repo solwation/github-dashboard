@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, watch } from "vue";
-import { Activity, CircleCheck, Layers3, LayoutDashboard, Plus } from "@lucide/vue";
+import { Activity, CircleCheck, Layers3, LayoutDashboard, Music, Plus } from "@lucide/vue";
 import RepositoryActivity from "./RepositoryActivity.vue";
 import { repositoryActivity } from "../lib/repository-activity";
+import { isWorking, listOrchestras, usesOrchestras } from "../lib/orchestras";
 import OverviewEstimate from "./OverviewEstimate.vue";
 import { overviewClosedSummary, overviewEstimateGroups, overviewRepositoryInfo } from "../lib/overview-estimates";
 import { useLanguage } from "../lib/i18n";
@@ -90,6 +91,20 @@ const activities = computed(() => repositoryLanes.value.flatMap(lane => {
   const activity = repositoryActivity(lane, props.rules[lane.repo.full_name] || {}, current());
   return activity ? [activity] : [];
 }));
+/** The Orchestras card (#546): only when a selected repository works with orchestras, then also at zero. */
+const orchestras = computed(() => {
+  if (!repositoryLanes.value.some(usesOrchestras)) return null;
+  const all = listOrchestras(props.lanes, props.rules, current()), active = all.filter(item => isWorking(item.state));
+  const count = (state: string) => all.filter(item => item.state === state).length;
+  return {
+    names: active.map(item => item.name), stalled: count("stalled"), waiting: count("waiting"), idle: count("idle"),
+    issues: new Set(active.flatMap(item => item.entries.filter(entry => isWorking(entry.state)).map(entry => entry.issue.html_url))).size,
+  };
+});
+const orchestraTitle = computed(() => orchestras.value ? [
+  t("Orkestrar med minst ett issue i arbete. Fritextfilter påverkar inte antalet."),
+  ...(orchestras.value.names.length ? [orchestras.value.names.join(", ")] : []),
+].join("\n") : "");
 const repositoryInfo = computed(() => overviewRepositoryInfo(repositoryLanes.value));
 const repositoryInfoLabel = computed(() => [
   t("Privata: {count}", { count: repositoryInfo.value.private }), t("Publika: {count}", { count: repositoryInfo.value.public }),
@@ -141,7 +156,7 @@ const announcement = computed(() => [
 ].join(". "));
 </script>
 <template>
-  <section class="stats" :aria-label="t('Sammanfattning')">
+  <section class="stats" :class="{ 'has-orchestras': orchestras }" :aria-label="t('Sammanfattning')">
     <div class="stat repository-stat" data-stat="repositories">
       <span class="stat-icon repos"><Layers3 :size="20" aria-hidden="true" /></span>
       <div class="stat-content">
@@ -172,6 +187,22 @@ const announcement = computed(() => [
         </div>
         <div class="stat-cells">
           <span v-for="(cell, index) in card.cells" :key="index" class="stat-cell" :class="cell.className" :title="cell.title">{{ cell.text }}<span v-if="cellDeltas[cell.key]" class="cell-delta" :class="cellDeltas[cell.key]! > 0 ? 'up' : 'down'" aria-hidden="true">{{ signedDelta(cellDeltas[cell.key]!) }}</span></span>
+        </div>
+      </div>
+    </div>
+    <div v-if="orchestras" class="stat orchestra-stat" data-stat="orchestras" :title="orchestraTitle">
+      <span class="stat-icon orchestras"><Music :size="20" aria-hidden="true" /></span>
+      <div class="stat-content">
+        <a class="stat-label orchestra-stat-link" href="#orchestras">{{ t("Orkestrar") }}</a>
+        <strong>{{ orchestras.names.length }}<small>{{ t(orchestras.names.length === 1 ? "aktiv just nu" : "aktiva just nu") }}</small></strong>
+        <div class="overview-estimate">
+          <span class="overview-points">{{ t(orchestras.issues === 1 ? "{count} issue" : "{count} issues", { count: orchestras.issues }) }}</span>
+          <span v-if="orchestras.stalled" class="overview-time orchestra-stalled">{{ t(orchestras.stalled === 1 ? "{count} möjligen avstannad" : "{count} möjligen avstannade", { count: orchestras.stalled }) }}</span>
+        </div>
+        <div v-if="orchestras.names.length" class="orchestra-names"><span>{{ orchestras.names[0] }}</span><span v-if="orchestras.names.length > 1">+{{ orchestras.names.length - 1 }}</span></div>
+        <div class="stat-cells">
+          <span class="stat-cell" :title="t('Väntar på integration')">{{ t("{count} väntar", { count: orchestras.waiting }) }}</span>
+          <span class="stat-cell">{{ t("{count} ej påbörjade", { count: orchestras.idle }) }}</span>
         </div>
       </div>
     </div>
@@ -216,6 +247,22 @@ const announcement = computed(() => [
 .overview-time { color: var(--text); }
 .stat-today { color: #286b51; }
 :root[data-theme="dark"] .stat-today { color: #72c89f; }
+/* The activity label wraps inside a narrow card instead of running over its edge or the action (#546). */
+.stat .repository-activity { min-width: 0; max-width: 100%; }
+.stat :deep(.repository-activity-trigger) { min-width: 0; max-width: 100%; white-space: normal; text-align: left; }
+/* The whole card opens the Orchestras page (#546). */
+.orchestra-stat-link { color: var(--muted); text-decoration: none; }
+.orchestra-stat-link::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+.orchestra-stat-link:focus-visible { outline: none; }
+.orchestra-stat-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; }
+.orchestra-stat:hover { border-color: var(--green); }
+.stat-icon.orchestras { background: var(--badge-closed-bg); color: var(--badge-closed-text); }
+.orchestra-stalled { color: var(--timeout-text); }
+.orchestra-names { display: flex; gap: var(--space-1); min-width: 0; font-size: .72rem; line-height: 1.4; color: var(--text); }
+.orchestra-names > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats.has-orchestras { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Between phones and wide screens five cards share the row by giving up their icons. */
+@media (min-width: 651px) and (max-width: 1250px) { .has-orchestras .stat-icon { display: none; } }
 /* Phones (#513): a compact card keeps the same grouping in less height. Icon, figure and label
    share the first row, then the estimate and observed activity; the divided sub-values stay at
    the bottom of the card. */
@@ -234,6 +281,7 @@ const announcement = computed(() => [
   .stat strong { grid-area: 1 / 2; font-size: 22px; justify-content: flex-start; }
   .stat-label { grid-area: 1 / 3 / 2 / -1; min-width: 0; padding-right: 0; line-height: 1.2; overflow-wrap: anywhere; }
   .overview-estimate { grid-area: 2 / 1 / 3 / -1; justify-content: flex-start; margin-top: var(--space-1); }
+  .orchestra-names { grid-area: 3 / 1 / 4 / -1; margin-top: var(--space-1); }
   .repository-activity { grid-area: 3 / 1 / 4 / -1; margin-top: var(--space-1); }
   .stat-cells { grid-area: 4 / 1 / 5 / -1; align-self: end; margin-top: var(--space-1); padding-top: var(--space-1); }
   .stat-cell { text-align: left; }
@@ -249,6 +297,20 @@ const announcement = computed(() => [
   .repository-stat:has(.repository-stat-action) .repository-activity,
   .repository-stat:has(.repository-stat-action):not(:has(.repository-activity)) .overview-estimate { grid-column: 1 / 4; }
 }
-@media (max-width: 360px) { .stat-icon { display: none; } }
+@media (max-width: 650px) {
+  .stats.has-orchestras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orchestra-stat { grid-column: 1 / -1; }
+}
+@media (max-width: 360px) { .stat-icon { display: none; } .stat strong { grid-column: 1 / 3; } }
+@media (min-width: 651px) and (max-width: 950px) and (max-height: 500px) { .has-orchestras .stat strong { grid-column: 1 / 3; } }
+/* The narrowest cards have no room beside the activity label, so the action moves up to the first row. */
+@media (max-width: 360px) {
+  .repository-stat:has(.repository-activity) .repository-stat-action { grid-row: 1; margin-left: calc(-1 * var(--space-3)); }
+  .repository-stat:has(.repository-stat-action) .repository-activity { grid-column: 1 / -1; }
+}
+@media (min-width: 651px) and (max-width: 950px) and (max-height: 500px) {
+  .has-orchestras .repository-stat:has(.repository-activity) .repository-stat-action { grid-row: 1; margin-left: calc(-1 * var(--space-3)); }
+  .has-orchestras .repository-stat:has(.repository-stat-action) .repository-activity { grid-column: 1 / -1; }
+}
 @media (prefers-reduced-motion: reduce) { .stat { transition: none; } .cell-delta { animation: none; transform: none; } }
 </style>

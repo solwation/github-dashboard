@@ -1,11 +1,10 @@
 {
-  "baseCommit": "4ceb436e6dacbdd6a498e35c7c19dd04900654d9",
+  "baseCommit": "c124d3be5739d1041241fcfd01fb60753f673432",
   "summary": {
-    "sv": "Sidan Orkestrar visar nu hur många issues varje orkester har stängt sedan den startade, och kan växla mellan kort och lista precis som Översikt.",
-    "en": "The Orchestras page now shows how many issues each orchestra has closed since it started, and switches between cards and list just like Overview."
+    "sv": "Översikt har en egen ruta med aktiva orkestrar, deras issues och hur många som väntar. Den visas bara om något valt repository använder orkestrar.",
+    "en": "Overview has its own card with active orchestras, their issues and how many are waiting. It appears only if a selected repository uses orchestras."
   },
   "issues": [
-    544,
-    545
+    546
   ]
 }

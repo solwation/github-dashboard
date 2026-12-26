@@ -20,6 +20,15 @@ export function issueOrchestras(issue: { labels: Pick<Label, "name">[] }): strin
   return [...names.values()];
 }
 
+/**
+ * Whether a repository works with orchestras (#546): it defines the coordination label `orkester` or an
+ * owner label. The former stays between sessions, unlike owner labels, which are often deleted.
+ */
+export function usesOrchestras(lane: Pick<Lane, "labels" | "issues">): boolean {
+  const named = (label: Pick<Label, "name">) => /^orkester(?::|$)/i.test(label.name.trim());
+  return lane.labels.some(named) || lane.issues.some(issue => issue.labels.some(named));
+}
+
 export interface OrchestraGroup<T> { key: string; name: string | null; entries: T[] }
 /**
  * Groups a column by orchestra (#541): by name, issues without one last. The order inside a group is

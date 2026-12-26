@@ -94,6 +94,20 @@ for (const vp of matrix) {
     const { page, context } = await open(browser, vp);
     await setBoardGrouping(page, "none");
     const progress = page.locator("#board-combined-progress");
+    // The summary has a card of its own that agrees with the page's Active choice and leads there (#546).
+    const stat = page.locator('.stats [data-stat="orchestras"]');
+    await expect(stat.locator("strong")).toHaveText(/^3\s*aktiva just nu$/);
+    await expect(stat.locator(".overview-estimate")).toHaveText(/4 issues\s*1 möjligen avstannad/);
+    await expect(stat.locator(".orchestra-names")).toHaveText(/\+2$/);
+    await expect(stat.locator(".stat-cell")).toHaveText(["0 väntar", "1 ej påbörjade"]);
+    expect(await page.locator(".stats .stat").evaluateAll(cards => cards.flatMap(card => [...card.querySelectorAll(".stat-label, strong, .overview-estimate, .stat-cells, .stat-cell")]
+      .filter(item => item.scrollWidth > item.clientWidth + 1 && getComputedStyle(item).display !== "inline").map(item => item.textContent)))).toEqual([]);
+    const inside = await page.locator(".repository-stat").evaluate(card => {
+      const [trigger, label, action] = [".repository-activity-trigger", ".repository-activity-trigger > span", ".repository-stat-action"].map(selector => card.querySelector(selector)!.getBoundingClientRect());
+      return label!.right <= trigger!.right && trigger!.right <= card.getBoundingClientRect().right - 8 && (trigger!.right <= action!.left + 1 || trigger!.top >= action!.bottom - 1);
+    });
+    expect(inside).toBe(true);
+    await noOverflow(page); await page.evaluate(() => scrollTo(0, 0)); await shot(page, `summary-${vp.name}`);
     // The field replaces the chip; the coordination label and other labels are unaffected.
     const card = progress.locator(".issue-card").filter({ hasText: "Alpha keyboard" });
     await expect(card.locator(".issue-orchestra")).toHaveAttribute("title", `Orkester: ${longName}`);
@@ -200,6 +214,25 @@ for (const vp of [matrix[0]!, matrix[1]!, matrix[2]!, matrix[4]!]) test(`closed 
   closed.add("Alpha second orchestra");
   await expect.poll(async () => { await page.clock.runFor(15000); return panel("vm-codex-20261226").locator(".orchestra-closed").innerText(); }, { timeout: 30000 }).toBe("1 stängd");
   await context.close();
+});
+
+test("the summary card needs a repository that works with orchestras, and then also shows zero", async ({ browser }) => {
+  const saved = { ...plan };
+  const stats = (page: Page) => page.locator(".stats .stat");
+  try {
+    for (const name of Object.keys(plan)) plan[name] = [{ title: `${name} work`, labels: ["in-progress"] }];
+    const without = await open(browser, { width: 1600, height: 1000 });
+    await expect(without.page.locator(".issue-card").first()).toBeVisible();
+    await expect(stats(without.page)).toHaveCount(4);
+    await without.context.close();
+    plan.gamma = [{ title: "Coordination", labels: ["orkester"] }];
+    const idle = await open(browser, { width: 1600, height: 1000 });
+    await expect(stats(idle.page)).toHaveCount(5);
+    await expect(idle.page.locator('[data-stat="orchestras"] strong')).toHaveText(/^0/);
+    await idle.page.locator('[data-stat="orchestras"]').click();
+    await expect(idle.page).toHaveURL(/#orchestras$/);
+    await idle.context.close();
+  } finally { Object.assign(plan, saved); }
 });
 
 test("orchestras per project in every board grouping, and the grouping choice survives a reload", async ({ browser }) => {
