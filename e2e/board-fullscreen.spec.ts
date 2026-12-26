@@ -249,6 +249,17 @@ test("full screen survives a reload, clears on exit and when Statistics opens", 
   await expectFullscreen(page, true);
   await expect(page.locator("aside.sidebar")).toBeHidden();
 
+  // It also survives a reload on the Orchestras page (#548).
+  await page.evaluate(() => { location.hash = "#orchestras"; });
+  const orchestrasExit = page.locator(".orchestras-view").getByRole("button", { name: "Stäng helskärm", exact: true });
+  await expect(orchestrasExit).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Utforska en demo" }).click();
+  await expect(orchestrasExit).toBeVisible();
+  await expect(page.locator("header.topbar")).toBeHidden();
+  await page.evaluate(() => { location.hash = "#overview"; });
+  await expectFullscreen(page, true);
+
   // Exiting with X forgets the choice.
   await exitButton(page).click();
   await expectFullscreen(page, false);

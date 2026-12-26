@@ -3580,7 +3580,7 @@ a.sidebar-repository:focus-visible {
 @media (pointer: coarse) {
   .board-fullscreen-toggle { width: 44px; height: 44px; }
 }
-/* Phones: the full-screen button (and exit X) takes the top-right corner beside the search, and
+/* In Overview on phones, the full-screen button (and exit X) takes the top-right corner beside the search, and
    in full screen the handle joins that row on the left; the remaining controls wrap below. */
 @media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
   .board-fullscreen-toggle,

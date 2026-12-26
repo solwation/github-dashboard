@@ -21,11 +21,8 @@ import {
   EyeOff,
   Layers3,
   PanelLeft,
-  PanelLeftClose,
-  PanelLeftOpen,
   LayoutDashboard,
   LogOut,
-  Maximize2,
   Menu,
   Music,
   QrCode,
@@ -43,6 +40,8 @@ import RepositorySection from "./components/RepositorySection.vue";
 import BoardColumn from "./components/BoardColumn.vue";
 import OrchestraCount from "./components/OrchestraCount.vue";
 import OrchestrasView from "./components/OrchestrasView.vue";
+import FullscreenHandle from "./components/FullscreenHandle.vue";
+import FullscreenToggle from "./components/FullscreenToggle.vue";
 import { isOrchestrasHash, orchestraFromHash, progressOrchestras } from "./lib/orchestras";
 import { OrchestraEvents } from "./lib/orchestra-events";
 import type { OrchestraHistory } from "./lib/orchestra-closures";
@@ -2363,8 +2362,8 @@ onUnmounted(() => document.removeEventListener("keydown", trapFocus));
 // the top bar, overview summary and sidebar; the sidebar stays reachable as an overlay through
 // an edge handle. The html class lets the sibling sidebar/backdrop react. The choice is a
 // non-private layout flag kept in localStorage (#477) so it survives iOS reloading the app
-// after an app switch; it only applies while the overview board is shown, so startup restore
-// (workspace not yet open) neither shows nor clears it.
+// after an app switch; it only applies while the Overview board or the Orchestras page (#548) is
+// shown, so startup restore (workspace not yet open) neither shows nor clears it.
 const BOARD_FULLSCREEN_KEY = "board-fullscreen";
 function readBoardFullscreen() {
   try { return localStorage.getItem(BOARD_FULLSCREEN_KEY) === "1"; } catch { return false; }
@@ -2377,15 +2376,19 @@ function chooseBoardFullscreen(on: boolean) {
     else localStorage.removeItem(BOARD_FULLSCREEN_KEY);
   } catch { /* The choice still applies for this visit. */ }
 }
-const boardFullscreen = computed(() => boardFullscreenChosen.value && workspaceOpen.value && currentView.value === "overview");
-const fullscreenButton = ref<HTMLButtonElement | null>(null);
+const boardFullscreen = computed(() => boardFullscreenChosen.value && workspaceOpen.value && currentView.value !== "statistics");
+const fullscreenButton = ref<InstanceType<typeof FullscreenToggle> | null>(null);
+const orchestrasFullscreenButton = ref<InstanceType<typeof FullscreenToggle> | null>(null);
+function fullscreenButtonTop(): number | undefined {
+  return (currentView.value === "orchestras" ? orchestrasFullscreenButton : fullscreenButton).value?.$el.getBoundingClientRect().top;
+}
 async function setBoardFullscreen(on: boolean) {
   if (boardFullscreen.value === on) return;
-  const before = fullscreenButton.value?.getBoundingClientRect().top;
+  const before = fullscreenButtonTop();
   closeMobileSidebar();
   chooseBoardFullscreen(on);
   await nextTick();
-  const after = fullscreenButton.value?.getBoundingClientRect().top;
+  const after = fullscreenButtonTop();
   // Keep the toolbar at the same place on screen so the board does not jump; on exit keep it
   // below the sticky top bar that reappears.
   const clear = on ? 0 : (topbar.value?.offsetHeight ?? 0) + 8;
@@ -2409,7 +2412,7 @@ function exitFullscreenOnEscape(event: KeyboardEvent) {
   void setBoardFullscreen(false);
 }
 // Opening Statistics ends full screen as before; a closed workspace only hides it.
-watch(currentView, (view) => { if (view !== "overview") chooseBoardFullscreen(false); });
+watch(currentView, (view) => { if (view === "statistics") chooseBoardFullscreen(false); });
 watch(boardFullscreen, (on) => document.documentElement.classList.toggle("board-fullscreen", on), { immediate: true });
 onMounted(() => document.addEventListener("keydown", exitFullscreenOnEscape));
 onUnmounted(() => {
@@ -2943,7 +2946,10 @@ onMounted(async () => {
       <template v-else>
         <StatisticsView :navigation="statisticsNavigation" v-if="currentView === 'statistics'" :client="api" :credential="sessionToken" :repositories="statisticsRepositories" v-model:preferences="statisticsPreferences" :demo="isDemo" :session="generation" :rules="rules" />
         <OrchestrasView v-else-if="currentView === 'orchestras'" v-model:repository="orchestraRepository" :lanes="contentLanes" :rules="rules" :target="orchestraTarget" :owner-display="repositoryOwnerDisplay" :histories="orchestraHistories" :histories-loading="orchestraHistoryLoading" v-model:list="listMode"
-          :row-props="rowProps" :card-props="cardProps" @read="readIssue" @parent-select="revealParentIssue" />
+          :row-props="rowProps" :card-props="cardProps" :fullscreen="boardFullscreen" @read="readIssue" @parent-select="revealParentIssue">
+          <template #handle><FullscreenHandle v-if="boardFullscreen" :open="mobileSidebarOpen" @toggle="toggleFullscreenSidebar" /></template>
+          <template #fullscreen><FullscreenToggle ref="orchestrasFullscreenButton" :on="boardFullscreen" @toggle="setBoardFullscreen(!boardFullscreen)" /></template>
+        </OrchestrasView>
         <div v-show="currentView === 'overview'">
         <div class="board-chrome">
         <section v-show="!boardFullscreen" class="page-heading">
@@ -2968,10 +2974,7 @@ onMounted(async () => {
         <!-- data-busy (#151): non-visual "sync finished" signal for tests; per-repository and combined headers show status. -->
         <div class="board-toolbar" :data-busy="busy ? 'true' : 'false'">
           <Teleport defer to="#board-fullscreen-handle-slot" :disabled="!handleBesideSidebar"
-          ><button v-if="boardFullscreen" type="button" class="board-fullscreen-handle"
-            :aria-label="mobileSidebarOpen ? t('Dölj vänstermeny') : t('Öppna vänstermeny')" :title="mobileSidebarOpen ? t('Dölj vänstermeny') : t('Öppna vänstermeny')"
-            aria-controls="app-sidebar" :aria-expanded="mobileSidebarOpen" @click="toggleFullscreenSidebar"
-            ><PanelLeftClose v-if="mobileSidebarOpen" :size="16" aria-hidden="true" /><PanelLeftOpen v-else :size="16" aria-hidden="true" /></button></Teleport>
+          ><FullscreenHandle v-if="boardFullscreen && currentView === 'overview'" :open="mobileSidebarOpen" @toggle="toggleFullscreenSidebar" /></Teleport>
           <label id="issue-search" class="search"
             ><Search :size="17" /><input ref="issueSearch"
               v-model="query"
@@ -2999,10 +3002,8 @@ onMounted(async () => {
             /><time v-else :datetime="new Date(refreshed!).toISOString()">{{ statusTime(refreshed!) }}</time></button>
           </template>
           <BoardModeToggle v-model:list="listMode" :label="t('Visningsläge för boarden')"
-          /><button ref="fullscreenButton" type="button" class="board-fullscreen-toggle"
-            :aria-label="boardFullscreen ? t('Stäng helskärm') : t('Helskärm')" :title="boardFullscreen ? t('Stäng helskärm') : t('Helskärm')"
-            @click="setBoardFullscreen(!boardFullscreen)"><X v-if="boardFullscreen" :size="16" aria-hidden="true" /><Maximize2 v-else :size="16" aria-hidden="true" /></button
-        ></div>
+          /><FullscreenToggle ref="fullscreenButton" :on="boardFullscreen" @toggle="setBoardFullscreen(!boardFullscreen)"
+        /></div>
         <div v-if="projectErrors.length" role="status">
         <button type="button" class="notice error project-error-summary" aria-haspopup="dialog" @click="openEventHistory(true)">
           <CircleAlert :size="20" aria-hidden="true" /><span>{{ t(projectErrors.length === 1 ? 'Ett projektfel har inträffat' : '{count} projektfel har inträffat', { count: projectErrors.length }) }}</span><span>{{ t("Visa detaljer") }}</span>
