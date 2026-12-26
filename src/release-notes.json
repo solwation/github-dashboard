@@ -27,6 +27,15 @@
       },
       {
         "text": {
+          "sv": "Översikt har en egen ruta högst upp med aktiva orkestrar, deras issues och hur många som väntar. Den visas bara om något valt repository använder orkestrar.",
+          "en": "Overview has its own card at the top with active orchestras, their issues and how many are waiting. It appears only if a selected repository uses orchestras."
+        },
+        "issues": [
+          546
+        ]
+      },
+      {
+        "text": {
           "sv": "Knappen Orkestrar i Översikt grupperar Pågående efter orkesterns namn. Varje repository visar hur många orkestrar som har pågående issues.",
           "en": "The Orchestras button in Overview groups In progress by orchestra name. Each repository shows how many orchestras have issues in progress."
         },

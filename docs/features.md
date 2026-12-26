@@ -148,6 +148,12 @@ group of the first. The choice is saved with the account's other view settings. 
 shows when an open issue in progress has an owner. Repository headings show how many orchestras
 have issues in In progress, and hide the count when there are none.
 
+When a selected repository defines the label `orkester` or any `orkester: <name>` label, the
+Overview summary also has an **Orchestras** card (#546): active orchestras (the page's
+**Active** choice), their issues, possibly stalled ones, names, and how many are waiting or not
+started. It stays at zero between sessions, ignores the text filter and opens the page. Without
+such labels the summary keeps its four cards.
+
 The **Orchestras** page, between Overview and Statistics, lists each orchestra with its open
 issues (#542), as cards or rows with the same saved **Cards/List** choice as Overview (#545).
 **Active** covers issues with a work label; **All open** adds those waiting for integration
