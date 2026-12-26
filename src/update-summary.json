@@ -1,10 +1,10 @@
 {
-  "baseCommit": "c124d3be5739d1041241fcfd01fb60753f673432",
+  "baseCommit": "f507216763c2e53b70bc0666f0958d899b3e5b5e",
   "summary": {
-    "sv": "Översikt har en egen ruta med aktiva orkestrar, deras issues och hur många som väntar. Den visas bara om något valt repository använder orkestrar.",
-    "en": "Overview has its own card with active orchestras, their issues and how many are waiting. It appears only if a selected repository uses orchestras."
+    "sv": "På telefon i stående läge ligger knappen för helskärm, och krysset som stänger den, sist på sökraden. Uppdateringsstatusen ligger på raden under.",
+    "en": "On phones in portrait, the full-screen button and the X that closes it sit at the end of the search row. The update status is on the row below."
   },
   "issues": [
-    546
+    547
   ]
 }

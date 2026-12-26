@@ -36,6 +36,15 @@
       },
       {
         "text": {
+          "sv": "På telefon i stående läge ligger knappen för helskärm, och krysset som stänger den, sist på sökraden. Uppdateringsstatusen ligger på raden under.",
+          "en": "On phones in portrait, the full-screen button and the X that closes it sit at the end of the search row. The update status is on the row below."
+        },
+        "issues": [
+          547
+        ]
+      },
+      {
+        "text": {
           "sv": "Knappen Orkestrar i Översikt grupperar Pågående efter orkesterns namn. Varje repository visar hur många orkestrar som har pågående issues.",
           "en": "The Orchestras button in Overview groups In progress by orchestra name. Each repository shows how many orchestras have issues in progress."
         },

@@ -167,6 +167,39 @@ for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
   });
 }
 
+for (const [width, height] of [[390, 844], [320, 568]] as const) {
+  test(`phone ${width}x${height}: the X ends the search row and the update status starts the next one (#547)`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: "sv-SE" });
+    const page = await context.newPage();
+    await openDemo(page);
+    await setBoardGrouping(page, "none");
+    const status = toolbar(page).locator(".combined-sync");
+    const check = async (button: ReturnType<typeof exitButton>) => {
+      const [search, toggle, sync, grouping] = (await Promise.all([page.locator("#issue-search"), button, status, toolbar(page).locator(".board-grouping-toggle")].map(item => item.boundingBox()))).map(box => box!);
+      expect(Math.abs(toggle!.y + toggle!.height / 2 - (search!.y + search!.height / 2))).toBeLessThanOrEqual(4);
+      expect(toggle!.x).toBeGreaterThan(search!.x + search!.width);
+      expect(sync!.y).toBeGreaterThanOrEqual(search!.y + search!.height);
+      expect(Math.abs(sync!.y + sync!.height / 2 - (grouping!.y + grouping!.height / 2))).toBeLessThanOrEqual(4);
+      expect(sync!.x + sync!.width).toBeLessThanOrEqual(grouping!.x);
+      expect(await noPageScroll(page)).toBe(true);
+      return toggle!.x;
+    };
+    const before = await check(enterButton(page));
+    await enterButton(page).tap();
+    await expectFullscreen(page, true);
+    expect(Math.abs(await check(exitButton(page)) - before)).toBeLessThanOrEqual(1);
+    if (shotsDir) {
+      mkdirSync(shotsDir, { recursive: true });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${shotsDir}/fullscreen-${width}x${height}-${theme}.png` });
+      }
+    }
+    await context.close();
+  });
+}
+
 // Screenshot matrix for review (#468): SHOTS_DIR=... npx playwright test e2e/board-fullscreen.spec.ts -g matrix
 const matrix = [
   { name: "1600x1000", viewport: { width: 1600, height: 1000 }, mobile: false },
