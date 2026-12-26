@@ -3586,9 +3586,10 @@ a.sidebar-repository:focus-visible {
   .board-fullscreen-toggle,
   .board-fullscreen-handle { width: 44px; height: 44px; border-radius: 6px; }
   .board-toolbar > * { order: 2; }
+  /* Before the update status (order 1), which starts the next row on portrait phones (#547). */
   .board-toolbar > .board-fullscreen-handle,
-  .board-toolbar > .search { order: 0; }
-  .board-toolbar > .board-fullscreen-toggle { order: 1; }
+  .board-toolbar > .search,
+  .board-toolbar > .board-fullscreen-toggle { order: 0; }
   /* The search fills the row beside the button(s), so the other controls wrap below. */
   .board-toolbar > .search { flex: 1 1 calc(100% - 44px - 12px); width: auto; }
   html.board-fullscreen .board-toolbar > .search { flex-basis: calc(100% - 2 * (44px + 12px)); }

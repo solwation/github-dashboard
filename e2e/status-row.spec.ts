@@ -134,9 +134,12 @@ for (const [language, text] of Object.entries(copy)) {
       const head = page.locator(".board-toolbar");
       const combinedSpinner = head.getByRole("button", { name: text.combined });
       await expect(head.locator(".lane-sync")).toHaveText(text.updated);
+      const places = () => head.evaluate(element => [...element.children].map(child => { const box = child.getBoundingClientRect(); return [box.x, box.y].map(Math.round); }));
+      const idlePlaces = await places();
       api.pause();
       await page.keyboard.press("Control+r");
       await expect(combinedSpinner).toBeVisible();
+      expect.soft(await places(), "controls stay put while syncing (#547)").toEqual(idlePlaces);
       const spinnerSample = await head.evaluate(element => {
         const headBox = element.getBoundingClientRect();
         const status = element.querySelector<HTMLElement>(".combined-sync")!.getBoundingClientRect();
