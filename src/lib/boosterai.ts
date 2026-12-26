@@ -1,6 +1,6 @@
 /** A UI hint, never a permission grant. Only the top-level WebView2 document can sign in. */
 interface HostWindow extends Window {
-  BoosterAI?: { version?: number; popups?: number };
+  BoosterAI?: { version?: number; popups?: number; orchestras?: number };
   chrome?: { webview?: EventTarget & { postMessage(message: unknown): void } };
 }
 
@@ -82,5 +82,61 @@ export function openHostPopup(channel: HostChannel | null, route: string | null,
 export function closeHostPopup(channel: HostChannel | null): boolean {
   if (!channel) return false;
   try { channel.postMessage("issueflow:close:1"); return true; }
+  catch { return false; }
+}
+
+/** A host that knows its running orchestras (`orchestras: 1`, #543); others are never asked. */
+export function boosterOrchestraHost(win: HostWindow = window) {
+  return win.BoosterAI?.orchestras === 1 ? boosterHost(win) : null;
+}
+
+/** What a running orchestra does according to the host, which sees the session itself. */
+export const hostOrchestraStates = ["working", "waiting", "blocked", "idle"] as const;
+export type HostOrchestraState = (typeof hostOrchestraStates)[number];
+export interface HostOrchestra {
+  /** The name after `orkester:` in the owner label. */
+  id: string;
+  state: HostOrchestraState;
+  /** The host can bring this orchestra's tab forward. */
+  canOpen: boolean;
+}
+
+/** GitHub labels hold 50 characters, so a longer name cannot match one. */
+const ORCHESTRA_ID = /^[^\p{Cc}]{1,50}$/u;
+const MAX_HOST_ORCHESTRAS = 200;
+
+/** The complete list in a `boosterai:orchestras:1` message, or null when it is another or an invalid message. */
+export function parseHostOrchestras(data: unknown): HostOrchestra[] | null {
+  const message = data as { type?: unknown; orchestras?: unknown } | null;
+  if (typeof message !== "object" || message?.type !== "boosterai:orchestras:1" || !Array.isArray(message.orchestras) ||
+      message.orchestras.length > MAX_HOST_ORCHESTRAS) return null;
+  const result: HostOrchestra[] = [];
+  for (const item of message.orchestras) {
+    if (typeof item !== "object" || item === null || typeof item.id !== "string" || !ORCHESTRA_ID.test(item.id) ||
+        !hostOrchestraStates.includes(item.state)) return null;
+    result.push({ id: item.id, state: item.state, canOpen: item.canOpen === true });
+  }
+  return result;
+}
+
+/**
+ * Asks the host for its orchestras (`issueflow:orchestras:1`) and follows every new list it sends until
+ * the returned function is called. Nothing received is stored.
+ */
+export function watchHostOrchestras(channel: HostChannel | null, onChange: (orchestras: HostOrchestra[]) => void): () => void {
+  if (!channel) return () => {};
+  const receive = (event: Event) => {
+    const orchestras = parseHostOrchestras((event as MessageEvent).data);
+    if (orchestras) onChange(orchestras);
+  };
+  channel.addEventListener("message", receive);
+  try { channel.postMessage("issueflow:orchestras:1"); } catch { /* The host may still send a list. */ }
+  return () => channel.removeEventListener("message", receive);
+}
+
+/** Asks the host to show the tab where an orchestra runs (`issueflow:orchestra:1`). */
+export function openHostOrchestra(channel: HostChannel | null, id: string): boolean {
+  if (!channel) return false;
+  try { channel.postMessage({ type: "issueflow:orchestra:1", id }); return true; }
   catch { return false; }
 }
