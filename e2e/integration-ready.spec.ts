@@ -69,7 +69,8 @@ for (const vp of viewports) for (const variant of variants) {
     await expect(card.locator(".timer")).toHaveCount(0);
     await expect(card).not.toHaveClass(/issue-timeout/);
     await expect(card.locator('.label[title="integration-ready"]')).toHaveCount(0);
-    await expect(card.locator('.label[title="orkester: fixture-session"]')).toHaveCount(1);
+    await expect(card.locator(".issue-orchestra")).toContainText("fixture-session");
+    await expect(card.locator('.label[title^="orkester:"]')).toHaveCount(0);
     // Active integration continues without its wait: 10 min before + 5 min now.
     const resumed = page.locator(".issue-card.progress").filter({ hasText: "Active integration" });
     await expect(resumed.locator(".timer")).toContainText("15m");

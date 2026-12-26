@@ -1982,7 +1982,7 @@ button.lane-sync.syncing { cursor: progress; }
 .workspace-navigation { display: grid; gap: 5px; width: 100%; }
 @media (max-width: 650px) {
   .workspace-navigation { display: flex; gap: 4px; width: auto; }
-  .statistics-nav span { display: none; }
+  .statistics-nav span, .orchestras-nav span { display: none; }
 }
 
 /* Card/list mode (#127): one compact row per issue; the column sections stack in list mode. */
@@ -1990,6 +1990,23 @@ button.lane-sync.syncing { cursor: progress; }
 .board-mode-toggle button, .board-grouping-toggle button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; padding: 3px 9px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 600; }
 .board-mode-toggle button:hover, .board-grouping-toggle button:hover { background: var(--hover); color: var(--text); }
 .board-mode-toggle button[aria-pressed="true"], .board-grouping-toggle button[aria-pressed="true"] { background: #e3f2ec; color: #0f6a59; box-shadow: inset 0 0 0 1px #b6dacb; }
+/* #541: In progress grouped by orchestra; combines with every grouping above, so it is a toggle of its own. */
+.orchestra-grouping { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: var(--space-1); min-height: 34px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; }
+.orchestra-grouping:hover { background: var(--hover); color: var(--text); }
+.orchestra-grouping:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.orchestra-grouping[aria-pressed="true"] { border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--surface)); color: var(--badge-closed-text); }
+.orchestra-heading { display: flex; align-items: center; gap: var(--space-1); min-width: 0; margin: 0; padding: var(--space-1) 0; color: var(--text); font: inherit; font-size: 11px; font-weight: 650; line-height: 1.4; }
+.orchestra-heading:not(:first-child) { margin-top: var(--space-2); }
+.orchestra-heading > svg { flex: 0 0 var(--icon-xs); color: var(--muted); }
+.orchestra-heading > :is(a, span:not(.column-count)) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orchestra-heading > a:hover { color: var(--green); text-decoration: underline; }
+.orchestra-heading > a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.orchestra-heading.unowned { color: var(--muted); }
+@media (pointer: coarse), (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
+  .orchestra-grouping { min-width: 44px; min-height: 44px; }
+  .orchestra-heading > a { display: inline-block; line-height: 44px; }
+}
+@media (max-width: 650px) { .orchestra-grouping-text { display: none; } }
 .swimlane.list-mode { grid-template-columns: minmax(0, 1fr); }
 .swimlane.list-mode .board-column { min-height: 0; }
 .swimlane.list-mode .board-column + .board-column { border-left: 0; border-top: 1px solid var(--line); }
@@ -2159,6 +2176,9 @@ button.lane-sync.syncing { cursor: progress; }
 .row-slot > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .row-slot-priority { width: 4rem; flex: 0 0 4rem; }
 .row-slot-repository { width: 8.5rem; flex: 0 0 8.5rem; }
+/* #540: the owning orchestra's slot. Once one row in a list has an orchestra, every row reserves it. */
+.row-slot-orchestra { width: 12rem; flex: 0 1 12rem; }
+.issue-rows:has(> .issue-row > .row-meta > .row-slot-orchestra > .issue-orchestra) .row-slot-orchestra:empty { display: flex; }
 .row-status-group { display: inline-flex; align-items: center; flex: 0 0 auto; gap: var(--space-1); }
 .row-status-group:not(:has(.row-status, .row-timeout)) { display: none; }
 .row-slot-status { width: 4.5rem; flex: 0 0 4.5rem; }
@@ -2645,7 +2665,8 @@ html {
     height: var(--icon-md);
     flex-shrink: 0;
   }
-  .sidebar .statistics-nav span {
+  .sidebar .statistics-nav span,
+  .sidebar .orchestras-nav span {
     display: inline;
   }
   .sidebar.sidebar-mobile-open .sidebar-projects {
@@ -2852,8 +2873,16 @@ html {
       white-space: nowrap;
     }
   }
-  @media (max-width: 360px) {
+  /* #542: five links fit beside the bell and Menu; the marked link names the page where the text gives way. */
+  @media (max-width: 480px) {
     .topbar { column-gap: var(--space-1); }
+    .topbar:has(.mobile-board-navigator-toggle) .breadcrumb { display: none; }
+    .mobile-navigation { margin-left: auto; }
+  }
+  @media (max-width: 360px) {
+    .topbar { padding-inline: var(--space-2); }
+    .mobile-navigation { gap: 0; }
+    .mobile-navigation a, .mobile-search-link { width: 32px; }
   }
   .mobile-tools .topbar-right {
     display: none;
@@ -3041,6 +3070,9 @@ a.sidebar-repository:focus-visible {
 /* Card titles precede a single, width-capped line of labels (#333). */
 .card-label-line { display: flex; align-items: center; gap: var(--space-1); min-width: 0; margin-top: var(--space-1); }
 .card-top-main > .card-repository { flex: 0 1 auto; max-width: 60%; }
+/* #540: the orchestra opens the line on every card; labels share what is left. */
+.card-label-line > .issue-orchestra { flex: 0 1 auto; }
+.card-label-line > .issue-orchestra:has(+ .card-labels > .label) { max-width: 65%; }
 .card-labels { display: flex; align-items: center; gap: var(--space-1); flex: 1 1 0; min-width: 0; }
 .card-labels .label { flex: 0 1 auto; max-width: 11rem; gap: var(--space-1); padding: 1px var(--space-2); border: 0; border-radius: 4px; background: var(--badge-bg); color: var(--badge-text); font-size: 10px; font-weight: 650; line-height: 1.4; }
 .card-labels .label i { width: 7px; height: 7px; }

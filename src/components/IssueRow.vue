@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Plus, Bug, CircleCheck, CircleQuestionMark, Clock3,
 import IssueComments from "./IssueComments.vue";
 import IssuePopup from "./IssuePopup.vue";
 import { issuePopupRoute } from "../lib/boosterai";
+import IssueOrchestra from "./IssueOrchestra.vue";
 import IssuePoints from "./IssuePoints.vue";
 import IssueTimeRemaining from "./IssueTimeRemaining.vue";
 import IssueTimeEstimate from "./IssueTimeEstimate.vue";
@@ -23,6 +24,7 @@ import { useWorkTime } from "../composables/useWorkTime";
 import { useTimeProgress } from "../composables/useTimeProgress";
 import type { IssueRelations } from "../lib/issue-relations";
 import type { ActivityMarker } from "../lib/activity";
+import { issueOrchestras, orchestraName } from "../lib/orchestras";
 const { t, locale } = useLanguage();
 
 /**
@@ -36,6 +38,8 @@ const props = defineProps<{
   repository: string;
   showRepository?: boolean;
   assignedColor?: string;
+  /** Shown under its orchestra's own heading (#541), which already names it. */
+  hideOrchestra?: boolean;
   demo?: boolean;
   celebrate?: boolean;
   recentMove?: ActivityMarker;
@@ -178,10 +182,16 @@ function measureLabelWidth(text: string): number {
     : text.length * 5.8;
   return Math.min(Math.ceil(textWidth + 25), 224);
 }
+// #540: the owning orchestra has its own slot, so its label is not repeated as a chip.
+const orchestras = computed(() => {
+  const names = issueOrchestras(props.issue);
+  return props.hideOrchestra && names.length === 1 ? [] : names;
+});
 const allLabels = computed(() =>
   props.issue.labels.filter(
     (l) =>
       !/^priority\s*:/i.test(l.name) &&
+      !orchestraName(l.name) &&
       l !== typeLabel.value &&
       !hidesWorkLabel(col.value, l.name, props.rules)
   )
@@ -332,6 +342,7 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
         ><component :is="[ArrowUp, Minus, ArrowDown][rank]" :size="12" aria-hidden="true" />{{ [t("Hög"), "Medium", t("Låg")][rank] }}</span
       ></span>
       <span v-if="showRepository" class="row-slot row-slot-repository row-meta-repository"><span class="row-repository" :title="repository"><ProjectIcon :repository="repository" /><span class="row-repository-name" aria-hidden="true">{{ repositoryLabel }}</span><span class="sr-only">{{ repository }}</span></span></span>
+      <span class="row-slot row-slot-orchestra"><IssueOrchestra v-if="orchestras.length" :names="orchestras" /></span>
       <span class="row-status-group"><span v-if="pending" class="row-slot row-slot-status"><span class="row-status" :class="[col, { pending }]">{{ status }}</span></span><span class="row-slot row-slot-timeout"><span v-if="timeout && work.label.value" class="row-timeout"
         :title="t('Pågående i {duration}, över estimatet {estimate} plus {percent} %.', { duration: work.label.value, estimate: estimateLabel(timeoutEstimateMs ?? 0), percent: timeoutOverrunPercent ?? 25 })"
         >{{ t("Timeout") }}</span></span></span>
