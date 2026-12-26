@@ -17,6 +17,16 @@
       },
       {
         "text": {
+          "sv": "Sidan Orkestrar visar hur många issues varje orkester har stängt sedan den startade, och kan växla mellan kort och lista. Avslutade orkestrar har ett eget val.",
+          "en": "The Orchestras page shows how many issues each orchestra has closed since it started, and switches between cards and list. Finished orchestras have their own choice."
+        },
+        "issues": [
+          544,
+          545
+        ]
+      },
+      {
+        "text": {
           "sv": "Knappen Orkestrar i Översikt grupperar Pågående efter orkesterns namn. Varje repository visar hur många orkestrar som har pågående issues.",
           "en": "The Orchestras button in Overview groups In progress by orchestra name. Each repository shows how many orchestras have issues in progress."
         },

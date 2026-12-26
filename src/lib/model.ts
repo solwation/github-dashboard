@@ -41,6 +41,11 @@ export interface Issue {
    * subtract it. Absent means none was recorded.
    */
   waitMs?: number;
+  /**
+   * Local enrichment for closed issues only (#544): the orchestras that owned the issue when sync saw it
+   * close, since they normally remove their label then. Absent when none was seen.
+   */
+  closedOwners?: string[];
   /** Open issues only (#392): start of the current integration wait, null or absent when not waiting. */
   waitingSince?: string | null;
   /**

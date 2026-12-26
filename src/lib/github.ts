@@ -26,6 +26,7 @@ import {
   type Repo,
   type Rules,
 } from "./model";
+import { carriedOwners } from "./orchestra-closures";
 /** Issue fields for an In progress period (#392); waits are omitted when there are none. */
 function periodFields(period: ProgressPeriod): Pick<Issue, "startedAt" | "waitMs" | "waitingSince"> {
   return { startedAt: period.start, ...(period.waitMs > 0 ? { waitMs: period.waitMs } : {}), ...(period.waitingSince ? { waitingSince: period.waitingSince } : {}) };
@@ -463,8 +464,8 @@ export class GitHub {
   ): Promise<Issue> {
     if (column(issue, rules) !== "progress") {
       // A closing seen by sync keeps the in-progress start for estimates, without extra requests (#141).
-      const work = carriedWork(issue, old, rules);
-      return work ? { ...issue, ...work } : issue;
+      const work = carriedWork(issue, old, rules), closedOwners = carriedOwners(issue, old);
+      return work || closedOwners ? { ...issue, ...work, ...(closedOwners ? { closedOwners } : {}) } : issue;
     }
     const reused = this.reusableStart(repo, issue, rules, old);
     if (reused) return this.rememberStart(repo, { ...issue, ...waits(old), startedAt: reused, timerError: false }, rules);
@@ -584,6 +585,8 @@ export class GitHub {
     if (known) for (const issue of issues) {
       const work = carriedWork(issue, known.get(issue.id), rules);
       if (work) Object.assign(issue, work);
+      const closedOwners = carriedOwners(issue, known.get(issue.id));
+      if (closedOwners) Object.assign(issue, { closedOwners });
     }
     if (!this.token) {
       // One shared, bounded history read replaces per-active-issue fan-out in public mode.

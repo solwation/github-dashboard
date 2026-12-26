@@ -1,12 +1,11 @@
 {
-  "baseCommit": "fbb8f263e5df52d3dc23b1cd3a228a5a6b5d8661",
+  "baseCommit": "4ceb436e6dacbdd6a498e35c7c19dd04900654d9",
   "summary": {
-    "sv": "Ny sida Orkestrar visar vilka orkestrar som arbetar och med vad. Pågående kan grupperas efter orkester i Översikt, och orkestern visas som ett fält.",
-    "en": "A new Orchestras page shows which orchestras are working and on what. Overview can group In progress by orchestra, shown as a field on each issue."
+    "sv": "Sidan Orkestrar visar nu hur många issues varje orkester har stängt sedan den startade, och kan växla mellan kort och lista precis som Översikt.",
+    "en": "The Orchestras page now shows how many issues each orchestra has closed since it started, and switches between cards and list just like Overview."
   },
   "issues": [
-    540,
-    541,
-    542
+    544,
+    545
   ]
 }
