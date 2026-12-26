@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { setBoardGrouping } from "./support/board-grouping";
 
-// #540–#543: the owner label as a field, In progress grouped by orchestra, the Orchestras page and a simulated BoosterAI host.
+// #540–#545: the owner label as a field, In progress grouped by orchestra, the Orchestras page with closed counts, and a simulated BoosterAI host.
 const shots = process.env.SHOTS_DIR;
 const longName = "solwation-w11-opus-5.5-20261216";
 const repos = ["alpha", "beta-with-a-rather-long-repository-name", "gamma"].map((name, index) => ({ id: index + 1, name, full_name: `sample/${name}`,
@@ -23,7 +23,12 @@ const plan: Record<string, { title: string; labels: string[]; state?: string; up
   ],
   gamma: [{ title: "Gamma backlog", labels: [] }],
 };
-interface Options { width: number; height: number; phone?: boolean; theme?: "light" | "dark"; host?: { orchestras?: number }; hash?: string }
+interface Options { width: number; height: number; phone?: boolean; theme?: "light" | "dark"; host?: { orchestras?: number }; hash?: string;
+  /** Titles closed since the first load, with the owner label removed at the same time. */ closed?: Set<string> }
+/** Repository events: the owner label is removed right after each closing, as orchestras do. */
+const history = (repo: { id: number }) => (repo.id === 1 ? [[901, longName], [902, longName], [903, "done-20261220"]] : repo.id === 2 ? [[904, longName]] : []).flatMap(([issue, name], index) =>
+  ([["labeled", 600], ["closed", 500 - index * 60], ["unlabeled", 499 - index * 60]] as const).map(([event, minutes], step) => ({ id: repo.id * 1000 + index * 10 + step, event, created_at: ago(minutes),
+    issue: { id: issue, number: issue, created_at: ago(3000), updated_at: ago(400), labels: [] }, ...(event === "closed" ? {} : { label: { name: `orkester: ${name}` } }) })));
 async function open(browser: Browser, options: Options) {
   const context = await browser.newContext({ viewport: { width: options.width, height: options.height }, locale: "sv-SE", ...(options.phone ? { isMobile: true, hasTouch: true } : {}) });
   const requests: string[] = [];
@@ -33,10 +38,12 @@ async function open(browser: Browser, options: Options) {
     if (url.pathname === "/user") return route.fulfill({ json: { login: "orchestra-fixture", avatar_url: "" } });
     if (url.pathname === "/user/repos") return route.fulfill({ json: repos });
     if (url.pathname === "/graphql") return route.fulfill({ json: { data: { repository: { issue: { parent: null, subIssuesSummary: null } } } } });
+    const historical = repos.find(item => url.pathname === `/repos/${item.full_name}/issues/events`);
+    if (historical) return route.fulfill({ json: history(historical) });
     if (url.pathname.endsWith("/events")) return route.fulfill({ json: [{ id: 1, event: "labeled", created_at: ago(130), label: { name: "in-progress" } }, { id: 2, event: "labeled", created_at: ago(130), label: { name: "integration-ready" } }] });
     const repo = repos.find(item => url.pathname === `/repos/${item.full_name}/issues`);
     if (!repo) return route.fulfill({ json: [] });
-    const issues = plan[repo.name]!.map((item, index) => ({ id: repo.id * 100 + index, number: index + 1, title: item.title, body: "Fictional description", comments: index, state: item.state ?? "open",
+    const issues = plan[repo.name]!.map(item => options.closed?.has(item.title) ? { ...item, state: "closed", labels: [], updated: 0 } : item).map((item, index) => ({ id: repo.id * 100 + index, number: index + 1, title: item.title, body: "Fictional description", comments: index, state: item.state ?? "open",
       created_at: ago(3000 - index), updated_at: ago(item.updated ?? 3), closed_at: item.state ? ago(60) : null, html_url: `${repo.html_url}/issues/${index + 1}`, assignees: [], labels: item.labels.map(name => ({ name, color: "5319e7" })) }));
     const state = url.searchParams.get("state");
     return route.fulfill({ json: issues.filter(issue => state === "all" || issue.state === state) });
@@ -130,6 +137,14 @@ for (const vp of matrix) {
     await expect(nav.nth(1)).toHaveAttribute("aria-current", "page");
     const panels = page.locator(".orchestra-panel");
     await expect(panels).toHaveCount(3);
+    // Cards/List is the same choice as in Overview, where Cards is the default.
+    const mode = page.getByRole("group", { name: "Visningsläge för orkestrar" }).getByRole("button");
+    await expect(mode.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect(panels.locator(".issue-card")).toHaveCount(4);
+    await expect(panels.locator(".issue-card .issue-orchestra, .issue-row")).toHaveCount(0);
+    if (vp.phone) for (const button of await page.locator(".orchestras-choices button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await noOverflow(page); await shot(page, `page-cards-${vp.name}`);
+    await mode.nth(1).click();
     expect(await panels.evaluateAll(items => items.map(item => [item.getAttribute("aria-label"), item.getAttribute("data-state")])))
       .toEqual(expect.arrayContaining([[longName, "active"], ["vm-codex-20261226", "active"], ["agy-20261121", "stalled"]]));
     await expect(panels.filter({ hasText: longName }).locator(".issue-row")).toHaveCount(2);
@@ -149,10 +164,43 @@ for (const vp of matrix) {
     await expect(popup.locator(".issue-orchestra")).toHaveText(new RegExp(`Orkester:\\s*${longName}`));
     await shot(page, `popup-${vp.name}`);
     await page.keyboard.press("Escape");
+    await nav.nth(0).click();
+    await expect(page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true })).toHaveAttribute("aria-pressed", "true");
     expect(requests.filter(path => path.endsWith("/issues"))).toHaveLength(before);
     await context.close();
   });
 }
+
+for (const vp of [matrix[0]!, matrix[1]!, matrix[2]!, matrix[4]!]) test(`closed issues per orchestra (${vp.name})`, async ({ browser }) => {
+  const closed = new Set<string>();
+  const { page, context } = await open(browser, { ...vp, closed });
+  await expect(page.locator(".issue-card").filter({ hasText: "Beta handoff" })).toBeAttached();
+  await context.clock.install();
+  await page.evaluate(() => { location.hash = "#orchestras"; });
+  const panel = (name: string) => page.locator(".orchestra-panel", { hasText: name });
+  await expect(panel(longName)).toBeVisible();
+  // Opening the page loads the events of every project; the board itself does not.
+  await expect(page.locator(".orchestra-closed")).toHaveCount(3);
+  // Three from the events and one closed issue that kept its label.
+  await expect(panel(longName).locator(".orchestra-closed")).toHaveText("4 stängda");
+  await expect(panel(longName).locator(".orchestra-closed")).toHaveAttribute("title", /sedan den först syntes .*högst 30 dagar/);
+  await expect(panel("vm-codex-20261226").locator(".orchestra-closed")).toHaveText("0 stängda");
+  await noOverflow(page); await shot(page, `closed-${vp.name}`);
+  const projects = page.getByRole("group", { name: "Orkestrar per projekt" }).getByRole("button");
+  await projects.nth(2).click();
+  await expect(panel(longName).locator(".orchestra-closed")).toHaveText("1 stängd");
+  await projects.nth(0).click();
+  await page.getByRole("button", { name: "Avslutade", exact: true }).click();
+  await expect(page.locator(".orchestra-panel")).toHaveCount(1);
+  await expect(panel("done-20261220").locator(".orchestra-closed")).toHaveText("1 stängd");
+  await expect(projects).toHaveText([/Alla projekt\s*1 orkester · 1 stängd/, /alpha\s*1 orkester · 1 stängd/]);
+  await noOverflow(page); await shot(page, `finished-${vp.name}`);
+  // A closing the board sees itself counts at once, although the label is gone and the events are older.
+  await page.getByRole("button", { name: "Alla öppna", exact: true }).click();
+  closed.add("Alpha second orchestra");
+  await expect.poll(async () => { await page.clock.runFor(15000); return panel("vm-codex-20261226").locator(".orchestra-closed").innerText(); }, { timeout: 30000 }).toBe("1 stängd");
+  await context.close();
+});
 
 test("orchestras per project in every board grouping, and the grouping choice survives a reload", async ({ browser }) => {
   const { page, context } = await open(browser, { width: 1600, height: 1000 });

@@ -7,6 +7,7 @@ function sameIssue(a: Issue, b: Issue) {
     (a.startedAt ?? null) === (b.startedAt ?? null) && !!a.timerError === !!b.timerError &&
     (a.workStartedAt ?? null) === (b.workStartedAt ?? null) &&
     (a.waitMs ?? 0) === (b.waitMs ?? 0) && (a.waitingSince ?? null) === (b.waitingSince ?? null) &&
+    sameJson(a.closedOwners ?? null, b.closedOwners ?? null) &&
     sameJson(a.sub_issues_summary ?? null, b.sub_issues_summary ?? null));
 }
 

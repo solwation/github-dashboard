@@ -1,12 +1,13 @@
 import type { StatisticsClient } from "./statistics-client";
 import type { StatisticsData } from "./statistics";
+import { BACKGROUND_RATE_RESERVE, BACKGROUND_RATE_RESERVE_SHARE, rateLimitLow, type RateLimitInfo } from "./rate-limit";
 
 /**
  * Background statistics collection (#135): fills the encrypted statistics cache in small idle
  * portions so the lazily loaded Statistics view opens from cache. The heavy collector, cache codec
  * and statistics window are imported on demand so the startup bundle does not grow.
  */
-export interface RateLimitInfo { remaining: number; limit: number; resetAt: number }
+export { BACKGROUND_RATE_RESERVE, BACKGROUND_RATE_RESERVE_SHARE, rateLimitLow, type RateLimitInfo };
 export interface BackgroundStatisticsClient extends StatisticsClient { rateLimit?(): RateLimitInfo | null }
 export interface BackgroundCollector { restore(entries: StatisticsData[]): void; load(repository: string, now?: number): Promise<StatisticsData>; dispose(): void }
 export interface BackgroundModules {
@@ -58,9 +59,6 @@ export const BACKGROUND_PAUSE_RETRY_MS = 30 * 1000;
 export const BACKGROUND_IDLE_RECHECK_MS = 5 * 60 * 1000;
 export const BACKGROUND_IDLE_TIMEOUT_MS = 2000;
 export const BACKGROUND_INTERACTION_QUIET_MS = 3000;
-/** Keep the larger of an absolute reserve or a quarter of the hourly quota for the board. */
-export const BACKGROUND_RATE_RESERVE = 1000;
-export const BACKGROUND_RATE_RESERVE_SHARE = 0.25;
 export const BACKGROUND_BATTERY_LEVEL = 0.2;
 
 class BackgroundPaused extends Error { constructor(readonly reason: PauseReason) { super(`Background statistics paused: ${reason}`); } }
@@ -104,11 +102,6 @@ export function browserEnvironment(): BackgroundEnvironment {
       return () => { for (const name of events) window.removeEventListener(name, callback, { capture: true }); };
     },
   };
-}
-
-export function rateLimitLow(info: RateLimitInfo | null | undefined) {
-  if (!info) return false;
-  return info.remaining < Math.max(BACKGROUND_RATE_RESERVE, info.limit * BACKGROUND_RATE_RESERVE_SHARE);
 }
 
 /** Missing repositories first, then the stalest; fresh ones and recent failures are skipped. */

@@ -24,7 +24,8 @@ function issue(value: unknown): value is Issue {
     (value.startedAt === undefined || value.startedAt === null || date(value.startedAt)) &&
     (value.workStartedAt === undefined || date(value.workStartedAt)) &&
     (value.waitMs === undefined || (typeof value.waitMs === "number" && Number.isFinite(value.waitMs) && value.waitMs >= 0)) &&
-    (value.waitingSince === undefined || value.waitingSince === null || date(value.waitingSince));
+    (value.waitingSince === undefined || value.waitingSince === null || date(value.waitingSince)) &&
+    (value.closedOwners === undefined || (Array.isArray(value.closedOwners) && value.closedOwners.every(name => typeof name === "string")));
 }
 /** Keep complete, public-only lanes. Age is based on the last successful fetch, never a cache write. */
 export function normalizePublicContent(value: unknown, now = Date.now()): PublicLaneSnapshot[] {

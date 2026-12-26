@@ -149,7 +149,7 @@ shows when an open issue in progress has an owner. Repository headings show how 
 have issues in In progress, and hide the count when there are none.
 
 The **Orchestras** page, between Overview and Statistics, lists each orchestra with its open
-issues (#542). It uses the issues already loaded and makes no requests of its own.
+issues (#542), as cards or rows with the same saved **Cards/List** choice as Overview (#545).
 **Active** covers issues with a work label; **All open** adds those waiting for integration
 or not started. Project buttons show the number of orchestras and issues and limit the page to that
 project. An orchestra has the most active state among its issues:
@@ -160,6 +160,18 @@ project. An orchestra has the most active state among its issues:
 - Not started: owned but without a work label.
 
 These states are read from GitHub labels and timestamps, not from a running process.
+
+Each orchestra also shows how many issues it has closed since it first took one, at most 30
+days back (#544). **Finished** lists orchestras that have closed issues and own no open ones.
+A closing counts for the orchestras that owned the issue at that moment, or otherwise for the
+one that released it within the hour before, since orchestras normally remove their label
+around the closing. Reopened issues do not count, and a chosen project limits the count.
+The counts come from repository issue events, loaded for signed-in accounts while the page is
+open: up to 50 pages per project the first time, then only newer events at most every five
+minutes. Loading waits when the GitHub quota is low. Closings the board sees itself count at
+once. The count reads "at least" when a project's events are missing or cut off, and is hidden
+when none could be read. Events are kept in memory only.
+
 `#orchestras/<name>` (URL-encoded) opens the page at one orchestra.
 
 Projektikoner som tidigare inte hittades kan hämtas igen med projektets uppdateringsknapp eller F5/Ctrl+R. Befintliga ikoner återanvänds; bakgrundsuppdatering och hover gör inga extra ikonförsök. Äldre tomma ikonposter från första ikonversionen granskas en gång efter uppdateringen, därefter gäller fortsatt dygnscache, krypterad lagring och kvotgränser (#395).

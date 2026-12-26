@@ -44,6 +44,8 @@ import BoardColumn from "./components/BoardColumn.vue";
 import OrchestraCount from "./components/OrchestraCount.vue";
 import OrchestrasView from "./components/OrchestrasView.vue";
 import { isOrchestrasHash, orchestraFromHash, progressOrchestras } from "./lib/orchestras";
+import { OrchestraEvents } from "./lib/orchestra-events";
+import type { OrchestraHistory } from "./lib/orchestra-closures";
 import RepositoryHeading from "./components/RepositoryHeading.vue";
 import RepositoryFilter from "./components/RepositoryFilter.vue";
 import OverviewSummary from "./components/OverviewSummary.vue";
@@ -2455,7 +2457,21 @@ function withWorkStarts(lane: Lane): Lane {
   const events = workEvents.get(lane.repo.full_name);
   return events && !lane.loading ? deriveWorkStarts(lane, events, { ...rules.value[lane.repo.full_name] }) : lane;
 }
+/** Who closed what per repository (#544): loaded while the Orchestras page is open; memory only. */
+const orchestraHistories = shallowRef<ReadonlyMap<string, OrchestraHistory>>(new Map());
+const orchestraHistoryLoading = ref(false);
+let orchestraEvents: OrchestraEvents | null = null;
+async function refreshOrchestraEvents() {
+  const events = orchestraEvents;
+  if (!events || currentView.value !== "orchestras") return;
+  const repositories = contentLanes.value.map(lane => lane.repo.full_name);
+  // Only a first load hides the counts; later ones update them in place.
+  if (repositories.some(name => !orchestraHistories.value.has(name))) orchestraHistoryLoading.value = true;
+  await events.refresh(repositories);
+  if (events === orchestraEvents) orchestraHistoryLoading.value = false;
+}
 function statisticsCollected(data: import("./lib/statistics").StatisticsData) {
+  if (data.events) orchestraEvents?.seed(data.repository, data.events.data as RepositoryIssueEvent[], data.events.complete, data.events.fetchedAt);
   if (!data.events?.data.length) return;
   workEvents.set(data.repository, data.events.data as RepositoryIssueEvent[]);
   if (!selected.value.includes(data.repository)) return;
@@ -2471,9 +2487,12 @@ function statisticsCollected(data: import("./lib/statistics").StatisticsData) {
 function restartStatisticsBackground() {
   const run = ++statisticsBackgroundRun;
   statisticsBackground?.stop(); statisticsBackground = null;
-  workEvents.clear();
+  workEvents.clear(); orchestraHistories.value = new Map(); orchestraHistoryLoading.value = false;
+  orchestraEvents?.dispose(); orchestraEvents = null;
   const client = api, token = sessionToken.value;
   if (!client || !token || !user.value || isDemo.value) return;
+  orchestraEvents = new OrchestraEvents(client, (repository, history) => { orchestraHistories.value = new Map(orchestraHistories.value).set(repository, history); });
+  void refreshOrchestraEvents();
   void import("./lib/statistics-background").then(({ StatisticsBackground }) => {
     if (run !== statisticsBackgroundRun || client !== api || token !== sessionToken.value) return;
     statisticsBackground = new StatisticsBackground({
@@ -2487,6 +2506,8 @@ function restartStatisticsBackground() {
   }, () => undefined);
 }
 watch([sessionToken, () => user.value?.login, isDemo], restartStatisticsBackground);
+// Each board sync is also the page's chance to fetch newer events; it does so at most every five minutes.
+watch([currentView, contentLanes], () => void refreshOrchestraEvents());
 // Statistics the view collected reach the board's work starts as soon as the board is back (#148).
 watch(currentView, (view, previous) => { if (previous === "statistics" && view !== "statistics") statisticsBackground?.wake(); });
 function handleRefreshShortcut(event: KeyboardEvent) {
@@ -2921,7 +2942,7 @@ onMounted(async () => {
       >
       <template v-else>
         <StatisticsView :navigation="statisticsNavigation" v-if="currentView === 'statistics'" :client="api" :credential="sessionToken" :repositories="statisticsRepositories" v-model:preferences="statisticsPreferences" :demo="isDemo" :session="generation" :rules="rules" />
-        <OrchestrasView v-else-if="currentView === 'orchestras'" v-model:repository="orchestraRepository" :lanes="contentLanes" :rules="rules" :target="orchestraTarget" :owner-display="repositoryOwnerDisplay"
+        <OrchestrasView v-else-if="currentView === 'orchestras'" v-model:repository="orchestraRepository" :lanes="contentLanes" :rules="rules" :target="orchestraTarget" :owner-display="repositoryOwnerDisplay" :histories="orchestraHistories" :histories-loading="orchestraHistoryLoading" v-model:list="listMode"
           :row-props="rowProps" :card-props="cardProps" @read="readIssue" @parent-select="revealParentIssue" />
         <div v-show="currentView === 'overview'">
         <div class="board-chrome">

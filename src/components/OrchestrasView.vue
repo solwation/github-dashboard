@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Activity, CircleDashed, GitMerge, Layers3, Music, SquareTerminal, TriangleAlert } from "@lucide/vue";
+import { Activity, CircleCheck, CircleDashed, GitMerge, Layers3, Music, SquareTerminal, TriangleAlert } from "@lucide/vue";
+import BoardModeToggle from "./BoardModeToggle.vue";
 import IssueCard from "./IssueCard.vue";
 import IssueRow from "./IssueRow.vue";
 import ProjectIcon from "./ProjectIcon.vue";
@@ -11,6 +12,7 @@ import { boosterOrchestraHost, openHostOrchestra, watchHostOrchestras, type Host
 import { boardNow } from "../lib/clock";
 import { useLanguage } from "../lib/i18n";
 import type { Issue, Lane, Rules } from "../lib/model";
+import { orchestraClosures, type OrchestraHistory } from "../lib/orchestra-closures";
 import { isWorking, listOrchestras, orchestraKey, orchestraRoute, type Orchestra, type OrchestraState } from "../lib/orchestras";
 import { sidebarRepositoryDisplayName, type RepositoryOwnerDisplay } from "../lib/repository-display-name";
 import { commentTimeLabel } from "../lib/time";
@@ -27,11 +29,17 @@ const props = defineProps<{
   /** The orchestra named by the address `#orchestras/<name>`; a new object for each navigation. */
   target: { name: string } | null;
   ownerDisplay: RepositoryOwnerDisplay;
+  /** Collected issue events per repository (#544); a repository is absent until they are loaded. */
+  histories: ReadonlyMap<string, OrchestraHistory>;
+  historiesLoading: boolean;
+  /** The board's Cards/List choice, shared with Overview (#545). */
+  list: boolean;
   cardProps: (lane: Lane, issue: Issue, showRepository?: boolean) => CardPropsResult;
   rowProps: (lane: Lane, issue: Issue, showRepository?: boolean) => RowPropsResult;
 }>();
 const emit = defineEmits<{
   "update:repository": [value: string | null];
+  "update:list": [value: boolean];
   read: [repository: string, issue: Issue];
   parentSelect: [repository: string, number: number];
 }>();
@@ -40,9 +48,35 @@ const clock = useNow(at => untilNext(at, 60000), { board: true });
 // New data is read with the current time rather than the last minute's.
 const all = computed(() => { const at = clock.value; return listOrchestras(props.lanes, props.rules, Math.max(at, boardNow())); });
 
-const showAll = ref(false);
-/** The orchestras for the Active/All choice, each with only the issues that choice covers. */
-const listed = computed<Orchestra[]>(() => showAll.value ? all.value : all.value
+type Scope = "active" | "open" | "finished";
+const scope = ref<Scope>("active");
+const closures = computed(() => orchestraClosures(props.lanes, props.histories));
+/** Orchestras that closed issues and own no open one, latest closing first (#544). */
+const finished = computed(() => {
+  if (props.historiesLoading) return [];
+  const open = new Set(all.value.map(orchestra => orchestra.key));
+  return [...closures.value.values()].filter(item => item.repositories.size && !open.has(item.key)).sort((a, b) => b.last - a.last);
+});
+const inFinishedProject = (repository: string | null) => finished.value.filter(item => repository === null || item.repositories.has(repository));
+const finishedShown = computed(() => scope.value === "finished" ? inFinishedProject(props.repository) : []);
+const sum = (repositories: ReadonlyMap<string, number>, repository: string | null) =>
+  repository === null ? [...repositories.values()].reduce((total, count) => total + count, 0) : repositories.get(repository) ?? 0;
+/** Closed issues in the chosen project or all; null while they load or when no events could be read. */
+function closedCount(orchestra: Orchestra): number | null {
+  const known = props.repository === null ? props.histories.size > 0 : props.histories.has(props.repository);
+  return known && !props.historiesLoading ? sum(closures.value.get(orchestra.key)?.repositories ?? new Map(), props.repository) : null;
+}
+/** Events are missing or cut off somewhere the count reads, so it is a lower bound. */
+const partial = computed(() => props.lanes.some(lane => (props.repository === null || lane.repo.full_name === props.repository) && !props.histories.get(lane.repo.full_name)?.complete));
+const closedLabel = (count: number) => t(partial.value ? "minst {count} stängda" : count === 1 ? "{count} stängd" : "{count} stängda", { count });
+function closedHint(key: string) {
+  const since = closures.value.get(key)?.since ?? NaN;
+  return Number.isFinite(since)
+    ? t("Issues som orkestern har stängt sedan den först syntes {time}. Räknat ur GitHubs händelser, högst 30 dagar tillbaka.", { time: new Date(since).toLocaleString(locale.value) })
+    : t("Issues som orkestern har stängt. Räknat ur GitHubs händelser, högst 30 dagar tillbaka.");
+}
+/** The orchestras for the Active/All open choice, each with only the issues that choice covers. */
+const listed = computed<Orchestra[]>(() => scope.value === "finished" ? [] : scope.value === "open" ? all.value : all.value
   .filter(orchestra => isWorking(orchestra.state))
   .map(orchestra => ({ ...orchestra, entries: orchestra.entries.filter(entry => isWorking(entry.state)) })));
 const inProject = (orchestras: Orchestra[], repository: string | null) => repository === null ? orchestras : orchestras.flatMap(orchestra => {
@@ -53,9 +87,17 @@ const shown = computed(() => inProject(listed.value, props.repository));
 const issueCount = (orchestras: Orchestra[]) => new Set(orchestras.flatMap(orchestra => orchestra.entries.map(entry => entry.issue.html_url))).size;
 /** Orchestras per project, in the board's order; a chosen project stays so the choice can be undone. */
 const projects = computed(() => props.lanes.flatMap(lane => {
+  if (scope.value === "finished") {
+    const items = inFinishedProject(lane.repo.full_name);
+    return items.length || lane.repo.full_name === props.repository
+      ? [{ name: lane.repo.full_name, orchestras: items.length, detail: closedLabel(items.reduce((total, item) => total + sum(item.repositories, lane.repo.full_name), 0)) }] : [];
+  }
   const name = lane.repo.full_name, orchestras = inProject(listed.value, name);
-  return orchestras.length || name === props.repository ? [{ name, orchestras: orchestras.length, issues: issueCount(orchestras) }] : [];
+  return orchestras.length || name === props.repository ? [{ name, orchestras: orchestras.length, detail: issuesLabel(issueCount(orchestras)) }] : [];
 }));
+const totals = computed(() => scope.value === "finished"
+  ? { orchestras: finished.value.length, detail: closedLabel(finished.value.reduce((total, item) => total + sum(item.repositories, null), 0)) }
+  : { orchestras: listed.value.length, detail: issuesLabel(issueCount(listed.value)) });
 // Every project is listed together here, whatever grouping the board has.
 const repositoryNames = computed(() => props.lanes.map(lane => lane.repo.full_name));
 provideRepositoryDisplayNames(() => repositoryNames.value, () => true);
@@ -83,20 +125,22 @@ onBeforeUnmount(stopWatching);
 let pending: string | null = null;
 function followTarget() {
   if (pending === null) return;
-  const orchestra = all.value.find(item => item.key === pending);
-  if (!orchestra) return;
+  const orchestra = all.value.find(item => item.key === pending), done = orchestra ? undefined : finished.value.find(item => item.key === pending);
+  const found = orchestra ?? done;
+  if (!found) return;
   pending = null;
-  if (!isWorking(orchestra.state)) showAll.value = true;
-  if (props.repository && !orchestra.entries.some(entry => entry.lane.repo.full_name === props.repository)) emit("update:repository", null);
+  if (done) scope.value = "finished";
+  else if (scope.value === "finished" || !isWorking(orchestra!.state)) scope.value = isWorking(orchestra!.state) ? "active" : "open";
+  if (props.repository && !(done ? done.repositories.has(props.repository) : orchestra!.entries.some(entry => entry.lane.repo.full_name === props.repository))) emit("update:repository", null);
   void nextTick(() => {
-    const panel = document.getElementById(orchestraRoute(orchestra.name).slice(1));
+    const panel = document.getElementById(orchestraRoute(found.name).slice(1));
     panel?.scrollIntoView({ block: "start" });
     panel?.focus({ preventScroll: true });
   });
 }
 onMounted(() => {
   watch(() => props.target, target => { pending = target ? orchestraKey(target.name) : null; followTarget(); }, { immediate: true });
-  watch(all, followTarget);
+  watch([all, finished], followTarget);
 });
 </script>
 
@@ -104,20 +148,24 @@ onMounted(() => {
   <section class="orchestras-view">
     <header class="orchestras-heading">
       <h1>{{ t("Orkestrar") }}<span class="heading-dot">.</span></h1>
-      <div class="board-grouping-toggle orchestras-scope" role="group" :aria-label="t('Vilka orkestrar som visas')">
-        <button type="button" :aria-pressed="!showAll" :title="t('Orkestrar och issues med pågående arbete')" @click="showAll = false">{{ t("Aktiva") }}</button>
-        <button type="button" :aria-pressed="showAll" :title="t('Alla öppna issues som en orkester äger')" @click="showAll = true">{{ t("Alla öppna") }}</button>
+      <div class="orchestras-choices">
+        <div class="board-grouping-toggle orchestras-scope" role="group" :aria-label="t('Vilka orkestrar som visas')">
+          <button type="button" :aria-pressed="scope === 'active'" :title="t('Orkestrar och issues med pågående arbete')" @click="scope = 'active'">{{ t("Aktiva") }}</button>
+          <button type="button" :aria-pressed="scope === 'open'" :title="t('Alla öppna issues som en orkester äger')" @click="scope = 'open'">{{ t("Alla öppna") }}</button>
+          <button v-if="finished.length || scope === 'finished'" type="button" :aria-pressed="scope === 'finished'" :title="t('Orkestrar som har stängt issues och inte äger några öppna')" @click="scope = 'finished'">{{ t("Avslutade") }}</button>
+        </div>
+        <BoardModeToggle v-if="scope !== 'finished'" :list="list" :label="t('Visningsläge för orkestrar')" @update:list="emit('update:list', $event)" />
       </div>
     </header>
     <div v-if="projects.length" class="orchestras-projects" role="group" :aria-label="t('Orkestrar per projekt')">
       <button type="button" class="orchestras-project" :aria-pressed="repository === null" @click="emit('update:repository', null)">
         <Layers3 :size="16" aria-hidden="true" /><span class="orchestras-project-name">{{ t("Alla projekt") }}</span>
-        <span class="orchestras-project-count">{{ orchestraCount(listed.length) }} · {{ issuesLabel(issueCount(listed)) }}</span>
+        <span class="orchestras-project-count">{{ orchestraCount(totals.orchestras) }} · {{ totals.detail }}</span>
       </button>
       <button v-for="project in projects" :key="project.name" type="button" class="orchestras-project" :data-repository="project.name" :title="project.name"
         :aria-pressed="repository === project.name" @click="emit('update:repository', repository === project.name ? null : project.name)">
         <ProjectIcon :repository="project.name" :size="16" /><span class="orchestras-project-name">{{ displayName(project.name) }}</span>
-        <span class="orchestras-project-count">{{ orchestraCount(project.orchestras) }} · {{ issuesLabel(project.issues) }}</span>
+        <span class="orchestras-project-count">{{ orchestraCount(project.orchestras) }} · {{ project.detail }}</span>
       </button>
     </div>
     <article v-for="orchestra in shown" :id="orchestraRoute(orchestra.name).slice(1)" :key="orchestra.key" class="orchestra-panel" tabindex="-1" :aria-label="orchestra.name" :data-state="orchestra.state">
@@ -128,6 +176,7 @@ onMounted(() => {
         <span v-if="hosted.get(orchestra.key)" class="orchestra-state host" :title="t('Läget i BoosterAI, där orkestern körs')"><SquareTerminal :size="12" aria-hidden="true" />BoosterAI: {{ hostStates[hosted.get(orchestra.key)!.state]() }}</span>
         <span class="orchestra-panel-meta">
           <span>{{ issuesLabel(orchestra.entries.length) }}</span>
+          <span v-if="closedCount(orchestra) !== null" class="orchestra-closed" :title="closedHint(orchestra.key)"><CircleCheck :size="12" aria-hidden="true" />{{ closedLabel(closedCount(orchestra)!) }}</span>
           <time v-if="Number.isFinite(orchestra.updatedAt)" :datetime="new Date(orchestra.updatedAt).toISOString()" :title="t('Senaste synliga aktivitet på GitHub: {time}', { time: new Date(orchestra.updatedAt).toLocaleString(locale) })"
             >{{ commentTimeLabel(new Date(orchestra.updatedAt).toISOString(), Math.max(clock, orchestra.updatedAt), locale) }}</time>
         </span>
@@ -135,18 +184,32 @@ onMounted(() => {
           <SquareTerminal :size="16" aria-hidden="true" />{{ t("Öppna i BoosterAI") }}
         </button>
       </header>
-      <ul class="issue-rows">
+      <ul v-if="list" class="issue-rows">
         <IssueRow v-for="{ lane, issue } in orchestra.entries" :key="lane.repo.full_name + '#' + issue.number"
           v-bind="rowProps(lane, issue, true)" hide-orchestra @read="emit('read', lane.repo.full_name, issue)">
           <IssueCard v-bind="cardProps(lane, issue, true)" in-popup show-time-explanation @read="emit('read', lane.repo.full_name, issue)"
             @parent-select="(repo, number) => emit('parentSelect', repo, number)" @child-select="(repo, number) => emit('parentSelect', repo, number)" />
         </IssueRow>
       </ul>
+      <div v-else class="orchestra-cards">
+        <IssueCard v-for="{ lane, issue } in orchestra.entries" :key="lane.repo.full_name + '#' + issue.number" v-bind="cardProps(lane, issue, true)" hide-orchestra show-time-explanation
+          @read="emit('read', lane.repo.full_name, issue)" @parent-select="(repo, number) => emit('parentSelect', repo, number)" @child-select="(repo, number) => emit('parentSelect', repo, number)" />
+      </div>
     </article>
-    <div v-if="!shown.length" class="empty-state" role="status">
+    <article v-for="orchestra in finishedShown" :id="orchestraRoute(orchestra.name).slice(1)" :key="orchestra.key" class="orchestra-panel finished" tabindex="-1" :aria-label="orchestra.name" data-state="finished">
+      <header class="orchestra-panel-header">
+        <Music :size="16" aria-hidden="true" />
+        <h2 :title="orchestra.name">{{ orchestra.name }}</h2>
+        <span class="orchestra-panel-meta">
+          <span class="orchestra-closed" :title="closedHint(orchestra.key)"><CircleCheck :size="12" aria-hidden="true" />{{ closedLabel(sum(orchestra.repositories, repository)) }}</span>
+          <time :datetime="new Date(orchestra.last).toISOString()" :title="t('Senaste stängning: {time}', { time: new Date(orchestra.last).toLocaleString(locale) })">{{ commentTimeLabel(new Date(orchestra.last).toISOString(), Math.max(clock, orchestra.last), locale) }}</time>
+        </span>
+      </header>
+    </article>
+    <div v-if="!shown.length && !finishedShown.length" class="empty-state" role="status">
       <Music :size="32" aria-hidden="true" />
-      <h2>{{ loading ? t("Hämtar ditt flöde") : all.length ? t("Inga aktiva orkestrar här just nu") : t("Inga orkestrar ännu") }}</h2>
-      <p v-if="!loading">{{ all.length ? t("Byt till Alla öppna eller Alla projekt för att se fler.") : t("En orkester syns här när den märker ett öppet issue med labeln orkester: följt av sitt namn.") }}</p>
+      <h2>{{ loading ? t("Hämtar ditt flöde") : scope === "finished" ? t("Inga avslutade orkestrar här") : all.length ? t("Inga aktiva orkestrar här just nu") : t("Inga orkestrar ännu") }}</h2>
+      <p v-if="!loading">{{ all.length || scope === "finished" ? t("Byt till Alla öppna eller Alla projekt för att se fler.") : t("En orkester syns här när den märker ett öppet issue med labeln orkester: följt av sitt namn.") }}</p>
     </div>
   </section>
 </template>
@@ -176,6 +239,11 @@ onMounted(() => {
 .orchestra-state.waiting { background: var(--badge-waiting-bg); color: var(--badge-waiting-text); }
 .orchestra-state.host { background: var(--badge-closed-bg); color: var(--badge-closed-text); }
 .orchestra-panel-meta { display: inline-flex; align-items: center; gap: var(--space-3); margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.orchestra-closed { display: inline-flex; align-items: center; gap: var(--space-1); }
+.orchestra-closed svg { flex: 0 0 var(--icon-xs); color: var(--badge-closed-text); }
+.orchestras-choices { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.orchestra-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); align-items: start; gap: var(--space-2); }
+.orchestra-panel.finished .orchestra-panel-header { margin-bottom: 0; }
 .orchestra-open { display: inline-flex; align-items: center; gap: var(--space-1); }
 @media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
   .orchestras-heading { margin-bottom: var(--space-3); }
@@ -185,7 +253,8 @@ onMounted(() => {
   .orchestra-panel-header h2 { flex: 1 1 calc(100% - var(--space-6)); }
 }
 @media (pointer: coarse), (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
-  .orchestras-scope button, .orchestras-project, .orchestra-open { min-height: 44px; }
+  .orchestras-choices :deep(button) { min-width: 44px; min-height: 44px; }
+  .orchestras-project, .orchestra-open { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .orchestras-project { transition: none; } }
 </style>
