@@ -158,16 +158,18 @@ CSS pixels. The host opens the dashboard address with that hash in its own windo
 document shows only the issue's details over the whole window, signs in through
 `issueflow:ready:1` like the pane, reads the board's encrypted content cache and then
 GitHub, and runs no sync, notifications or settings writes, so closing it changes nothing
-on the board. Escape or its close button posts the string `issueflow:close:1`, and parent
+on the board. It draws no close button of its own, since the window's title bar has one
+(#539); Escape posts the string `issueflow:close:1`, and parent
 or sub-issue links open another popup window. Confirmation and settings dialogs stay in the
 page. Without a host, popups open in the page as before; the popup route opened directly
-in a browser uses the saved session, and closing it returns to the board.
+in a browser uses the saved session, keeps its close button, and closing it returns to the
+board.
 
 The comment count on a card or row works the same way (#532): with such a host it posts
 the request with the route `#popup/comments/<owner>/<repo>/<number>` instead of opening
 the comments dialog, and the new-comment marker is acknowledged in the page that was
 clicked, exactly as when the dialog opens. That popup document shows only the comment
-list and image viewer over the whole window.
+list and image viewer over the whole window, likewise without its own close button.
 
 Inside the pane (`<html data-host="boosterai">`), a Swimlanes List wider than the pane
 scrolls the page itself (#534), so its horizontal scrollbar is the pane's own at the bottom

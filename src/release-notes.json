@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-26",
+    "summary": {
+      "sv": "Ärenden och kommentarer i egna BoosterAI-fönster visar nu bara fönstrets egen stängknapp.",
+      "en": "Issues and comments in their own BoosterAI windows now show only the window's own close button."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "I ett eget BoosterAI-fönster för ett ärende eller dess kommentarer ritas inget extra kryss; fönstrets titelrad och Esc stänger det.",
+          "en": "A BoosterAI window for an issue or its comments no longer draws an extra X; the window's title bar and Escape close it."
+        },
+        "issues": [
+          539
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-25",
     "summary": {
       "sv": "Visa bara ett repository i taget från vänstermenyn, och en bred tavla rullar nu i sidled med hela rutan i BoosterAI.",
