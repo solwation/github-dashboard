@@ -24,7 +24,9 @@ const props = withDefaults(defineProps<{
   session?: number;
   /** The comments popup page (#532): the list fills the window, without trigger button or dialog. */
   standalone?: boolean;
-}>(), { showNewBadge: true, showCountText: false, compactCount: false });
+  /** False in a BoosterAI popup window, whose title bar already closes it (#539). */
+  closable?: boolean;
+}>(), { showNewBadge: true, showCountText: false, compactCount: false, closable: true });
 const emit = defineEmits<{ read: []; close: [] }>();
 const popupHost = boosterPopupHost();
 const { t, locale } = useLanguage();
@@ -178,7 +180,7 @@ onBeforeUnmount(clear);
     <template v-if="open">
       <div class="comments-heading">
         <h2 :id="titleId">{{ t('Kommentarer för #{number}', { number: issue.number }) }}</h2>
-        <button type="button" class="close-comments" :aria-label="t('Stäng kommentarer')" :title="t('Stäng kommentarer')" autofocus @click="close"><X :size="20" /></button>
+        <button v-if="closable" type="button" class="close-comments" :aria-label="t('Stäng kommentarer')" :title="t('Stäng kommentarer')" autofocus @click="close"><X :size="20" /></button>
       </div>
       <p class="comments-issue-title">{{ issue.title }}</p>
       <div ref="commentsBody" class="comments-body" role="region" :aria-labelledby="titleId" tabindex="0"

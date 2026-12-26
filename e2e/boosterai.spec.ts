@@ -111,11 +111,15 @@ for (const mode of ["host window", "older host", "browser"] as const) {
     await expect(popup.locator(".popup-page .issue-card.in-popup .issue-title")).toHaveText("alpha task 1");
     await expect(popup.locator(".sidebar")).toHaveCount(0);
     await expect(popup).toHaveTitle(/alpha task 1/);
+    // #539: a BoosterAI window closes from its own title bar, so the page draws no second close button nor keeps room for one.
+    const closeButton = popup.getByRole("button", { name: "Stäng", exact: true });
+    await expect(closeButton).toHaveCount(windows ? 0 : 1);
+    const reserved = await popup.locator(".popup-page .issue-title").evaluate(element => getComputedStyle(element).paddingRight);
+    expect(reserved).toBe(windows ? "0px" : "44px");
+    if (process.env.EVIDENCE_DIR) await popup.screenshot({ path: `${process.env.EVIDENCE_DIR}/issue-popup-${mode.replace(" ", "-")}.png` });
     await popup.keyboard.press("Escape");
     if (windows) {
       expect(await popup.evaluate(() => (window as any).hostMessages)).toEqual(["issueflow:ready:1", "issueflow:close:1"]);
-      await popup.getByRole("button", { name: "Stäng", exact: true }).click();
-      expect((await popup.evaluate(() => (window as any).hostMessages)).at(-1)).toBe("issueflow:close:1");
     } else {
       // Without a popup window to close, the page goes back to the board.
       await expect(popup.locator(".sidebar")).toBeVisible();
@@ -198,6 +202,8 @@ for (const mode of ["host window", "older host", "browser"] as const) {
     await expect(viewer).toBeVisible();
     await popup.keyboard.press("Escape");
     await expect(viewer).not.toBeVisible();
+    // #539: only outside a BoosterAI window does the page draw its own close button.
+    await expect(list.getByRole("button", { name: "Stäng kommentarer", exact: true })).toHaveCount(windows ? 0 : 1);
     if (process.env.EVIDENCE_DIR && windows) for (const theme of ["light", "dark"] as const) {
       await popup.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.colorScheme = theme; }, theme);
       await popup.screenshot({ path: `${process.env.EVIDENCE_DIR}/comments-popup-${theme}.png` });
@@ -205,9 +211,7 @@ for (const mode of ["host window", "older host", "browser"] as const) {
     if (windows) {
       expect(await popup.evaluate(() => (window as any).hostMessages)).toEqual(["issueflow:ready:1"]);
       await popup.keyboard.press("Escape");
-      expect((await popup.evaluate(() => (window as any).hostMessages)).at(-1)).toBe("issueflow:close:1");
-      await popup.getByRole("button", { name: "Stäng kommentarer", exact: true }).click();
-      expect(await popup.evaluate(() => (window as any).hostMessages)).toEqual(["issueflow:ready:1", "issueflow:close:1", "issueflow:close:1"]);
+      expect(await popup.evaluate(() => (window as any).hostMessages)).toEqual(["issueflow:ready:1", "issueflow:close:1"]);
     } else {
       await popup.getByRole("button", { name: "Stäng kommentarer", exact: true }).click();
       await expect(popup.locator(".sidebar")).toBeVisible();

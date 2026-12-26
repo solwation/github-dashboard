@@ -22,6 +22,8 @@ import type { Issue, Repo, Rules } from "./lib/model";
 const props = defineProps<{ view: PopupView; repository: string; number: number }>();
 const { t } = useLanguage();
 const host = boosterHost(), popupHost = boosterPopupHost();
+/** A BoosterAI popup window has its own title-bar close button, so the page draws none (#539). */
+const windowed = Boolean(popupHost);
 const state = ref<"loading" | "signin" | "missing" | "shown">("loading");
 const issue = shallowRef<Issue | null>(null);
 const rules = shallowRef<Rules>({});
@@ -114,10 +116,10 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="popup-page">
-    <IssueComments v-if="view === 'comments' && state === 'shown' && issue" standalone :issue="issue" :count="issue.comments ?? 0"
+    <IssueComments v-if="view === 'comments' && state === 'shown' && issue" standalone :closable="!windowed" :issue="issue" :count="issue.comments ?? 0"
       :load-comments="loaders.comments" @close="close" />
-    <div v-else class="row-popup" role="region" :aria-label="issue?.title ?? `${repository}#${number}`">
-      <button type="button" class="row-popup-close" :aria-label="t('Stäng')" :title="t('Stäng')" @click="close">
+    <div v-else class="row-popup" :class="{ 'row-popup-windowed': windowed }" role="region" :aria-label="issue?.title ?? `${repository}#${number}`">
+      <button v-if="!windowed" type="button" class="row-popup-close" :aria-label="t('Stäng')" :title="t('Stäng')" @click="close">
         <X :size="20" aria-hidden="true" />
       </button>
       <IssueCard v-if="state === 'shown' && issue" :issue="issue" :rules="rules" :repository="repository" in-popup

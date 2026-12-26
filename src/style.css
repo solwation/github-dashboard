@@ -3571,3 +3571,7 @@ a.sidebar-repository:focus-visible {
 .popup-page .row-popup { max-width: none; max-height: none; flex: 1; overflow: visible; scrollbar-gutter: auto; }
 .popup-page .row-popup > .issue-card { box-shadow: none; border: 0; border-radius: 0; min-height: 100dvh; }
 .popup-page-status { margin: 0; padding: var(--space-6) var(--space-4); padding-right: 56px; color: var(--muted); }
+/* A BoosterAI window closes from its title bar (#539): no close button, so no room kept for one. */
+.row-popup-windowed .issue-title, .row-popup-windowed .card-top { padding-right: 0; }
+.row-popup-windowed .popup-page-status { padding-right: var(--space-4); }
+.row-popup-windowed .movement-marker { max-width: 100%; }
