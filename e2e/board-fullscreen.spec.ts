@@ -13,6 +13,8 @@ async function openDemo(page: Page) {
 const toolbar = (page: Page) => page.locator(".board-toolbar");
 const enterButton = (page: Page) => toolbar(page).getByRole("button", { name: "Helskärm", exact: true });
 const exitButton = (page: Page) => toolbar(page).getByRole("button", { name: "Stäng helskärm", exact: true });
+/** On phones the view choices open from one button in full screen (#549). */
+const options = (page: Page) => toolbar(page).getByRole("button", { name: "Visningsval", exact: true });
 const handle = (page: Page) => toolbar(page).locator(".board-fullscreen-handle");
 
 async function expectFullscreen(page: Page, on: boolean) {
@@ -28,7 +30,9 @@ test("desktop: enter, open and close the sidebar handle, exit with X and Escape,
   await page.setViewportSize({ width: 1280, height: 900 });
   await openDemo(page);
   // The button sits directly to the right of the Cards | List switch.
-  expect(await toolbar(page).locator(".board-mode-toggle + .board-fullscreen-toggle").count()).toBe(1);
+  const modeBox = (await toolbar(page).locator(".board-mode-toggle").boundingBox())!, enterBox = (await enterButton(page).boundingBox())!;
+  expect(enterBox.x - (modeBox.x + modeBox.width)).toBeGreaterThanOrEqual(0);
+  expect(enterBox.x - (modeBox.x + modeBox.width)).toBeLessThanOrEqual(12);
   await expect(enterButton(page)).toHaveAttribute("title", "Helskärm");
   await toolbar(page).getByRole("button", { name: "Lista", exact: true }).focus();
   await page.keyboard.press("Tab");
@@ -152,6 +156,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     expect(exitBox.x).toBeGreaterThan(search.x + search.width);
     expect(exitBox.x + exitBox.width).toBeLessThanOrEqual(size.width);
     expect(await noPageScroll(page)).toBe(true);
+    await options(page).tap();
     await toolbar(page).getByRole("button", { name: "Lista", exact: true }).tap();
     expect(await noPageScroll(page)).toBe(true);
 
@@ -167,35 +172,81 @@ for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
   });
 }
 
-for (const [width, height] of [[390, 844], [320, 568]] as const) {
-  test(`phone ${width}x${height}: the X ends the search row and the update status starts the next one (#547)`, async ({ browser }) => {
+for (const [width, height] of [[390, 844], [320, 568], [844, 390]] as const) {
+  test(`phone ${width}x${height}: full screen keeps one toolbar row with the view choices in a menu (#549)`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: "sv-SE" });
     const page = await context.newPage();
     await openDemo(page);
     await setBoardGrouping(page, "none");
-    const status = toolbar(page).locator(".combined-sync");
-    const check = async (button: ReturnType<typeof exitButton>) => {
-      const [search, toggle, sync, grouping] = (await Promise.all([page.locator("#issue-search"), button, status, toolbar(page).locator(".board-grouping-toggle")].map(item => item.boundingBox()))).map(box => box!);
-      expect(Math.abs(toggle!.y + toggle!.height / 2 - (search!.y + search!.height / 2))).toBeLessThanOrEqual(4);
-      expect(toggle!.x).toBeGreaterThan(search!.x + search!.width);
-      expect(sync!.y).toBeGreaterThanOrEqual(search!.y + search!.height);
-      expect(Math.abs(sync!.y + sync!.height / 2 - (grouping!.y + grouping!.height / 2))).toBeLessThanOrEqual(4);
-      expect(sync!.x + sync!.width).toBeLessThanOrEqual(grouping!.x);
-      expect(await noPageScroll(page)).toBe(true);
-      return toggle!.x;
-    };
-    const before = await check(enterButton(page));
+    const box = async (item: ReturnType<typeof exitButton>) => (await item.boundingBox())!;
+    const search = page.locator("#issue-search"), status = toolbar(page).locator(".combined-sync"), panel = toolbar(page).locator(".board-options");
+    const grouping = toolbar(page).locator(".board-grouping-toggle"), modes = toolbar(page).locator(".board-mode-toggle");
+    // Normal layout (#547): the full-screen button ends the search row and the choices are in the toolbar.
+    const enterBox = await box(enterButton(page)), normalSearch = await box(search);
+    expect(Math.abs(enterBox.y + enterBox.height / 2 - (normalSearch.y + normalSearch.height / 2))).toBeLessThanOrEqual(4);
+    expect((await box(status)).y).toBeGreaterThanOrEqual(normalSearch.y + normalSearch.height);
+    await expect(options(page)).toHaveCount(0);
     await enterButton(page).tap();
     await expectFullscreen(page, true);
-    expect(Math.abs(await check(exitButton(page)) - before)).toBeLessThanOrEqual(1);
-    if (shotsDir) {
+
+    const row = await Promise.all([handle(page), search, options(page), exitButton(page)].map(box));
+    for (const [index, item] of row.entries()) {
+      expect(Math.abs(item.y + item.height / 2 - (row[0]!.y + row[0]!.height / 2))).toBeLessThanOrEqual(1);
+      if (index) expect(item.x).toBeGreaterThanOrEqual(row[index - 1]!.x + row[index - 1]!.width + 7);
+      if (index !== 1) expect(Math.min(item.width, item.height)).toBeGreaterThanOrEqual(44);
+    }
+    expect(row[1]!.width).toBeGreaterThanOrEqual(120);
+    expect(Math.abs(row[3]!.x - enterBox.x)).toBeLessThanOrEqual(1);
+    expect((await box(toolbar(page))).height).toBeLessThanOrEqual(46);
+    for (const hidden of [grouping, modes, status]) await expect(hidden).toBeHidden();
+    const shoot = async (name: string) => {
+      if (!shotsDir) return;
       mkdirSync(shotsDir, { recursive: true });
       for (const theme of ["light", "dark"]) {
         await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
         await page.waitForTimeout(300);
-        await page.screenshot({ path: `${shotsDir}/fullscreen-${width}x${height}-${theme}.png` });
+        await page.screenshot({ path: `${shotsDir}/${name}-${width}x${height}-${theme}.png` });
       }
+    };
+    await shoot("menu-closed");
+
+    await options(page).tap();
+    await expect(options(page)).toHaveAttribute("aria-expanded", "true");
+    for (const shown of [grouping, modes, status]) await expect(shown).toBeVisible();
+    await expect(status).toHaveText(/^\s*Senast uppdaterad\s*\d\d:\d\d\s*$/);
+    const area = await box(panel);
+    expect(area.x).toBeGreaterThanOrEqual(0);
+    expect(area.x + area.width).toBeLessThanOrEqual(width);
+    expect(area.y + area.height).toBeLessThanOrEqual(height);
+    for (const button of await panel.locator("button").all()) {
+      const target = await box(button);
+      expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+      expect(target.x + target.width).toBeLessThanOrEqual(area.x + area.width);
+      expect(await button.evaluate(item => item.scrollWidth <= item.clientWidth)).toBe(true);
+      // Nothing on the board covers the menu.
+      expect(await button.evaluate(item => { const at = item.getBoundingClientRect(); return item.contains(document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)); })).toBe(true);
     }
+    expect(await noPageScroll(page)).toBe(true);
+    await shoot("menu-open");
+
+    // Escape closes only the menu; a choice and a tap outside close it too.
+    await page.keyboard.press("Escape");
+    await expect(grouping).toBeHidden();
+    await expectFullscreen(page, true);
+    await expect(options(page)).toBeFocused();
+    await options(page).tap();
+    await modes.getByRole("button", { name: "Lista", exact: true }).tap();
+    await expect(modes).toBeHidden();
+    await expect(page.locator(".issue-row").first()).toBeVisible();
+    await expect(options(page)).toBeFocused();
+    await options(page).tap();
+    await expect(modes).toBeVisible();
+    await search.tap();
+    await expect(modes).toBeHidden();
+    await expectFullscreen(page, true);
+    await page.keyboard.press("Escape");
+    await expectFullscreen(page, false);
+    await expect(grouping).toBeVisible();
     await context.close();
   });
 }

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Activity, CircleCheck, CircleDashed, GitMerge, Layers3, Music, SquareTerminal, TriangleAlert } from "@lucide/vue";
 import BoardModeToggle from "./BoardModeToggle.vue";
+import FullscreenOptions from "./FullscreenOptions.vue";
 import IssueCard from "./IssueCard.vue";
 import IssueRow from "./IssueRow.vue";
 import ProjectIcon from "./ProjectIcon.vue";
@@ -158,14 +159,14 @@ onMounted(() => {
     <header ref="heading" class="orchestras-heading">
       <slot name="handle" />
       <h1>{{ t("Orkestrar") }}<span class="heading-dot">.</span></h1>
-      <div class="orchestras-choices">
+      <FullscreenOptions :on="fullscreen"><div class="orchestras-choices">
         <div class="board-grouping-toggle orchestras-scope" role="group" :aria-label="t('Vilka orkestrar som visas')">
           <button type="button" :aria-pressed="scope === 'active'" :title="t('Orkestrar och issues med pågående arbete')" @click="scope = 'active'">{{ t("Aktiva") }}</button>
           <button type="button" :aria-pressed="scope === 'open'" :title="t('Alla öppna issues som en orkester äger')" @click="scope = 'open'">{{ t("Alla öppna") }}</button>
           <button v-if="finished.length || scope === 'finished'" type="button" :aria-pressed="scope === 'finished'" :title="t('Orkestrar som har stängt issues och inte äger några öppna')" @click="scope = 'finished'">{{ t("Avslutade") }}</button>
         </div>
         <BoardModeToggle v-if="scope !== 'finished'" :list="list" :label="t('Visningsläge för orkestrar')" @update:list="emit('update:list', $event)" />
-      </div>
+      </div></FullscreenOptions>
       <slot name="fullscreen" />
     </header>
     <div v-if="projects.length" v-show="!fullscreen || repository" class="orchestras-projects" role="group" :aria-label="t('Orkestrar per projekt')">
@@ -256,17 +257,18 @@ onMounted(() => {
 .orchestra-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); align-items: start; gap: var(--space-2); }
 .orchestra-panel.finished .orchestra-panel-header { margin-bottom: 0; }
 .orchestra-open { display: inline-flex; align-items: center; gap: var(--space-1); }
-/* Full screen (#548): the choices fill the row, with Cards/List beside the X as in Overview. */
+/* Full screen (#548): the choices fill the row, with Cards/List beside the X as in Overview; phones use the menu (#550). */
 .is-fullscreen .orchestras-heading { margin-bottom: var(--space-2); }
 .is-fullscreen .orchestras-choices { flex: 1 1 0; }
-.is-fullscreen .orchestras-choices :deep(.board-mode-toggle) { margin-left: auto; }
 .is-fullscreen .orchestras-project[aria-pressed="false"] { display: none; }
-@media (min-width: 651px) { .is-fullscreen .orchestras-heading h1 { display: none; } }
+@media (min-width: 651px) and (min-height: 501px), (min-width: 951px) {
+  .is-fullscreen .orchestras-heading h1 { display: none; }
+  .is-fullscreen .orchestras-choices :deep(.board-mode-toggle) { margin-left: auto; }
+}
 @media (max-width: 650px) {
   /* The button ends the title row, so it stays put when full screen starts; the choices take the next row. */
   .orchestras-heading { gap: var(--space-2); }
   .orchestras-heading .orchestras-choices { order: 1; flex: 1 1 100%; }
-  .is-fullscreen .orchestras-choices :deep(.board-mode-toggle) { margin-left: 0; }
 }
 @media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
   .orchestras-heading { margin-bottom: var(--space-3); }

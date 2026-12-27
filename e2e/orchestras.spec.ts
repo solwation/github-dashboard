@@ -223,7 +223,7 @@ for (const vp of matrix) test(`the Orchestras page has Overview's full screen ($
   await expect(panels).toHaveCount(3);
   await expect(view.locator(".orchestra-closed").first()).toBeVisible();
   const place = async (button: typeof enter) => {
-    const box = (await button.boundingBox())!, others = await view.locator(".orchestras-heading button").evaluateAll(items => items.map(item => item.getBoundingClientRect()).map(item => ({ right: item.right, top: item.top })));
+    const box = (await button.boundingBox())!, others = await view.locator(".orchestras-heading button").evaluateAll(items => items.map(item => item.getBoundingClientRect()).filter(item => item.width).map(item => ({ right: item.right, top: item.top })));
     expect(box.x + box.width).toBeGreaterThanOrEqual(Math.max(...others.map(item => item.right)) - 0.5);
     expect(box.y).toBeLessThanOrEqual(Math.min(...others.map(item => item.top)) + 8);
     if (vp.phone) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
@@ -238,6 +238,41 @@ for (const vp of matrix) test(`the Orchestras page has Overview's full screen ($
   if (vp.phone) expect(Math.abs(await place(exit) - before)).toBeLessThanOrEqual(1); else await place(exit);
   await page.mouse.move(0, 0); await page.waitForTimeout(250);
   await noOverflow(page); await shot(page, `max-on-${vp.name}`);
+  // On phones the choices open from a menu, so the controls take one row on both pages (#549, #550).
+  const menu = page.getByRole("button", { name: "Visningsval", exact: true }), scope = view.locator(".orchestras-scope");
+  if (vp.phone) {
+    const row = await Promise.all([view.locator(".board-fullscreen-handle"), view.locator("h1"), menu, exit].map(async item => (await item.boundingBox())!));
+    for (const [index, item] of row.entries()) {
+      expect(Math.abs(item.y + item.height / 2 - (row[0]!.y + row[0]!.height / 2))).toBeLessThanOrEqual(1);
+      if (index) expect(item.x).toBeGreaterThanOrEqual(row[index - 1]!.x + row[index - 1]!.width);
+    }
+    expect((await view.locator(".orchestras-heading").boundingBox())!.height).toBeLessThanOrEqual(46);
+    await expect(scope).toBeHidden();
+    await menu.tap();
+    await expect(scope).toBeVisible();
+    await expect(view.locator(".board-mode-toggle")).toBeVisible();
+    const area = (await view.locator(".board-options").boundingBox())!, groups = await Promise.all([scope, view.locator(".board-mode-toggle")].map(async item => (await item.boundingBox())!));
+    expect(groups[1]!.x).toBeCloseTo(groups[0]!.x, 0);
+    expect(groups[1]!.width).toBeCloseTo(groups[0]!.width, 0);
+    expect(area.x).toBeGreaterThanOrEqual(0);
+    expect(area.x + area.width).toBeLessThanOrEqual(vp.width);
+    expect(await view.locator(".board-options button").evaluateAll(items => items.every(item => {
+      const at = item.getBoundingClientRect();
+      return Math.min(at.width, at.height) >= 44 && item.scrollWidth <= item.clientWidth && item.contains(document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2));
+    }))).toBe(true);
+    await noOverflow(page); await shot(page, `max-menu-${vp.name}`);
+    await scope.getByRole("button", { name: "Alla öppna", exact: true }).tap();
+    await expect(panels).toHaveCount(4);
+    await expect(scope).toBeHidden();
+    await expect(menu).toBeFocused();
+    await menu.tap();
+    await scope.getByRole("button", { name: "Aktiva", exact: true }).tap();
+    await expect(panels).toHaveCount(3);
+    await menu.tap();
+    await page.keyboard.press("Escape");
+    await expect(scope).toBeHidden();
+    await expect(exit).toBeVisible();
+  } else { await expect(menu).toBeHidden(); await expect(scope).toBeVisible(); }
   // The menu slides in from the handle, and the mode follows to Overview and back.
   const handle = page.getByRole("button", { name: "Öppna vänstermeny", exact: true });
   await expect(handle).toHaveCount(1);
@@ -246,6 +281,17 @@ for (const vp of matrix) test(`the Orchestras page has Overview's full screen ($
   await expect(page.locator(".board-toolbar")).toBeVisible();
   await expect(page.locator("header.topbar")).toBeHidden();
   await expect(page.locator(".board-fullscreen-handle")).toHaveCount(1);
+  if (vp.phone) {
+    await menu.tap();
+    await expect(grouping(page)).toHaveText("Gruppera Pågående efter orkester", { useInnerText: true });
+    await noOverflow(page); await shot(page, `max-overview-menu-${vp.name}`);
+    await grouping(page).tap();
+    await expect(grouping(page)).toBeHidden();
+    await expect(page.locator(".orchestra-heading").first()).toBeAttached();
+    await menu.tap();
+    await grouping(page).tap();
+    await expect(page.locator(".orchestra-heading")).toHaveCount(0);
+  } else await expect(grouping(page)).toBeVisible();
   await page.evaluate(() => { location.hash = "#orchestras"; });
   await expect(exit).toBeVisible();
   // A project limit stays visible and can be removed; Escape then restores the page.
