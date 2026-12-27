@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { closePhoneMenu, openSettings } from "./support/phone-menu";
-import { boardSplit, setBoardGrouping } from "./support/board-grouping";
+import { boardSplit, setBoardGrouping, setBoardMode } from "./support/board-grouping";
 
 // Fictional fixture: 15 open backlog issues across two repositories (#380).
 async function fixture(page: Page, theme: string) {
@@ -53,7 +53,7 @@ for (const scenario of scenarios) for (const mode of ["Kort", "Lista"]) {
       await page.getByRole("button", { name: "Klart", exact: true }).click();
       await closePhoneMenu(page);
       await page.evaluate(() => scrollTo(0, 0));
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       await boardSplit(page).uncheck();
       const backlog = page.locator(".combined-board .board-column.backlog");
       const entries = backlog.locator(mode === "Lista" ? ".issue-row" : ".issue-card");
@@ -140,7 +140,7 @@ for (const size of sizes) for (const mode of ["Kort", "Lista"]) for (const group
       await page.getByRole("button", { name: "Klart", exact: true }).click();
       await closePhoneMenu(page);
       await page.evaluate(() => scrollTo(0, 0));
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       await setBoardGrouping(page, group.grouping);
       const cell = (repo: string) => page.locator(`section.board-column.backlog[aria-label$="${repo}"]`);
       const alpha = cell("sample/alpha"), bravo = cell("sample/bravo");

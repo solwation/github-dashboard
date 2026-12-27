@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #264: a closed issue never shows a progress label, in Cards and List mode; open issues are unchanged.
 const shots = process.env.SHOTS_DIR;
@@ -49,7 +50,7 @@ for (const vp of viewports) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (shots) await page.screenshot({ path: `${shots}/${vp.name}-cards.png`, fullPage: true });
 
-    await page.getByRole("button", { name: "Lista", exact: true }).first().click();
+    await setBoardMode(page, "list");
     const row = page.locator(".issue-row.closed");
     await expect(row).toHaveCount(1);
     await expect(row.locator(inProgress)).toHaveCount(0);

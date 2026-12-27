@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 async function setupFixture(page: Page) {
   const repo = {
@@ -96,7 +97,7 @@ async function setupFixture(page: Page) {
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator(".issue-row")).toHaveCount(3);
 }
 
@@ -184,7 +185,7 @@ test("list and card popups keep localized comments accessible and open the comme
   await page.keyboard.press("Escape");
 
   // 7. Verify Cards view retains top toolbar placement on compact cards and inside the popup
-  await page.getByRole("group", { name: "Board view mode", exact: true }).getByRole("button", { name: "Cards", exact: true }).click();
+  await setBoardMode(page, "cards");
   const firstCard = page.locator(".issue-card").first();
   await expect(firstCard.locator(".details-toolbar .comment-count")).toBeVisible();
   await firstCard.locator(".card-open").press("Enter");

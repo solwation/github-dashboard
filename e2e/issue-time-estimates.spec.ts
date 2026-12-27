@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openSettings } from "./support/phone-menu";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const minute = 60000, day = 86400000;
 const base = Date.parse("2026-10-15T10:00:00Z");
@@ -41,7 +41,6 @@ const badge = (page: Page, selector: string, number: number) => page.locator(sel
 test("individual timing follows repository history in cards, rows, combined view and phone popup", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await fixture(page);
-  const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
   const activeCard = page.locator(".issue-card").filter({ hasText: "Timing 5" });
   const bar = activeCard.getByRole("progressbar");
   await expect(activeCard.locator(".issue-time-remaining-label")).toHaveText("≈ 20 min kvar");
@@ -81,7 +80,7 @@ test("individual timing follows repository history in cards, rows, combined view
   await expect(badge(page, ".issue-card", 5)).toHaveAttribute("title", /Uppskattad tid kvar: ≈ 15 min/);
   await expect(bar).toHaveAttribute("aria-valuenow", "50");
   await expect(activeCard.locator(".issue-time-remaining-label")).toHaveText("≈ 15 min kvar");
-  await mode.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   for (const split of [true, false]) {
     if (!split) await boardSplit(page).uncheck();
     await expect(badge(page, ".issue-row", 5)).toHaveAttribute("title", /Uppskattad tid kvar: ≈ 15 min/);
@@ -115,9 +114,9 @@ test("individual timing follows repository history in cards, rows, combined view
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
   }
-  await mode.getByRole("button", { name: "Kort", exact: true }).click();
+  await setBoardMode(page, "cards");
   await expect(badge(page, ".issue-card", 5)).toHaveAttribute("title", /Uppskattad tid kvar: ≈ 15 min/);
-  await mode.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   for (const width of [1100, 950, 850, 650, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const row = page.locator(".issue-row").filter({ hasText: "Timing 5" });
@@ -161,7 +160,7 @@ test("individual timing follows repository history in cards, rows, combined view
   await expect(page.locator(".issue-row").filter({ hasText: "Timing 5" }).locator(".issue-time-remaining-label")).toHaveText("1 min ↑");
   await expect(page.locator(".issue-row").filter({ hasText: "Timing 5" }).locator(".issue-time-remaining-label"))
     .toHaveAttribute("aria-label", /Actual work time so far: ≈ 31 min.*Overtime: 1 min beyond the estimate/);
-  await page.getByRole("group", { name: "Board view mode", exact: true }).getByRole("button", { name: "Cards", exact: true }).click();
+  await setBoardMode(page, "cards");
   await expect(page.locator(".issue-card").filter({ hasText: "Timing 5" }).getByRole("progressbar", { name: "Elapsed share of estimated time" }))
     .toHaveAttribute("aria-valuetext", /Actual work time so far: ≈ 31 min.*Overtime: 1 min beyond the estimate/);
 });
@@ -205,7 +204,7 @@ test("overtime shares the list row's centre line with elapsed time on phones and
     const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, locale: "sv-SE" });
     const page = await context.newPage();
     await fixture(page);
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+    await setBoardMode(page, "list");
     const centres = (number: number) => page.locator(".issue-row").filter({ hasText: `Timing ${number}` }).evaluate(row =>
       [".row-time > .timer", ".issue-time-remaining-label"].map(selector => { const box = row.querySelector(selector)!.getBoundingClientRect(); return box.top + box.height / 2; }));
     await expect(page.locator(".issue-row").filter({ hasText: "Timing 6" }).locator(".issue-time-remaining-label")).toHaveText("10 min ↑");

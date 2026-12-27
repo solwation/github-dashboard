@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 const sizes = [
   { width: 390, height: 844, mobile: true },
@@ -53,8 +54,7 @@ test("compact navigation and Cards/List viewport matrix", async ({ browser }, in
     }
 
     for (const mode of ["Kort", "Lista"] as const) {
-      const toggle = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
-      await toggle.getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       await page.locator(mode === "Lista" ? ".issue-row" : ".issue-card").first().scrollIntoViewIfNeeded();
       const header = page.locator(".topbar");
       const headerHeight = (await header.boundingBox())!.height;

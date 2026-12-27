@@ -10,9 +10,23 @@ export function groupingControl(page: Page) {
 export function groupingOption(page: Page, grouping: BoardGrouping) {
   return groupingControl(page).getByRole("button", { name: optionNames[grouping] });
 }
+/** Phones keep the view choices in a menu (#551); open it there, do nothing where they are in the toolbar. */
+export async function openViewOptions(page: Page) {
+  const button = page.getByRole("button", { name: /^(Visningsval|View options)$/ });
+  if (await button.isVisible() && await button.getAttribute("aria-expanded") !== "true") await button.click();
+}
+/** Cards or List by either language's name, on the board or the Orchestras page. */
+export async function setBoardMode(page: Page, mode: string) {
+  await openViewOptions(page);
+  await page.locator(".board-mode-toggle:visible button").nth(/^(kort|cards)$/i.test(mode) ? 0 : 1).click();
+}
+/** The grouping button also while the menu that holds it is closed. */
+const groupingState = (page: Page, grouping: BoardGrouping) =>
+  page.locator(".board-toolbar .board-grouping-toggle button").nth(["none", "split", "swimlanes"].indexOf(grouping));
 export async function setBoardGrouping(page: Page, grouping: BoardGrouping) {
+  await openViewOptions(page);
   await groupingOption(page, grouping).click();
-  await expect(groupingOption(page, grouping)).toHaveAttribute("aria-pressed", "true");
+  await expect(groupingState(page, grouping)).toHaveAttribute("aria-pressed", "true");
 }
 /**
  * Checkbox-like access for specs written for the former "Split by repository" checkbox:
@@ -24,8 +38,8 @@ export function boardSplit(page: Page) {
     uncheck: () => setBoardGrouping(page, "none"),
     setChecked: (split: boolean) => setBoardGrouping(page, split ? "split" : "none"),
     count: () => groupingControl(page).count(),
-    isChecked: async () => await groupingOption(page, "split").getAttribute("aria-pressed") === "true",
-    expectChecked: (split = true) => expect(groupingOption(page, "split")).toHaveAttribute("aria-pressed", split ? "true" : "false"),
+    isChecked: async () => await groupingState(page, "split").getAttribute("aria-pressed") === "true",
+    expectChecked: (split = true) => expect(groupingState(page, "split")).toHaveAttribute("aria-pressed", split ? "true" : "false"),
   };
 }
 

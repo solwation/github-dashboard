@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #375: a device clock 16 minutes behind GitHub left just-started work at "0m 0s" and new issues
 // "+16 min" in the future. Board clocks now never run behind received GitHub timestamps.
@@ -39,7 +40,7 @@ for (const vp of viewports) {
     await expect(page.locator(".issue-card").filter({ hasText: "Just filed work" }).locator(".backlog-age")).not.toContainText(/om|\+/);
     if (shots) await page.screenshot({ path: `${shots}/clock-skew-cards-${vp.name}.png` });
 
-    await page.locator(".board-toolbar").getByRole("button", { name: "Lista", exact: true }).click();
+    await setBoardMode(page, "list");
     const row = page.locator(".issue-row").filter({ hasText: "Just claimed work" });
     await row.scrollIntoViewIfNeeded();
     await expect(row.locator(".row-elapsed-label")).toHaveText(/^0m [1-9]\d?s$/, { timeout: 5000 });

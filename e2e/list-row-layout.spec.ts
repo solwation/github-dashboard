@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
-import { setBoardGrouping, type BoardGrouping } from "./support/board-grouping";
+import { setBoardGrouping, type BoardGrouping, setBoardMode } from "./support/board-grouping";
 
 /**
  * #426, #435: List rows start with a square id badge (type icon above the number) spanning both
@@ -74,7 +74,7 @@ async function theme(page: Page, value: "light" | "dark") {
   await page.evaluate(async value => { const path = "/src/lib/theme.ts"; (await import(/* @vite-ignore */ path)).setTheme(value); await document.fonts.ready; }, value);
 }
 async function mode(page: Page, name: "Kort" | "Lista") {
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name, exact: true }).click();
+  await setBoardMode(page, name);
 }
 
 /** Per-row geometry relative to the row: left block cells, title and line-2 start. */

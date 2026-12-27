@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readSettings } from "./support/settings";
 import { closePhoneMenu, openSettings } from "./support/phone-menu";
-import { boardSplit, setBoardGrouping } from "./support/board-grouping";
+import { boardSplit, setBoardGrouping, setBoardMode } from "./support/board-grouping";
 
 // Fictional fixtures: an active public and private repository, an inactive one and another person's public project.
 const repo = (full_name: string, id: number, extra: Record<string, unknown> = {}) => ({
@@ -209,7 +209,7 @@ test.describe("one repository alone", () => {
 
     // Joined and swimlanes, in Cards and List, follow the same choice.
     for (const mode of ["Lista", "Kort"]) {
-      await page.getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       await setBoardGrouping(page, "none");
       await visibleRepositories(page).toEqual(["sample/alpha"]);
       await setBoardGrouping(page, "swimlanes");

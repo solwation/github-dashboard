@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readSettings } from "./support/settings";
 import { openSettings } from "./support/phone-menu";
+import { setBoardMode } from "./support/board-grouping";
 
 async function fixture(page: Page, allColumns = false) {
   let account = "limits-alpha";
@@ -41,8 +42,7 @@ for (const mode of ["Kort", "Lista"]) {
     await connect(page);
     await globalLimit(page, "2");
     await override(page, "3");
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true })
-      .getByRole("button", { name: mode, exact: true }).click();
+    await setBoardMode(page, mode);
     const entries = (repo: number, column: string) => page.locator(
       `#repo-${repo} .${column} ${mode === "Lista" ? ".issue-row" : ".issue-card"}`,
     );

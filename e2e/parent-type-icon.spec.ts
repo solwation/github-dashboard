@@ -1,4 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #465: a sub-issue's badge shows the parent's type icon (bug parent -> bug icon); unknown type leaves the badge as before.
 const repo = { id: 91, name: "relations", full_name: "sample/relations", private: true, description: "Fictional relations", html_url: "https://github.com/sample/relations", owner: { login: "sample" } };
@@ -45,7 +46,7 @@ for (const device of viewports) test(`sub-issue badge shows the parent's type ic
   const { context, page } = await connect(browser, info.project.use.baseURL, device);
   try {
     for (const view of ["Kort", "Lista"]) {
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: view, exact: true }).click();
+      await setBoardMode(page, view);
       const items = page.locator(view === "Lista" ? ".issue-row" : ".issue-card");
       await expect(items).toHaveCount(4);
       const item = (title: string) => items.filter({ hasText: title });

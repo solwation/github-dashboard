@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { setBoardGrouping } from "./support/board-grouping";
+import { setBoardGrouping, setBoardMode } from "./support/board-grouping";
 
 // #439: an empty column's placeholder is exactly as tall as a real issue in the same view.
 const repo = { id: 439, name: "empty-size", full_name: "sample/empty-size", description: "Fictional empty placeholder fixture", private: true, html_url: "https://github.com/sample/empty-size", owner: { login: "sample" } };
@@ -61,11 +61,11 @@ for (const viewport of viewports) {
       const cards = await heights(page, ".issue-card");
       await shot(`${grouping}-cards`);
       expect(Math.abs(cards.empty - cards.real), `${grouping} cards ${JSON.stringify(cards)}`).toBeLessThanOrEqual(1);
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+      await setBoardMode(page, "list");
       const rows = await heights(page, ".issue-row");
       await shot(`${grouping}-list`);
       expect(Math.abs(rows.empty - rows.real), `${grouping} list ${JSON.stringify(rows)}`).toBeLessThanOrEqual(1);
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Kort", exact: true }).click();
+      await setBoardMode(page, "cards");
     }
     await context.close();
   });

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openSettings, closePhoneMenu } from "./support/phone-menu";
 import { readSettings } from "./support/settings";
-import { setBoardGrouping } from "./support/board-grouping";
+import { setBoardGrouping, setBoardMode } from "./support/board-grouping";
 
 async function fixture(page: Page) {
   const repos = ["first", "second"].map((name, index) => ({ id: index + 1, name, full_name: `sample/${name}`, private: true, html_url: `https://github.com/sample/${name}`, owner: { login: "sample" } }));
@@ -47,7 +47,7 @@ for (const scenario of [{ width: 1600, height: 1000, touch: false }, { width: 95
       for (const grouping of ["none", "split", "swimlanes"] as const) {
         await setBoardGrouping(page, grouping);
         for (const mode of ["Kort", "Lista"]) {
-          await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+          await setBoardMode(page, mode);
           await expect(page.locator(mode === "Kort" ? ".issue-card" : ".issue-row")).toHaveCount(4);
         }
       }

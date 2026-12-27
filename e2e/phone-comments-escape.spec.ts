@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 const repo = {
   id: 314,
@@ -66,7 +67,7 @@ async function setupBoard(page: Page, context: BrowserContext, commentsBody: str
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+  await setBoardMode(page, mode);
 }
 
 test.describe("phone comments escape handling (#314)", () => {

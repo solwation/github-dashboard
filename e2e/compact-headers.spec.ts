@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const devices = [
   { width: 1600, height: 1000, mobile: false },
@@ -17,7 +17,7 @@ for (const device of devices) for (const list of [false, true]) {
     const page = await context.newPage();
     await page.goto("/");
     await page.getByRole("button", { name: "Utforska en demo", exact: true }).click();
-    if (list) await page.getByRole("button", { name: "Lista", exact: true }).click();
+    if (list) await setBoardMode(page, "list");
     const lane = page.locator("#repo-1");
     const toggle = lane.getByRole("button", { name: "Filtrera issues i demo/design-system", exact: true });
     const input = lane.getByRole("textbox", { name: "Filtrera issues i demo/design-system", exact: true });

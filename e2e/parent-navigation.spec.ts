@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devOrigin } from "./ports";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repos = [
   { id: 401, name: "child", full_name: "sample/child", private: true, description: "", html_url: "https://github.com/sample/child", owner: { login: "sample" } },
@@ -55,7 +55,7 @@ for (const mode of ["Cards", "List"] as const) {
       await page.setViewportSize(viewport);
       for (const combined of [false, true]) {
       if (combined) await split.uncheck(); else await split.check();
-      await page.locator(".board-mode-toggle").locator(`[title="${mode === "List" ? "Lista" : "Kort"}"]`).click();
+      await setBoardMode(page, mode);
       // A search must not strand the destination; parent selection clears it as needed.
       await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("Child task");
       const child = page.locator(".issue-card:not(.in-popup), .issue-row").filter({ hasText: "Child task" }).first();
@@ -112,7 +112,7 @@ test("parent navigation works on touch phones in portrait, landscape and 320px l
         const combined = mode === "List";
         const split = boardSplit(page);
         if (combined) await split.uncheck(); else await split.check();
-        await page.locator(".board-mode-toggle").locator(`[title="${mode === "List" ? "Lista" : "Kort"}"]`).click();
+        await setBoardMode(page, mode);
         const child = page.locator(".issue-card:not(.in-popup), .issue-row").filter({ hasText: "Child task" }).first();
         if (mode === "List") await child.locator(".row-title").click();
         else await child.locator(".card-open").press("Enter");
@@ -141,7 +141,7 @@ test("child selection from a parent navigates and highlights the board issue wit
       for (const combined of [false, true]) {
       const split = boardSplit(page);
       if (combined) await split.uncheck(); else await split.check();
-      await page.locator(".board-mode-toggle").locator(`[title="${mode === "List" ? "Lista" : "Kort"}"]`).click();
+      await setBoardMode(page, mode);
       const parent = page.locator('[id="issue-sample%2Fparent-42"]');
       if (mode === "List") await parent.locator(".row-title").click();
       else await parent.locator(".card-open").press("Enter");
@@ -175,7 +175,7 @@ test("child navigation fits touch phones in portrait, landscape and narrow layou
       for (const mode of ["Cards", "List"] as const) {
         const split = boardSplit(page);
         if (mode === "Cards") await split.check(); else await split.uncheck();
-        await page.locator(".board-mode-toggle").locator(`[title="${mode === "List" ? "Lista" : "Kort"}"]`).click();
+        await setBoardMode(page, mode);
         const parent = page.locator('[id="issue-sample%2Fparent-42"]');
         if (mode === "List") await parent.locator(".row-title").click();
         else await parent.locator(".card-open").press("Enter");

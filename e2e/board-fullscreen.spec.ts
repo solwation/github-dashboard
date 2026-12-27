@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { setBoardGrouping, type BoardGrouping } from "./support/board-grouping";
+import { setBoardGrouping, setBoardMode, type BoardGrouping } from "./support/board-grouping";
 
 // #468: a board full-screen mode that leaves only the toolbar and the board.
 const shotsDir = process.env.SHOTS_DIR;
@@ -13,7 +13,7 @@ async function openDemo(page: Page) {
 const toolbar = (page: Page) => page.locator(".board-toolbar");
 const enterButton = (page: Page) => toolbar(page).getByRole("button", { name: "Helskärm", exact: true });
 const exitButton = (page: Page) => toolbar(page).getByRole("button", { name: "Stäng helskärm", exact: true });
-/** On phones the view choices open from one button in full screen (#549). */
+/** On phones the view choices open from one button (#549, #551). */
 const options = (page: Page) => toolbar(page).getByRole("button", { name: "Visningsval", exact: true });
 const handle = (page: Page) => toolbar(page).locator(".board-fullscreen-handle");
 
@@ -173,7 +173,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
 }
 
 for (const [width, height] of [[390, 844], [320, 568], [844, 390]] as const) {
-  test(`phone ${width}x${height}: full screen keeps one toolbar row with the view choices in a menu (#549)`, async ({ browser }) => {
+  test(`phone ${width}x${height}: one toolbar row with the view choices in a menu, also in full screen (#549, #551)`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: "sv-SE" });
     const page = await context.newPage();
     await openDemo(page);
@@ -181,11 +181,37 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390]] as const) {
     const box = async (item: ReturnType<typeof exitButton>) => (await item.boundingBox())!;
     const search = page.locator("#issue-search"), status = toolbar(page).locator(".combined-sync"), panel = toolbar(page).locator(".board-options");
     const grouping = toolbar(page).locator(".board-grouping-toggle"), modes = toolbar(page).locator(".board-mode-toggle");
-    // Normal layout (#547): the full-screen button ends the search row and the choices are in the toolbar.
-    const enterBox = await box(enterButton(page)), normalSearch = await box(search);
-    expect(Math.abs(enterBox.y + enterBox.height / 2 - (normalSearch.y + normalSearch.height / 2))).toBeLessThanOrEqual(4);
-    expect((await box(status)).y).toBeGreaterThanOrEqual(normalSearch.y + normalSearch.height);
-    await expect(options(page)).toHaveCount(0);
+    const shoot = async (name: string) => {
+      if (!shotsDir) return;
+      mkdirSync(shotsDir, { recursive: true });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${shotsDir}/${name}-${width}x${height}-${theme}.png` });
+      }
+    };
+    // Outside full screen (#551): search, menu and the full-screen button on one row, with the same menu.
+    const normal = await Promise.all([search, options(page), enterButton(page)].map(box)), enterBox = normal[2]!;
+    for (const [index, item] of normal.entries()) {
+      expect(Math.abs(item.y + item.height / 2 - (normal[0]!.y + normal[0]!.height / 2))).toBeLessThanOrEqual(1);
+      if (index) expect(item.x).toBeGreaterThanOrEqual(normal[index - 1]!.x + normal[index - 1]!.width + 7);
+    }
+    expect((await box(toolbar(page))).height).toBeLessThanOrEqual(46);
+    for (const hidden of [grouping, modes, status]) await expect(hidden).toBeHidden();
+    // Its icon differs from the top bar's menu button beside it.
+    expect(await options(page).locator("svg").getAttribute("class")).not.toBe(await page.locator(".mobile-menu-button svg").getAttribute("class"));
+    await shoot("normal-closed");
+    await options(page).tap();
+    for (const shown of [grouping, modes, status]) await expect(shown).toBeVisible();
+    await shoot("normal-open");
+    // Scrolled under the sticky top bar, the menu does not cover it.
+    await page.evaluate(() => { const panel = document.querySelector(".board-toolbar .board-options")!; scrollBy(0, panel.getBoundingClientRect().top - 20); });
+    const bar = await box(page.locator("header.topbar")), covered = await box(panel);
+    expect(covered.y).toBeLessThan(bar.y + bar.height);
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest("header.topbar"), [covered.x + covered.width / 2, bar.y + bar.height - 4])).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(modes).toBeHidden();
+    await page.evaluate(() => scrollTo(0, 0));
     await enterButton(page).tap();
     await expectFullscreen(page, true);
 
@@ -197,17 +223,9 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390]] as const) {
     }
     expect(row[1]!.width).toBeGreaterThanOrEqual(120);
     expect(Math.abs(row[3]!.x - enterBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(row[2]!.x - normal[1]!.x)).toBeLessThanOrEqual(1);
     expect((await box(toolbar(page))).height).toBeLessThanOrEqual(46);
     for (const hidden of [grouping, modes, status]) await expect(hidden).toBeHidden();
-    const shoot = async (name: string) => {
-      if (!shotsDir) return;
-      mkdirSync(shotsDir, { recursive: true });
-      for (const theme of ["light", "dark"]) {
-        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-        await page.waitForTimeout(300);
-        await page.screenshot({ path: `${shotsDir}/${name}-${width}x${height}-${theme}.png` });
-      }
-    };
     await shoot("menu-closed");
 
     await options(page).tap();
@@ -246,7 +264,7 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390]] as const) {
     await expectFullscreen(page, true);
     await page.keyboard.press("Escape");
     await expectFullscreen(page, false);
-    await expect(grouping).toBeVisible();
+    await expect(options(page)).toBeVisible();
     await context.close();
   });
 }
@@ -268,7 +286,7 @@ for (const scenario of matrix) {
     for (const theme of ["light", "dark"] as const) {
       await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
       for (const mode of ["Kort", "Lista"]) {
-        await toolbar(page).getByRole("button", { name: mode, exact: true }).click();
+        await setBoardMode(page, mode === "Lista" ? "list" : "cards");
         const view = mode === "Kort" ? "cards" : "list";
         await page.screenshot({ path: `${shotsDir}/${scenario.name}-${view}-${theme}-normal.png` });
         await enterButton(page).click();

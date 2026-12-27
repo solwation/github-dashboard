@@ -1,5 +1,5 @@
 import { expect, test, type Page, type BrowserContext, type TestInfo } from "@playwright/test";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repos = [
   { id: 901, name: "lunden-3d-apartment-with-a-very-long-repository-name", full_name: "sample/lunden-3d-apartment-with-a-very-long-repository-name", description: "Fictional layout fixture", private: false, html_url: "https://github.com/sample/lunden-3d-apartment-with-a-very-long-repository-name", owner: { login: "sample" } },
@@ -68,7 +68,7 @@ test("issue numbers are repository-colored badges in cards and lists, light and 
   for (const split of [false, true]) {
     await (split ? boardSplit(page).check() : boardSplit(page).uncheck());
     for (const mode of [{ name: "Kort", link: ".issue-card .card-issue-link", item: ".issue-card" }, { name: "Lista", link: ".issue-row .row-number", item: ".issue-row" }]) {
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode.name, exact: true }).click();
+      await setBoardMode(page, mode.name);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         for (const scenario of scenarios) {

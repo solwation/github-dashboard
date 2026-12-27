@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repos = ["alpha", "beta"].map((name, index) => ({ id: index + 1, name, full_name: `sample/${name}`, description: "Fictional expand fixture", private: true, html_url: `https://github.com/sample/${name}`, owner: { login: "sample" } }));
 const stamp = new Date(Date.now() - 86_400_000).toISOString();
@@ -36,11 +36,10 @@ test("cards and list rows always open full issue details in a centered popup on 
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   for (const repo of repos) await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  const viewMode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
   for (const [width, height] of [[1600, 1000], [1000, 900], [390, 844], [844, 390], [320, 568]]) {
     await page.setViewportSize({ width, height });
     for (const mode of ["Kort", "Lista"] as const) {
-      await viewMode.getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       expect(await noPageScroll(page)).toBe(true);
       if (mode === "Lista") await expect(page.locator(".issue-row")).toHaveCount(4);
       else await expect(page.locator(".issue-card")).toHaveCount(4);
@@ -48,7 +47,7 @@ test("cards and list rows always open full issue details in a centered popup on 
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 });
-  await viewMode.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   const alpha = page.locator("#repo-1");
   await expect(alpha.locator(".issue-row")).toHaveCount(2);
   const popups: string[] = []; context.on("page", popup => popups.push(popup.url()));
@@ -121,7 +120,7 @@ test("cards and list rows always open full issue details in a centered popup on 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Cards view on desktop opens the same centered modal popup while keeping the board card compact.
-  await viewMode.getByRole("button", { name: "Kort", exact: true }).click();
+  await setBoardMode(page, "cards");
   const alphaCard1 = alpha.locator(".issue-card").filter({ has: page.locator(".issue-title").filter({ hasText: "alpha task 1" }) });
   const cardHeightBefore = (await alphaCard1.boundingBox())!.height;
   await alphaCard1.locator(".issue-title").click();
@@ -139,12 +138,13 @@ test("cards and list rows always open full issue details in a centered popup on 
   await expect(alphaCard1.locator(".card-open")).toBeFocused();
 
   // Combined board across desktop, tablet and phone viewports in light and dark themes.
-  await viewMode.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await boardSplit(page).uncheck();
   const board = page.locator(".combined-board");
   await expect(board.locator(".issue-row")).toHaveCount(4);
-  const beta = board.getByRole("button", { name: "beta task 1", exact: true });
-  const betaRow = board.locator(".issue-row").filter({ has: page.getByRole("button", { name: "beta task 1", exact: true }) });
+  // By class: an open popup hides the board, and with it its buttons' roles, on phones (#552).
+  const beta = board.locator("button.row-title").filter({ hasText: "beta task 1" });
+  const betaRow = board.locator(".issue-row").filter({ hasText: "beta task 1" });
 
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -186,16 +186,27 @@ test("cards and list rows always open full issue details in a centered popup on 
       expect(closeBox!.x + closeBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
       expect(closeBox!.y).toBeGreaterThanOrEqual(cardBox!.y);
       expect(repoBox!.x + repoBox!.width).toBeLessThanOrEqual(closeBox!.x + 1);
-      await dialog.evaluate(element => { element.scrollTop = element.scrollHeight; });
-      await expect(closeBtn).toBeInViewport();
-      expect(await dialog.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+      // On phones the popup replaces the page and scrolls with it (#552); elsewhere it scrolls in itself.
+      const phone = width <= 650 || height <= 500;
+      if (phone) {
+        const shown = (await dialog.boundingBox())!;
+        expect([shown.x, shown.y, shown.width]).toEqual([0, 0, width]);
+        expect(shown.height).toBeGreaterThanOrEqual(height);
+        await expect(page.locator(".topbar")).toBeHidden();
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      } else {
+        await dialog.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        expect(await dialog.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+      }
+      await expect(closeBtn).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: test.info().outputPath(`popup-${scheme}-${width}x${height}.png`) });
       if (width === 390 || width === 1440) {
         expect(await page.locator("#app").evaluate(element => (element as HTMLElement).inert)).toBe(true);
-        expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe("fixed");
+        expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe(phone ? "static" : "fixed");
         const lockedScrollY = await page.evaluate(() => window.scrollY);
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        expect(await page.evaluate(() => window.scrollY)).toBe(lockedScrollY);
+        if (!phone) expect(await page.evaluate(() => window.scrollY)).toBe(lockedScrollY);
         if (width === 390) {
           await page.setViewportSize({ width: 844, height: 390 });
           await expect(dialog).toBeVisible();
@@ -210,7 +221,7 @@ test("cards and list rows always open full issue details in a centered popup on 
 
       if (width === 320 || width === 1440) {
         await page.keyboard.press("Escape");
-      } else if (width === 390 || width === 1000) {
+      } else if (width === 1000) {
         await page.locator(".row-popup-backdrop").click({ position: { x: 4, y: 4 } });
       } else {
         await dialog.getByRole("button", { name: "Stäng", exact: true }).click();

@@ -2006,7 +2006,6 @@ button.lane-sync.syncing { cursor: progress; }
   .orchestra-grouping { min-width: 44px; min-height: 44px; }
   .orchestra-heading > a { display: inline-block; line-height: 44px; }
 }
-@media (max-width: 650px) { .orchestra-grouping-text { display: none; } }
 .swimlane.list-mode { grid-template-columns: minmax(0, 1fr); }
 .swimlane.list-mode .board-column { min-height: 0; }
 .swimlane.list-mode .board-column + .board-column { border-left: 0; border-top: 1px solid var(--line); }
@@ -2074,6 +2073,10 @@ button.lane-sync.syncing { cursor: progress; }
   overflow-wrap: anywhere;
 }
 
+/* The browser's tap highlight fades slowly and would lie over the popup the tap opens (#552). */
+.issue-card, .issue-row { -webkit-tap-highlight-color: transparent; }
+/* The page stays where it was behind an open popup. */
+html.issue-popup-open body { position: fixed; top: var(--popup-page-top); width: 100%; }
 .row-popup-backdrop { padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left)); }
 .row-popup { position: relative; width: 100%; max-width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; scrollbar-gutter: stable; }
 .row-popup > .issue-card { margin: 0; padding: var(--space-4); box-shadow: 0 20px 60px #10263138; }
@@ -2081,9 +2084,15 @@ button.lane-sync.syncing { cursor: progress; }
 .row-popup .movement-marker { max-width: calc(100% - 44px); }
 .row-popup .card-top { padding-right: 44px; flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 650px), (pointer: coarse) and (max-width: 950px) and (max-height: 500px) {
-  .row-popup-backdrop { padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left)); }
-  .row-popup { max-width: min(680px, 100%); max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); }
-  .row-popup > .issue-card { padding: var(--space-3); }
+  /* The popup replaces the page (#552): the board keeps its layout but is hidden, and the popup scrolls with the
+     document instead of being a layer over it, so it is in view wherever the issue was. body pads the side and bottom insets. */
+  html.issue-popup-open body { position: static; width: auto; background: var(--card); }
+  html.issue-popup-open #app { position: fixed; top: var(--popup-page-top); right: env(safe-area-inset-right, 0px); left: env(safe-area-inset-left, 0px); visibility: hidden; }
+  html.issue-popup-open:has(dialog[open]) { overflow: hidden; }
+  .row-popup-backdrop { position: static; align-items: stretch; min-height: calc(100dvh - env(safe-area-inset-bottom, 0px)); padding: env(safe-area-inset-top, 0px) 0 0; background: var(--card); backdrop-filter: none; }
+  .row-popup { max-width: none; max-height: none; overflow: visible; scrollbar-gutter: auto; }
+  .row-popup > .issue-card { flex: 1; padding: var(--space-3); border: 0; border-radius: 0; box-shadow: none; }
+  .row-popup > .row-popup-close { top: calc(env(safe-area-inset-top, 0px) + var(--space-1)); }
 }
 .row-popup-close {
   position: sticky;
@@ -2205,7 +2214,6 @@ button.lane-sync.syncing { cursor: progress; }
   .row-comment-marker .comment-icon-animated { animation: none; }
 }
 @media (max-width: 650px) {
-  .board-mode-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .board-mode-toggle button, .board-grouping-toggle button { min-width: 38px; min-height: 36px; padding: 0 8px; }
 
   .swimlane.list-mode .cards { padding: 6px 8px 8px; }
@@ -3398,9 +3406,8 @@ a.sidebar-repository:focus-visible {
   .swimlane-band:not(.is-collapsed) .swimlane-counts { display: none; }
 }
 @media (max-width: 650px) {
-  /* Phones keep the grouping words and drop their icons so grouping and Cards/List share a line. */
+  /* Narrow phones keep the grouping words and drop their icons. */
   .board-grouping-toggle svg { display: none; }
-  .board-toolbar .combined-sync { order: 1; }
 }
 
 /* Workspace and project navigation share the same section width (#399); preserve the icon rail. */
@@ -3581,46 +3588,38 @@ a.sidebar-repository:focus-visible {
   .board-fullscreen-toggle { width: 44px; height: 44px; }
 }
 /* In Overview on phones, the full-screen button (and exit X) takes the top-right corner beside the search, and
-   in full screen the handle joins that row on the left; the remaining controls wrap below. */
+   in full screen the handle joins that row on the left; the other choices are in the menu before the button. */
 @media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
   .board-fullscreen-toggle,
   .board-fullscreen-handle { width: 44px; height: 44px; border-radius: 6px; }
-  .board-toolbar > *,
-  .board-toolbar > .board-options > * { order: 2; }
-  /* Before the update status (order 1), which starts the next row on portrait phones (#547). */
-  .board-toolbar > .board-fullscreen-handle,
-  .board-toolbar > .search,
-  .board-toolbar > .board-options-trigger,
-  .board-toolbar > .board-fullscreen-toggle { order: 0; }
-  /* The search fills the row beside the button(s), so the other controls wrap below. */
-  .board-toolbar > .search { flex: 1 1 calc(100% - 44px - 12px); width: auto; }
 }
-/* Full screen on phones keeps the toolbar to one row (#549, #550): the choices drop down from one button. */
+/* Phones keep the toolbar to one row (#549–#551): the choices drop down from one button. */
 :root { --menu-shadow: 0 8px 24px #20394b26; }
 :root[data-theme="dark"] { --menu-shadow: 0 8px 24px rgb(0 0 0 / 55%); }
 .board-options { display: contents; }
 .board-options-trigger,
 .board-options-text { display: none; }
 @media (max-width: 650px), (max-width: 950px) and (max-height: 500px) {
-  html.board-fullscreen :is(.board-toolbar, .orchestras-heading) { position: relative; flex-wrap: nowrap; gap: var(--space-2); }
-  html.board-fullscreen .board-toolbar > .search { flex: 1 1 0; }
-  html.board-fullscreen .search input { text-overflow: ellipsis; }
+  html :is(.board-toolbar, .orchestras-heading) { position: relative; flex-wrap: nowrap; gap: var(--space-2); }
+  html .board-toolbar > .search { flex: 1 1 0; width: auto; }
+  html .board-toolbar .search input { text-overflow: ellipsis; }
   .board-options-trigger { position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; }
   .board-options-trigger[aria-expanded="true"] { border-color: var(--green); color: var(--green); }
   .board-options-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .board-options-trigger > .lane-sync-spinner { position: absolute; top: var(--space-1); right: var(--space-1); }
-  html.board-fullscreen .board-options { display: none; }
-  html.board-fullscreen .board-options.is-open { position: absolute; z-index: 30; top: calc(100% + var(--space-1)); right: 0; display: grid; gap: var(--space-2); width: min(100%, 22rem); padding: var(--space-2); border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--menu-shadow); }
-  html.board-fullscreen :is(.orchestras-heading, .host-wide-board .board-chrome):has(.board-options.is-open) { z-index: 30; }
-  html.board-fullscreen .board-options .orchestras-choices { display: grid; gap: var(--space-2); }
-  html.board-fullscreen .board-options :is(.board-grouping-toggle, .board-mode-toggle) { display: flex; margin: 0; }
-  html.board-fullscreen .board-options :is(.board-grouping-toggle, .board-mode-toggle) button { flex: 1 1 0; min-height: 44px; }
-  html.board-fullscreen .board-options .board-options-text { display: inline; }
-  html.board-fullscreen .board-options .board-mode-text { position: static; width: auto; height: auto; margin: 0; clip-path: none; }
-  html.board-fullscreen .board-options .orchestra-grouping-text { display: none; }
-  html.board-fullscreen .board-options .orchestra-grouping { gap: var(--space-2); }
-  html.board-fullscreen .board-options .combined-sync { order: 3; justify-content: flex-start; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-2); font-size: 11px; }
-  html.board-fullscreen .board-options .combined-sync > .board-options-refresh { margin-left: auto; color: var(--muted); }
+  /* Below the sticky top bar (z-index 10), above the board's sticky headers. */
+  html .board-options { display: none; }
+  html .board-options.is-open { position: absolute; z-index: 9; top: calc(100% + var(--space-1)); right: 0; display: grid; gap: var(--space-2); width: min(100%, 22rem); padding: var(--space-2); border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--menu-shadow); }
+  html :is(.orchestras-heading, .host-wide-board .board-chrome):has(.board-options.is-open) { z-index: 9; }
+  html .board-options .orchestras-choices { display: grid; gap: var(--space-2); }
+  html .board-options :is(.board-grouping-toggle, .board-mode-toggle) { display: flex; margin: 0; }
+  html .board-options :is(.board-grouping-toggle, .board-mode-toggle) button { flex: 1 1 0; min-height: 44px; }
+  html .board-options .board-options-text { display: inline; }
+  html .board-options .board-mode-text { position: static; width: auto; height: auto; margin: 0; clip-path: none; }
+  html .board-options .orchestra-grouping-text { display: none; }
+  html .board-options .orchestra-grouping { gap: var(--space-2); }
+  html .board-options .combined-sync { order: 1; justify-content: flex-start; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-2); font-size: 11px; }
+  html .board-options .combined-sync > .board-options-refresh { margin-left: auto; color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) {
   .board-fullscreen-toggle,

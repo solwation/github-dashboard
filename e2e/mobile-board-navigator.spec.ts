@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const sizes = [
   { width: 390, height: 844, mobile: true },
@@ -42,8 +42,7 @@ test("mobile repository/status navigator works across the Cards/List viewport ma
     }
 
     for (const mode of ["Kort", "Lista"] as const) {
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true })
-        .getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       await expect(page.locator(mode === "Kort" ? ".issue-card" : ".issue-row").first()).toBeVisible();
       await page.screenshot({ path: info.outputPath(`${size.width}x${size.height}-${mode}-split.png`) });
 
@@ -139,7 +138,7 @@ test("navigation preserves expanded batches, unread activity and detail return p
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator("#repo-77 .backlog .issue-row")).toHaveCount(6);
 
   const toggle = page.locator(".mobile-board-navigator-toggle");

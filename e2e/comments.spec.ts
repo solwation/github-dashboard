@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route, type Locator } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 const repo = { id: 89, name: "comment-project", full_name: "sample/comment-project", description: "Comments fixture", private: true, html_url: "https://github.com/sample/comment-project", owner: { login: "sample" } };
 const timestamp = "2026-10-15T12:00:00Z";
@@ -305,7 +306,7 @@ for (const scenario of [
       "[Ordinary link](https://example.com/page)",
       "[![Linked diagram](https://images.example/linked.png)](https://example.com/original)",
     ].join("\n\n"))] }));
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+    await setBoardMode(page, mode);
     if (mode === "Lista") {
       const row = page.locator(".issue-row").first();
       if (!await row.locator(".row-comments").isVisible()) await row.locator(".row-title").click();
@@ -488,7 +489,7 @@ for (const scenario of [
   const page = await context.newPage();
   await page.route("https://images.example/**", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200"><rect width="1800" height="1200" fill="#287f83"/></svg>' }));
   await connect(page, route => route.fulfill({ json: [comment(1, "![First](https://images.example/first.png)\n\n![Repeated](https://images.example/first.png)"), comment(2, "[Last](https://images.example/last.png)")] }), "![Description](https://images.example/description.png)", "![Other issue image](https://images.example/other.png)");
-  if (scenario.name === "desktop") await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  if (scenario.name === "desktop") await setBoardMode(page, "list");
   const card = scenario.name === "desktop" ? page.locator(".issue-row").first() : page.locator(".issue-card").first();
   if (scenario.name === "desktop") await page.locator(".issue-row").nth(1).locator(".row-title").click();
   else await page.locator(".issue-card").nth(1).locator(".card-open").press("Enter");
@@ -583,7 +584,7 @@ test("comment dialogs open centered from cards and list rows and stay centered o
     const page = await context.newPage();
     await connect(page, async route => { await route.fulfill({ json: [comment(1, "Centered comment")] }); });
     for (const mode of ["Kort", "Lista"]) {
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       // Phone list rows show their comments control directly on line 2 (#429).
       await page.locator(".comment-count:visible").first().click();
       const dialog = page.getByRole("dialog", { name: "Kommentarer för #1" });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #369: mobile text autosizing must not enlarge some issue titles. A mobile Chromium context
 // runs Blink's text autosizer, which honours text-size-adjust like iOS WebKit does.
@@ -48,7 +49,7 @@ for (const size of sizes) test(`issue titles keep one font size at ${size.width}
     expect(cards).toHaveLength(6);
     expect(new Set(cards).size, `card title sizes ${cards.join(", ")}`).toBe(1);
     if (evidence) await page.screenshot({ path: `${evidence}/cards-${size.width}x${size.height}.png`, fullPage: true });
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+    await setBoardMode(page, "list");
     await expect(page.locator(".issue-row")).toHaveCount(6);
     const rows = await fontSizes(page, ".row-title-text");
     expect(new Set(rows).size, `row title sizes ${rows.join(", ")}`).toBe(1);

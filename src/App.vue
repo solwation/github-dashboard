@@ -41,7 +41,7 @@ import BoardColumn from "./components/BoardColumn.vue";
 import OrchestraCount from "./components/OrchestraCount.vue";
 import OrchestrasView from "./components/OrchestrasView.vue";
 import FullscreenHandle from "./components/FullscreenHandle.vue";
-import FullscreenOptions from "./components/FullscreenOptions.vue";
+import ViewOptions from "./components/ViewOptions.vue";
 import FullscreenToggle from "./components/FullscreenToggle.vue";
 import { isOrchestrasHash, orchestraFromHash, progressOrchestras } from "./lib/orchestras";
 import { OrchestraEvents } from "./lib/orchestra-events";
@@ -2981,15 +2981,15 @@ onMounted(async () => {
               v-model="query"
               :aria-label="t('Sök issues')"
               :placeholder="t('Sök issues, labels eller nummer…')" /></label
-          ><FullscreenOptions :on="boardFullscreen && currentView === 'overview'" :busy="combinedSyncing && !splitByRepository"
+          ><ViewOptions :busy="combinedSyncing && !splitByRepository"
           ><BoardGroupingToggle v-model="boardGrouping" :list="listMode" />
           <button v-if="canGroupOrchestras" type="button" class="orchestra-grouping" :aria-pressed="groupOrchestras"
             :aria-label="t('Gruppera Pågående efter orkester')" :title="t('Gruppera Pågående efter orkester')" @click="groupOrchestras = !groupOrchestras"
             ><Music :size="16" aria-hidden="true" /><span class="orchestra-grouping-text">{{ t("Orkestrar") }}</span
-            ><span v-if="boardFullscreen" class="board-options-text">{{ t("Gruppera Pågående efter orkester") }}</span></button>
+            ><span class="board-options-text">{{ t("Gruppera Pågående efter orkester") }}</span></button>
           <template v-if="!splitByRepository && contentLanes.length">
           <span v-if="isDemo" class="lane-sync combined-sync">
-            <span v-if="boardFullscreen" class="board-options-text">{{ t("Senast uppdaterad") }}</span>
+            <span class="board-options-text">{{ t("Senast uppdaterad") }}</span>
             <time v-if="refreshed" :datetime="new Date(refreshed).toISOString()"
               :title="t('Senast uppdaterad {time}', { time: statusTime(refreshed) })">{{ statusTime(refreshed) }}</time>
           </span>
@@ -3002,13 +3002,13 @@ onMounted(async () => {
             :title="combinedSyncing ? t('Hämtar issues för den gemensamma boarden…')
               : t('Senast uppdaterad {time} · Klicka för att uppdatera nu', { time: statusTime(refreshed!) })"
             @click="refreshFromStatus()"
-            ><span v-if="boardFullscreen" class="board-options-text">{{ combinedSyncing ? t("Uppdaterar…") : t("Senast uppdaterad") }}</span
+            ><span class="board-options-text">{{ combinedSyncing ? t("Uppdaterar…") : t("Senast uppdaterad") }}</span
             ><span v-if="combinedSyncing" class="lane-sync-spinner" aria-hidden="true"
             /><time v-else :datetime="new Date(refreshed!).toISOString()">{{ statusTime(refreshed!) }}</time
-            ><RefreshCw v-if="boardFullscreen && !combinedSyncing" class="board-options-text board-options-refresh" :size="16" aria-hidden="true" /></button>
+            ><RefreshCw v-if="!combinedSyncing" class="board-options-text board-options-refresh" :size="16" aria-hidden="true" /></button>
           </template>
           <BoardModeToggle v-model:list="listMode" :label="t('Visningsläge för boarden')"
-          /></FullscreenOptions><FullscreenToggle ref="fullscreenButton" :on="boardFullscreen" @toggle="setBoardFullscreen(!boardFullscreen)"
+          /></ViewOptions><FullscreenToggle ref="fullscreenButton" :on="boardFullscreen" @toggle="setBoardFullscreen(!boardFullscreen)"
         /></div>
         <div v-if="projectErrors.length" role="status">
         <button type="button" class="notice error project-error-summary" aria-haspopup="dialog" @click="openEventHistory(true)">

@@ -1,11 +1,11 @@
 {
-  "baseCommit": "ff87807de8f7ab6a11ac8b1764447514bc91521b",
+  "baseCommit": "eca0c4b0d0bdee9016a25cac2e1f64ddcb451793",
   "summary": {
-    "sv": "I helskärm på telefon ryms kontrollerna nu på en rad i Översikt och Orkestrar. Visningsval och senaste uppdatering finns i en meny.",
-    "en": "In full screen on phones, the controls now fit on one row in Overview and Orchestras. View options and the latest update are in a menu."
+    "sv": "På telefon fyller ett öppnat ärende hela skärmen, även långt ner på sidan. Visningsval finns i en meny på en rad, även utanför helskärm.",
+    "en": "On phones, an opened issue fills the whole screen, even far down the page. View options are in a one-row menu, also outside full screen."
   },
   "issues": [
-    549,
-    550
+    551,
+    552
   ]
 }

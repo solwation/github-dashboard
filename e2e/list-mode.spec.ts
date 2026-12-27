@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readSettings } from "./support/settings";
 import { encodeHandoff } from "../src/lib/handoff";
 import { openSettings } from "./support/phone-menu";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, openViewOptions, setBoardMode } from "./support/board-grouping";
 
 const noPageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -57,7 +57,10 @@ test("one global list mode for every repository and the combined board keeps fil
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await noPageScroll(page)).toBe(true);
-    await expect(toggle.getByRole("button", { name: "Lista", exact: true })).toBeInViewport();
+    // Phones keep it in the menu (#551).
+    await openViewOptions(page);
+    await expect(toggle.getByRole("button", { name: "Lista", exact: true })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
   }
   // #151: on desktop the toggle takes the toolbar's far-right slot, followed only by the full-screen button (#468), without horizontal scroll.
   for (const width of [768, 800, 950, 1280, 1440]) {
@@ -100,7 +103,7 @@ test("one global list mode for every repository and the combined board keeps fil
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await board.locator(".issue-row").first().evaluate(element => getComputedStyle(element).backgroundColor)).toBe("rgb(28, 40, 44)");
-  await shared.getByRole("button", { name: "Kort", exact: true }).click();
+  await setBoardMode(page, "cards");
   await expect(board.locator(".issue-row")).toHaveCount(0);
   await split.check();
   await expect(design.locator(".issue-row")).toHaveCount(0);

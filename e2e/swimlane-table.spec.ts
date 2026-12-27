@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
-import { connectGrouping, groupingFixture, setBoardGrouping } from "./support/board-grouping";
+import { connectGrouping, groupingFixture, setBoardGrouping, setBoardMode } from "./support/board-grouping";
 import { openSettings } from "./support/phone-menu";
 const evidence = process.env.SWIMLANE_TABLE_EVIDENCE;
 const sizes = [{ width: 1600, height: 1000 }, { width: 1000, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 568 }];
@@ -16,7 +16,7 @@ test("one joined List table aligns project/status cells across themes and respon
       await page.evaluate(async theme => { const path = "/src/lib/theme.ts"; (await import(path)).setTheme(theme); await document.fonts.ready; }, theme);
       await expect(page.locator(".stat").first()).toHaveCSS("background-color", theme === "dark" ? "rgb(23, 33, 36)" : "rgb(255, 255, 255)");
       for (const group of ["none", "split", "swimlanes"] as const) for (const mode of ["Kort", "Lista"]) {
-        await setBoardGrouping(page, group); await page.getByRole("button", { name: mode, exact: true }).click();
+        await setBoardGrouping(page, group); await setBoardMode(page, mode);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
         if (group !== "swimlanes") continue;
         const board = page.locator(".swimlane-board"); await board.scrollIntoViewIfNeeded();
@@ -57,7 +57,7 @@ test("one joined List table aligns project/status cells across themes and respon
 test("List cell counters appear only while the display limit hides issues", async ({ page }) => {
   const repos = await groupingFixture(page, 3); await connectGrouping(page, repos);
   await setBoardGrouping(page, "swimlanes");
-  await page.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   const table = page.locator(".swimlane-table");
   const counters = table.locator(".swimlane-cell-count");
   await expect(counters).toHaveCount(0);
@@ -92,7 +92,7 @@ test("List cell counters show a labelled count above their column without pushin
     const mobile = viewport.width <= 650 || viewport.height <= 500;
     const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: "sv-SE", reducedMotion: "reduce" });
     const page = await context.newPage(); const repos = await groupingFixture(page, 3); await connectGrouping(page, repos);
-    await setBoardGrouping(page, "swimlanes"); await page.getByRole("button", { name: "Lista", exact: true }).click();
+    await setBoardGrouping(page, "swimlanes"); await setBoardMode(page, "list");
     await openSettings(page); await page.locator("#global-column-limit").fill("1"); await page.getByRole("button", { name: "Klart", exact: true }).click();
     const band = page.locator('.swimlane-table tbody[data-status="backlog"]');
     await expect(band.locator(".swimlane-table-status .swimlane-cell-count")).toHaveCount(3);

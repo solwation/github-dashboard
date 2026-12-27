@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openSettings } from "./support/phone-menu";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repo = { id: 190, name: "list-align", full_name: "sample/list-align", description: "Fictional list alignment fixture", private: true, html_url: "https://github.com/sample/list-align", owner: { login: "sample" } };
 
@@ -50,7 +50,7 @@ async function fixture(page: Page, longTitle = false, outcomes: boolean | "inter
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: fixtureRepo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator(".issue-row")).toHaveCount(specs.length);
   return {
     move() {
@@ -331,7 +331,7 @@ test("interrupted work keeps its actual duration without inflating future issue 
   await expect(progress.locator('.issue-time-remaining')).toContainText('≈ 50 min kvar');
   const closed = page.locator('.issue-row.closed').filter({ has: page.getByRole('button', { name: 'Closed twelve', exact: true }) });
   await expect(closed.locator('.implementation-time')).toHaveAttribute('aria-label', /Faktisk arbetstid: 15 h.*Uppskattad tid: ≈ 1 h.*Längre än uppskattat/);
-  await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Kort', exact: true }).click();
+  await setBoardMode(page, "cards");
   const card = page.locator('.issue-card.progress').filter({ hasText: 'Progress one' });
   await expect(card.locator('.issue-points')).toHaveAttribute('title', /Uppskattad tid: ≈ 1 h.*från 3 användbara stängningar/);
   await expect(card.locator('.issue-time-remaining')).toContainText('≈ 50 min kvar');
@@ -502,7 +502,7 @@ for (const scenario of outcomeScenarios) test.describe(`actual time layout ${sce
       await page.locator('.row-popup-close').click();
       await expect(popup).toHaveCount(0);
     }
-    await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Kort', exact: true }).click();
+    await setBoardMode(page, "cards");
     await expect(page.locator('.issue-card.closed .implementation-time')).toHaveCount(4);
     await expect(page.locator('.issue-card.closed').filter({ hasText: 'Closed twelve' }).locator('.implementation-time')).toContainText('↑');
     await expect(page.locator('.issue-card.closed').filter({ hasText: 'Closed none' }).locator('.implementation-time')).toContainText('↓');
@@ -530,7 +530,7 @@ test('shared time column stays empty when repository history is insufficient', a
 test("card issue numbers align with and without a type icon", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await fixture(page);
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Kort", exact: true }).click();
+  await setBoardMode(page, "cards");
   const cards = page.locator(".issue-card:not(.progress)");
   await expect(cards.locator(".issue-number .type-slot").first()).toBeVisible();
   await expect(cards.locator(".issue-number .type-circle").first()).toBeVisible();

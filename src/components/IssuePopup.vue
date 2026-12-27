@@ -8,6 +8,7 @@ import { boosterPopupHost, openHostPopup } from "../lib/boosterai";
  * Shared modal popup dialog for full issue details in both Cards and List views (#488).
  * Locks page scroll, marks sibling body subtrees inert, traps Tab/Shift+Tab focus, and
  * defers Escape and focus management while any nested native <dialog open> is active.
+ * On phones the popup is the page (#552): it scrolls with the document, so it is always in view, and the board is hidden.
  * Inside BoosterAI (#531) a popup with a `route` opens in the host's own window instead and is never drawn here.
  */
 const props = defineProps<{
@@ -31,17 +32,16 @@ const delegated = ref(false);
 
 let pageLocked = false;
 let lockedScrollY = 0;
-let lockedBodyStyle = "";
 let inertElements: Array<{ element: HTMLElement; inert: boolean }> = [];
 
 function lockPage() {
   if (pageLocked || typeof document === "undefined") return;
   pageLocked = true;
   lockedScrollY = window.scrollY;
-  lockedBodyStyle = document.body.getAttribute("style") ?? "";
-  document.body.style.position = "fixed";
-  document.body.style.top = `-${lockedScrollY}px`;
-  document.body.style.width = "100%";
+  // style.css holds the page still behind the popup; on phones it hides the page and the popup takes its place (#552).
+  document.documentElement.style.setProperty("--popup-page-top", `-${lockedScrollY}px`);
+  document.documentElement.classList.add("issue-popup-open");
+  window.scrollTo(0, 0);
   inertElements = Array.from(document.body.children)
     .filter((element): element is HTMLElement => element instanceof HTMLElement && !element.classList.contains("row-popup-backdrop"))
     .map(element => ({ element, inert: element.inert }));
@@ -51,12 +51,11 @@ function lockPage() {
 function unlockPage() {
   if (!pageLocked || typeof document === "undefined") return;
   pageLocked = false;
-  if (lockedBodyStyle) document.body.setAttribute("style", lockedBodyStyle);
-  else document.body.removeAttribute("style");
+  document.documentElement.classList.remove("issue-popup-open");
+  document.documentElement.style.removeProperty("--popup-page-top");
   inertElements.forEach(({ element, inert }) => { element.inert = inert; });
   inertElements = [];
   window.scrollTo(0, lockedScrollY);
-  lockedBodyStyle = "";
 }
 
 function onKeydown(event: KeyboardEvent) {

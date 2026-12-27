@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #392: an open integration-ready issue waits in In progress with a visible, accessible indicator
 // instead of a running timer, in Cards and List, in both languages and themes.
@@ -82,7 +83,7 @@ for (const vp of viewports) for (const variant of variants) {
     if (shots) await card.screenshot({ path: `${shots}/${tag}-card.png` });
     if (shots) await page.screenshot({ path: `${shots}/${tag}-cards.png` });
 
-    await page.getByRole("button", { name: variant.list, exact: true }).first().click();
+    await setBoardMode(page, "list");
     const row = page.locator(".issue-row.progress").filter({ hasText: "Finished handoff" });
     const rowBadge = row.locator(".integration-wait");
     await expect(rowBadge).toBeVisible();

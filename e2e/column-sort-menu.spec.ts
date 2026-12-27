@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const shots = process.env.SORT_SHOTS;
 const devices = [
@@ -16,7 +16,7 @@ for (const device of devices) for (const list of [false, true]) {
     const context = await browser.newContext({ viewport: { width: device.width, height: device.height }, isMobile: device.mobile, hasTouch: device.mobile, locale: "sv-SE" });
     const page = await context.newPage();
     await page.goto("/"); await page.getByRole("button", { name: "Utforska en demo" }).click();
-    if (list) await page.locator(".board-toolbar").getByRole("button", { name: "Lista", exact: true }).click();
+    if (list) await setBoardMode(page, "list");
     const lane = page.locator("#repo-1");
     const backlog = lane.locator(".board-column.backlog");
     const button = backlog.locator(".column-sort-button");

@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { setBoardGrouping, type BoardGrouping } from "./support/board-grouping";
+import { setBoardGrouping, type BoardGrouping, setBoardMode } from "./support/board-grouping";
 
 // #419: a status change at sync moves the card/row from its old column to its new one.
 // Synthetic fixture data only; evidence screenshots go to BOARD_MOVES_EVIDENCE when set.
@@ -66,7 +66,7 @@ async function setup(page: Page, grouping: BoardGrouping, view: "Kort" | "Lista"
   for (const repo of repos) await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt" }).click();
   await setBoardGrouping(page, grouping);
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: view, exact: true }).click();
+  await setBoardMode(page, view);
   await expect(page.locator(byId("alpha", 2))).toHaveCount(1);
   await expect(page.locator(".board-toolbar").first()).toHaveAttribute("data-busy", "false");
   // None of the setup steps (first load, grouping, Cards/List) started a move.
@@ -146,8 +146,8 @@ for (const grouping of ["split", "none"] as const) {
       const before = (await moveAnimations(page)).length;
       await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("Beta");
       await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("");
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: view === "Kort" ? "Lista" : "Kort", exact: true }).click();
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: view, exact: true }).click();
+      await setBoardMode(page, view === "Kort" ? "Lista" : "Kort");
+      await setBoardMode(page, view);
       await page.waitForTimeout(300);
       expect((await moveAnimations(page)).length).toBe(before);
     });

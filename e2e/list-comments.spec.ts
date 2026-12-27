@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 async function fixture(page: Page) {
   const repo = { id: 185, name: "list-comments", full_name: "sample/list-comments", description: "Fictional list comments fixture", private: true, html_url: "https://github.com/sample/list-comments", owner: { login: "sample" } };
@@ -26,7 +26,7 @@ async function fixture(page: Page) {
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator(".issue-row")).toHaveCount(2);
   return { requests, addComments() { counts[0] = 1357; counts[1] = 1; updatedAt = new Date().toISOString(); } };
 }
