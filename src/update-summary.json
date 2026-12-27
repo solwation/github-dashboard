@@ -1,10 +1,11 @@
 {
-  "baseCommit": "782569ebe2651e3c20c4f5e937b28270e3cc8fc6",
+  "baseCommit": "ff87807de8f7ab6a11ac8b1764447514bc91521b",
   "summary": {
-    "sv": "Sidan Orkestrar har samma helskärmsknapp som Översikt. Den lämnar bara valen och orkestrarna, och läget följer med mellan de två sidorna.",
-    "en": "The Orchestras page has the same full-screen button as Overview. It leaves only the choices and the orchestras, and the mode carries over between the two pages."
+    "sv": "I helskärm på telefon ryms kontrollerna nu på en rad i Översikt och Orkestrar. Visningsval och senaste uppdatering finns i en meny.",
+    "en": "In full screen on phones, the controls now fit on one row in Overview and Orchestras. View options and the latest update are in a menu."
   },
   "issues": [
-    548
+    549,
+    550
   ]
 }

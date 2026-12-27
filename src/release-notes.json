@@ -1,5 +1,24 @@
 [
   {
+    "date": "2026-12-27",
+    "summary": {
+      "sv": "Mer plats för dina issues i helskärm på telefon.",
+      "en": "More room for your issues in full screen on phones."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "I helskärm på telefon ryms kontrollerna nu på en rad i Översikt och Orkestrar. Visningsval och senaste uppdatering finns i en meny.",
+          "en": "In full screen on phones, the controls now fit on one row in Overview and Orchestras. View options and the latest update are in a menu."
+        },
+        "issues": [
+          549,
+          550
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-26",
     "summary": {
       "sv": "Se vilka orkestrar som arbetar och med vad, på den nya sidan Orkestrar eller grupperat i Översikt.",

@@ -69,7 +69,7 @@ test("one global list mode for every repository and the combined board keeps fil
       const box = node.getBoundingClientRect(), style = getComputedStyle(node);
       const last = node.lastElementChild!;
       return { gap: box.right - parseFloat(style.paddingRight) - last.getBoundingClientRect().right,
-        last: last.classList.contains("board-fullscreen-toggle") && last.previousElementSibling!.classList.contains("board-mode-toggle") };
+        last: last.classList.contains("board-fullscreen-toggle") && last.previousElementSibling!.lastElementChild!.classList.contains("board-mode-toggle") };
     });
     expect(edges.last).toBe(true);
     expect(Math.abs(edges.gap)).toBeLessThanOrEqual(1);

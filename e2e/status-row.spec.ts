@@ -159,6 +159,29 @@ for (const [language, text] of Object.entries(copy)) {
   });
 }
 
+test("full screen on phones shows syncing on the menu button while the status is in the menu (#549)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await connect(page, copy.sv);
+  await boardSplit(page).uncheck();
+  const toolbar = page.locator(".board-toolbar"), menu = toolbar.getByRole("button", { name: "Visningsval", exact: true });
+  await expect(toolbar).toHaveAttribute("data-busy", "false");
+  await toolbar.getByRole("button", { name: "Helskärm", exact: true }).click();
+  await expect(menu).toBeVisible();
+  await expect(menu.locator(".lane-sync-spinner")).toHaveCount(0);
+  const idle = await menu.boundingBox();
+  await menu.click();
+  api.pause();
+  await toolbar.locator("button.combined-sync").click();
+  await expect(menu.locator(".lane-sync-spinner")).toBeVisible();
+  await expect(toolbar.locator(".combined-sync")).toBeHidden();
+  expect(await menu.boundingBox()).toEqual(idle);
+  await menu.click();
+  await expect(toolbar.locator(".combined-sync")).toContainText("Uppdaterar…");
+  api.release();
+  await expect(menu.locator(".lane-sync-spinner")).toHaveCount(0);
+  await expect(toolbar.locator(".combined-sync")).toContainText(/Senast uppdaterad\s*\d\d:\d\d/);
+});
+
 test("the sync spinner is static with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const api = await connect(page, copy.sv);
