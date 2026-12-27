@@ -9,7 +9,7 @@
       {
         "text": {
           "sv": "På telefon fyller ett öppnat ärende nu hela skärmen, även när det låg långt ner på sidan. När du stänger är du kvar på samma plats.",
-          "en": "On phones, an opened issue now fills the whole screen, even when it was far down the page. Closing it returns you to the same place."
+          "en": "On phones, an opened issue now fills the whole screen, even when it was far down the page. Closing it leaves you in the same place."
         },
         "issues": [
           552

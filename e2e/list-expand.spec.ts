@@ -186,27 +186,21 @@ test("cards and list rows always open full issue details in a centered popup on 
       expect(closeBox!.x + closeBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
       expect(closeBox!.y).toBeGreaterThanOrEqual(cardBox!.y);
       expect(repoBox!.x + repoBox!.width).toBeLessThanOrEqual(closeBox!.x + 1);
-      // On phones the popup replaces the page and scrolls with it (#552); elsewhere it scrolls in itself.
+      // On phones the popup fills the screen and the page behind it is hidden (#552).
       const phone = width <= 650 || height <= 500;
       if (phone) {
-        const shown = (await dialog.boundingBox())!;
-        expect([shown.x, shown.y, shown.width]).toEqual([0, 0, width]);
-        expect(shown.height).toBeGreaterThanOrEqual(height);
+        expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, width, height });
         await expect(page.locator(".topbar")).toBeHidden();
-        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-        expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
-      } else {
-        await dialog.evaluate(element => { element.scrollTop = element.scrollHeight; });
-        expect(await dialog.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
       }
+      await dialog.evaluate(element => { element.scrollTop = element.scrollHeight; });
+      expect(await dialog.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
       await expect(closeBtn).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: test.info().outputPath(`popup-${scheme}-${width}x${height}.png`) });
       if (width === 390 || width === 1440) {
         expect(await page.locator("#app").evaluate(element => (element as HTMLElement).inert)).toBe(true);
-        expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe(phone ? "static" : "fixed");
         const lockedScrollY = await page.evaluate(() => window.scrollY);
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        if (!phone) expect(await page.evaluate(() => window.scrollY)).toBe(lockedScrollY);
+        await page.mouse.move(width / 2, height / 2); await page.mouse.wheel(0, 900);
+        expect(await page.evaluate(() => [getComputedStyle(document.documentElement).overflowY, window.scrollY])).toEqual(["hidden", lockedScrollY]);
         if (width === 390) {
           await page.setViewportSize({ width: 844, height: 390 });
           await expect(dialog).toBeVisible();
@@ -254,7 +248,7 @@ test("cards and list rows always open full issue details in a centered popup on 
   await page.reload();
   await expect(board.locator(".issue-row")).toHaveCount(4);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(await page.evaluate(() => getComputedStyle(document.body).position)).not.toBe("fixed");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe("hidden");
   expect(popups).toHaveLength(1);
   expect(errors).toEqual([]);
 });
