@@ -1,7 +1,7 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { closePhoneMenu, revealPhoneMenu } from "./support/phone-menu";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #493: In progress cards and rows fill from the left with elapsed active work / timeout threshold.
 // History calibrates 30 min per issue, so the threshold with the default 25 % overrun is 37.5 min.
@@ -120,9 +120,8 @@ const contrastLosses = (item: Locator) => item.evaluate(root => {
 test("time progress fills In progress cards and rows towards the timeout", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await open(page);
-  const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
   for (const [selector, view] of [[".issue-card", "Kort"], [".issue-row", "Lista"]] as const) {
-    await mode.getByRole("button", { name: view, exact: true }).click();
+    await setBoardMode(page, view);
     const item = (title: string) => page.locator(selector).filter({ hasText: title }).first();
     await expectFill(item("Just started"), 0);
     await expectFill(item("Halfway through"), 0.5);
@@ -138,15 +137,14 @@ test("time progress fills In progress cards and rows towards the timeout", async
 test("time progress follows the board clock", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await open(page);
-  const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
   await expectFill(page.locator(".issue-card").filter({ hasText: "Halfway through" }), 0.5);
   // 29 of 37.5 minutes. The per-card wake (at most once a minute) is unit-tested; under the paused
   // test clock offscreen-observer timing is unreliable, so the views are re-rendered at the new time.
   await page.clock.fastForward(10 * minute);
-  await mode.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expectFill(page.locator(".issue-row").filter({ hasText: "Halfway through" }), 0.77);
   await expectFill(page.locator(".issue-row").filter({ hasText: "Just started" }), 0.27);
-  await mode.getByRole("button", { name: "Kort", exact: true }).click();
+  await setBoardMode(page, "cards");
   const half = page.locator(".issue-card").filter({ hasText: "Halfway through" });
   await expectFill(half, 0.77);
   // 29 of 30 estimated minutes (95 %): turning amber, not red yet (#495).
@@ -179,14 +177,7 @@ async function matrix(browser: Browser, theme: string, outputPath: (name: string
     await open(page, theme);
     for (const view of ["Kort", "Lista"]) {
       const selector = view === "Kort" ? ".issue-card" : ".issue-row";
-      const button = page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: view, exact: true });
-      if (await button.isVisible()) await button.click();
-      else {
-        // Phones may keep the view toggle in the collapsed menu.
-        await revealPhoneMenu(page);
-        await button.click();
-        await closePhoneMenu(page);
-      }
+      await setBoardMode(page, view);
       const half = page.locator(selector).filter({ hasText: "Halfway through" }).first();
       await half.scrollIntoViewIfNeeded();
       await expectFill(half, 0.5);

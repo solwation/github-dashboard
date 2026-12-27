@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // Sub-issue time is deducted from the parent's remaining estimate in the In progress badges (#279).
 const minute = 60000, day = 86400000, base = Date.parse("2026-10-20T12:00:00Z");
@@ -81,9 +82,8 @@ for (const [viewport, width, height, touch] of [["desktop", 1600, 1000, false], 
     const page = await context.newPage();
     try {
       const requests = await fixture(page, parentInProgress);
-      const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
       const shot = (kind: string) => testInfo.outputPath(`${kind}-${viewport}-${parentInProgress ? "progress" : "backlog"}-parent.png`);
-      await mode.getByRole("button", { name: "Kort", exact: true }).click();
+      await setBoardMode(page, "cards");
       const card = page.locator(".issue-card").filter({ hasText: "Parent with sub-issues" });
       const cardTime = card.locator(".issue-time-remaining");
       await expect(cardTime.locator(".issue-time-remaining-label")).toHaveText(expected);
@@ -96,7 +96,7 @@ for (const [viewport, width, height, touch] of [["desktop", 1600, 1000, false], 
       await card.scrollIntoViewIfNeeded();
       await card.screenshot({ path: shot("card") });
       await page.screenshot({ path: shot("cards-page") });
-      await mode.getByRole("button", { name: "Lista", exact: true }).click();
+      await setBoardMode(page, "list");
       const row = page.locator(".issue-row").filter({ hasText: "Parent with sub-issues" });
       const rowTime = row.locator(parentInProgress ? ".row-outcome .issue-time-remaining-label" : ".row-outcome .issue-time-estimate");
       await expect(rowTime).toHaveText(expected);
@@ -111,7 +111,7 @@ for (const [viewport, width, height, touch] of [["desktop", 1600, 1000, false], 
       await page.screenshot({ path: shot("list-page") });
       await page.clock.fastForward(5 * minute);
       await expect(rowTime).toHaveText(later);
-      await mode.getByRole("button", { name: "Kort", exact: true }).click();
+      await setBoardMode(page, "cards");
       await expect(cardTime.locator(".issue-time-remaining-label")).toHaveText(later);
       expect(requests()).toBe(1);
     } finally {
@@ -128,8 +128,7 @@ for (const [viewport, width, height, touch] of [["desktop", 1600, 1000, false], 
     const page = await context.newPage();
     try {
       await fixture(page, true, { parentPoints: 1, runningPoints: 15, parentStartMinutes: 50 });
-      const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
-      await mode.getByRole("button", { name: "Kort", exact: true }).click();
+      await setBoardMode(page, "cards");
       const card = page.locator(".issue-card").filter({ hasText: "Parent with sub-issues" });
       const points = card.locator(".issue-points");
       await expect(points).toHaveText("16 SP");
@@ -143,7 +142,7 @@ for (const [viewport, width, height, touch] of [["desktop", 1600, 1000, false], 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await card.scrollIntoViewIfNeeded();
       await card.screenshot({ path: testInfo.outputPath(`summed-card-${viewport}.png`) });
-      await mode.getByRole("button", { name: "Lista", exact: true }).click();
+      await setBoardMode(page, "list");
       const row = page.locator(".issue-row").filter({ hasText: "Parent with sub-issues" });
       await expect(row.locator(".issue-points")).toHaveText("16 SP");
       await expect(row).not.toHaveClass(/issue-timeout/);

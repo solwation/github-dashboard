@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openSettings } from "./support/phone-menu";
+import { setBoardMode } from "./support/board-grouping";
 const repo = { id: 66, name: "relations", full_name: "sample/relations", private: true, description: "Fictional relations", html_url: "https://github.com/sample/relations", owner: { login: "sample" } };
 const stamp = "2026-10-15T12:00:00Z";
 function issue(number: number, title: string) {
@@ -96,13 +97,13 @@ test("native sub-issue progress and parent links survive filters, update on sync
   await expect(popup).toHaveCount(0);
   // Phone rows expose only a compact relation marker; full hierarchy remains in details, while desktop keeps descriptive badges.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator(".board-toolbar").getByRole("button", { name: "List", exact: true }).click();
+  await setBoardMode(page, "list");
   const parentRow = page.locator(".issue-row").filter({ hasText: parent.title });
   await expect(parentRow.locator(".row-parent-badge")).toContainText("4/5");
   const nestedRow = page.locator(".issue-row").filter({ hasText: "Nested work" });
   await expect(nestedRow.locator(".row-subtask-badge")).toContainText("Subtask");
   await expect(nestedRow.locator(".row-parent-badge")).toContainText("0/2");
-  await page.locator(".board-toolbar").getByRole("button", { name: "Cards", exact: true }).click();
+  await setBoardMode(page, "cards");
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

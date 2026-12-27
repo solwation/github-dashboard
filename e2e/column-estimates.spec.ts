@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openSettings } from "./support/phone-menu";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 // Column estimates (#140): median of closed issues' in-progress time, counted down by a local clock.
 // Closed fixture issues carry `startedAt` directly, the form estimates.ts reads (#141 will fill it from timelines).
@@ -89,7 +89,7 @@ test('column estimates show the basis, count down, follow a sync and fit every b
   await estimatesFit(page, lane, /≈ 15 min kvar/, /≈ 1 h 15 min/);
 
   // List mode keeps the header estimate.
-  await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Lista', exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(lane.locator('.issue-row').first()).toBeVisible();
   await expect(progress).toHaveText(/≈ 15 min kvar/);
   await estimatesFit(page, lane, /≈ 15 min kvar/, /≈ 1 h 15 min/);

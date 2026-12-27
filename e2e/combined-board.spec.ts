@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readSettings } from "./support/settings";
 import { encodeHandoff } from "../src/lib/handoff";
 import { openSettings } from "./support/phone-menu";
-import { boardSplit, groupingOption } from "./support/board-grouping";
+import { boardSplit, groupingOption, setBoardMode } from "./support/board-grouping";
 
 async function matchingColors(page: Page) {
   const colors = await page.locator(".sidebar-repository-row").evaluateAll(rows => Object.fromEntries(rows.map(row => [row.getAttribute("data-repository"), getComputedStyle(row.querySelector(".project-icon-color")!).backgroundColor])));
@@ -70,7 +70,7 @@ test("split defaults on; combined columns use only the main search, keep colors,
   await sidebarProject.press("Enter");
   await expect(designCards.first()).toHaveClass(/repository-selected/);
 
-  await page.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   const designRows = board.locator('.issue-row[data-repository="demo/design-system"]');
   const otherRows = board.locator('.issue-row:not([data-repository="demo/design-system"])');
   await expect(designRows).not.toHaveCount(0);
@@ -96,7 +96,7 @@ test("split defaults on; combined columns use only the main search, keep colors,
   expect(await reducedRow.evaluate(element => getComputedStyle(element, "::before").animationName)).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  await page.getByRole("button", { name: "Kort", exact: true }).click();
+  await setBoardMode(page, "cards");
   await expect(page.getByRole("textbox", { name: "Filtrera issues i demo/design-system", exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Sök issues", exact: true }).fill("startsidan");
   await expect(board.locator(".issue-card")).toHaveCount(2);

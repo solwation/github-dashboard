@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { encodeHandoff } from "../src/lib/handoff";
 import { readSettings } from "./support/settings";
-import { connectGrouping, groupingFixture, groupingOption, setBoardGrouping } from "./support/board-grouping";
+import { connectGrouping, groupingFixture, groupingOption, setBoardGrouping, setBoardMode } from "./support/board-grouping";
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 const noPageOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -52,7 +52,7 @@ test("Joined, Split and Swimlanes keep counts, filters and the choice across Car
 
   // Switching Cards/List keeps the grouping; List lanes are vertical columns side by side.
   await setBoardGrouping(page, "swimlanes");
-  await page.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(groupingOption(page, "swimlanes")).toHaveAttribute("aria-pressed", "true");
   await expect(board).toHaveClass(/list-mode/);
   const table = board.locator(".swimlane-table");
@@ -87,7 +87,7 @@ test("Joined, Split and Swimlanes keep counts, filters and the choice across Car
   if (process.env.EVIDENCE_470) await page.screenshot({ path: `${process.env.EVIDENCE_470}/swimlane-list-column-pulse.png` });
   await expect(firstColumn.first()).not.toHaveClass(/repository-navigation-highlight/, { timeout: 3000 });
   expect(await noPageOverflow(page)).toBe(true);
-  await page.getByRole("button", { name: "Kort", exact: true }).click();
+  await setBoardMode(page, "cards");
   await expect(groupingOption(page, "swimlanes")).toHaveAttribute("aria-pressed", "true");
 
   // Sidebar activation reveals the lane, and a second activation collapses it like a split board.
@@ -129,7 +129,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         expect((await box(button)).height).toBeGreaterThanOrEqual(44);
       }
       for (const mode of ["Kort", "Lista"]) {
-        await page.getByRole("button", { name: mode, exact: true }).click();
+        await setBoardMode(page, mode);
         if (mode === "Kort") {
           const bands = page.locator(".swimlane-band"); await expect(bands).toHaveCount(4);
           const [first, second] = [await box(bands.nth(0)), await box(bands.nth(1))];

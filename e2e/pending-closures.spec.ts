@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #381: an issue that drops out of a full load while in progress stays in Closed as a pending
 // card until one single-issue request confirms its actual state. Synthetic fixture data only.
@@ -113,9 +114,8 @@ async function matrix(browser: Browser, size: (typeof sizes)[number], reducedMot
   try {
     const fixture = await setup(page);
     await leaveProgress(page, fixture);
-    const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
     for (const view of ["Kort", "Lista"] as const) {
-      await mode.getByRole("button", { name: view, exact: true }).click();
+      await setBoardMode(page, view);
       const pending = page.locator(view === "Kort" ? ".issue-card.pending-closure" : ".issue-row.pending-closure");
       const closed = page.locator(view === "Kort" ? ".board-column.closed .issue-card:not(.pending-closure)" : ".board-column.closed .issue-row:not(.pending-closure)");
       await pending.scrollIntoViewIfNeeded();

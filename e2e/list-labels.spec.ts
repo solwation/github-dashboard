@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 const repo = {
   id: 331,
@@ -94,7 +95,7 @@ async function setupListFixture(page: Page) {
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator(".issue-row")).toHaveCount(3);
 }
 
@@ -215,7 +216,7 @@ test.describe("List labels density and overflow (#331)", () => {
       await page.screenshot({ path: testInfo.outputPath(`list-${s.name}.png`) });
 
       // Verify Cards mode
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Kort", exact: true }).click();
+      await setBoardMode(page, "cards");
       await expect(page.locator(".issue-card")).toHaveCount(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`cards-${s.name}.png`) });

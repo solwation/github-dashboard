@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, openViewOptions, setBoardMode } from "./support/board-grouping";
 
 // Each repository header shows its own sync status (#146); the combined board shows the aggregate.
 // Only the time or a spinner is shown, as a button that refreshes now (#149).
@@ -131,19 +131,22 @@ for (const [language, text] of Object.entries(copy)) {
       // The combined board aggregates all repositories in the filter toolbar.
       await page.setViewportSize({ width: 375, height: 800 });
       await boardSplit(page).uncheck();
-      const head = page.locator(".board-toolbar");
+      const head = page.locator(".board-toolbar"), menu = head.locator(".board-options-trigger");
       const combinedSpinner = head.getByRole("button", { name: text.combined });
-      await expect(head.locator(".lane-sync")).toHaveText(text.updated);
+      // Phones keep the status in the menu, with the spinner on its button (#551).
+      await openViewOptions(page);
+      await expect(head.locator(".combined-sync time")).toHaveText(text.updated);
       const places = () => head.evaluate(element => [...element.children].map(child => { const box = child.getBoundingClientRect(); return [box.x, box.y].map(Math.round); }));
       const idlePlaces = await places();
       api.pause();
       await page.keyboard.press("Control+r");
       await expect(combinedSpinner).toBeVisible();
+      await expect(menu.locator(".lane-sync-spinner")).toBeVisible();
       expect.soft(await places(), "controls stay put while syncing (#547)").toEqual(idlePlaces);
       const spinnerSample = await head.evaluate(element => {
-        const headBox = element.getBoundingClientRect();
+        const headBox = element.querySelector(".board-options")!.getBoundingClientRect();
         const status = element.querySelector<HTMLElement>(".combined-sync")!.getBoundingClientRect();
-        const spinner = element.querySelector<HTMLElement>(".lane-sync-spinner")!.getBoundingClientRect();
+        const spinner = element.querySelector<HTMLElement>(".combined-sync .lane-sync-spinner")!.getBoundingClientRect();
         return {
           statusMarginsEqual: status.top >= headBox.top && status.bottom <= headBox.bottom,
           spinnerMarginsEqual: Math.abs((spinner.top + spinner.bottom) / 2 - (status.top + status.bottom) / 2) <= 1,
@@ -154,7 +157,8 @@ for (const [language, text] of Object.entries(copy)) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       api.release();
       await expect(combinedSpinner).toHaveCount(0);
-      await expect(head.locator(".lane-sync")).toHaveText(text.updated);
+      await expect(menu.locator(".lane-sync-spinner")).toHaveCount(0);
+      await expect(head.locator(".combined-sync time")).toHaveText(text.updated);
     });
   });
 }
@@ -198,14 +202,17 @@ test("the combined board status stays inside the toolbar in both display modes",
   await connect(page, copy.sv);
   await boardSplit(page).uncheck();
   const head = page.locator(".board-toolbar");
-  await expect(head.locator(".lane-sync")).toHaveText(copy.sv.updated);
+  await expect(head.locator(".lane-sync")).toHaveText(copy.sv.updated, { useInnerText: true });
   for (const mode of copy.sv.modes) {
-    await page.getByRole("button", { name: mode, exact: true }).click();
+    await setBoardMode(page, mode);
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 });
+      await openViewOptions(page);
       const sample = await head.evaluate(element => {
         const status = element.querySelector<HTMLElement>(".lane-sync")!;
-        const headBox = element.getBoundingClientRect();
+        // The menu's panel on phones, the toolbar elsewhere (#551).
+        const menu = element.querySelector(".board-options.is-open");
+        const headBox = (menu && getComputedStyle(menu).display !== "contents" ? menu : element).getBoundingClientRect();
         const box = status.getBoundingClientRect();
         const height = headBox.height;
         return {
@@ -284,7 +291,7 @@ test("the header status refreshes its repository on click and keyboard, ignoring
   expect(api.requests()).toEqual({ alpha: before.alpha + 1, beta: before.beta + 1 });
   api.release();
   await expect(combinedSpinner).toHaveCount(0);
-  await expect(combined).toHaveText(copy.sv.updated);
+  await expect(combined).toHaveText(copy.sv.updated, { useInnerText: true });
   expect(api.requests()).toEqual({ alpha: before.alpha + 1, beta: before.beta + 1 });
 });
 

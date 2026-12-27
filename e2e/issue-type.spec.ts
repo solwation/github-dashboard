@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 // #195: bug and enhancement issues get different icon, class and accessible title.
 test("issue cards show a type icon derived from labels", async ({ page }) => {
@@ -45,7 +46,7 @@ test("cards hide the in-progress label in the In progress column", async ({ page
 test("list rows show the type icon and hide the type and in-progress labels on phones", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/"); await page.getByRole("button", { name: "Utforska en demo" }).click();
-  await page.getByRole("button", { name: "Lista", exact: true }).first().click();
+  await setBoardMode(page, "list");
   const rows = page.locator(".issue-row");
   await expect(rows.first()).toBeVisible();
   const bug = rows.filter({ has: page.locator(".type-circle.type-bug") }).first();

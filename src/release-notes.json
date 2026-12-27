@@ -2,18 +2,28 @@
   {
     "date": "2026-12-27",
     "summary": {
-      "sv": "Mer plats för dina issues i helskärm på telefon.",
-      "en": "More room for your issues in full screen on phones."
+      "sv": "Ärenden öppnas som en egen sida på telefon, och kontrollerna får mindre plats.",
+      "en": "Issues open as a page of their own on phones, and the controls take less room."
     },
     "sections": [
       {
         "text": {
-          "sv": "I helskärm på telefon ryms kontrollerna nu på en rad i Översikt och Orkestrar. Visningsval och senaste uppdatering finns i en meny.",
-          "en": "In full screen on phones, the controls now fit on one row in Overview and Orchestras. View options and the latest update are in a menu."
+          "sv": "På telefon fyller ett öppnat ärende nu hela skärmen, även när det låg långt ner på sidan. När du stänger är du kvar på samma plats.",
+          "en": "On phones, an opened issue now fills the whole screen, even when it was far down the page. Closing it returns you to the same place."
+        },
+        "issues": [
+          552
+        ]
+      },
+      {
+        "text": {
+          "sv": "På telefon ryms kontrollerna på en rad i Översikt och Orkestrar, även utanför helskärm. Visningsval och senaste uppdatering finns i en meny.",
+          "en": "On phones, the controls fit on one row in Overview and Orchestras, also outside full screen. View options and the latest update are in a menu."
         },
         "issues": [
           549,
-          550
+          550,
+          551
         ]
       }
     ]

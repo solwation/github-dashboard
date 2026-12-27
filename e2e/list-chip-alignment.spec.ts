@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repos = [
   { id: 911, name: "booster-ai", full_name: "sample/booster-ai", description: "Short name", private: false, html_url: "https://github.com/sample/booster-ai", owner: { login: "sample" } },
@@ -101,8 +101,7 @@ for (const scenario of scenarios) {
         else await splitCheckbox.uncheck();
 
         // Switch to List mode
-        const listBtn = page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true });
-        await listBtn.click();
+        await setBoardMode(page, "list");
         await expect(page.locator(".issue-row")).toHaveCount(5);
 
         // Verify no horizontal overflow

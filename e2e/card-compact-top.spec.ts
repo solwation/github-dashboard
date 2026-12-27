@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { textAccessibility } from "./support/text-accessibility";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const sizes = [
   { width: 1600, height: 1000, mobile: false },
@@ -77,7 +77,7 @@ for (const resizeObserver of [true, false]) test(`list label sizing ${resizeObse
   }, { resizeObserver });
   try {
     await fixture(page);
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+    await setBoardMode(page, "list");
     await expect(page.locator(".issue-row")).toHaveCount(8);
     const samples = () => page.evaluate(() => (window as unknown as { rowSizingProbe: { reads: number; deliveries: number } }).rowSizingProbe);
     if (resizeObserver) await expect.poll(async () => (await samples()).deliveries).toBeGreaterThanOrEqual(8);
@@ -104,11 +104,10 @@ for (const size of sizes) for (const theme of ["light", "dark"]) {
     await page.evaluate(() => document.fonts.ready);
     // Theme surfaces transition for 250ms; measure the settled theme, not the blend.
     await expect(page.locator(".stat").first()).toHaveCSS("background-color", theme === "dark" ? "rgb(23, 33, 36)" : "rgb(255, 255, 255)");
-    const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
     for (const split of [true, false]) {
       if (!split) await boardSplit(page).uncheck();
       for (const view of ["Kort", "Lista"]) {
-        await mode.getByRole("button", { name: view, exact: true }).click();
+        await setBoardMode(page, view);
         if (view === "Lista") {
           await expect(page.locator('.row-comments .new-comments-badge')).toHaveCount(0);
           const geometry = await page.locator('.issue-row').evaluateAll(rows => rows.map(row => {
@@ -168,7 +167,7 @@ for (const size of sizes) for (const theme of ["light", "dark"]) {
         await page.screenshot({ path: info.outputPath(`${split ? "split" : "combined"}-${view === "Kort" ? "cards" : "list"}.png`) });
       }
     }
-    await mode.getByRole("button", { name: "Kort", exact: true }).click();
+    await setBoardMode(page, "cards");
     const labeled = page.locator(".issue-card").filter({ has: page.locator(".issue-title").filter({ hasText: /^A long issue title/ }) });
     const more = labeled.locator(".label-more");
     await more.focus(); await page.keyboard.press("Enter");

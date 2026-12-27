@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openSettings } from "./support/phone-menu";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const base = Date.parse("2026-10-15T10:00:00Z"), minute = 60_000, day = 86_400_000;
 const repository = { id: 246, name: "very-long-project-repository-name", full_name: "sample/very-long-project-repository-name", private: true,
@@ -41,7 +41,7 @@ async function prepare(page: Page, fewClosures = false) {
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("checkbox", { name: repository.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
 }
 
 async function openDetails(page: Page, number: number, keyboard = false) {
@@ -65,8 +65,7 @@ for (const [name, width, height, touch] of viewportMatrix) {
     const page = await context.newPage();
     try {
       await prepare(page);
-      const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
-      await mode.getByRole("button", { name: "Kort", exact: true }).click();
+      await setBoardMode(page, "cards");
       await expect(page.locator(".issue-card")).toHaveCount(7);
       await expect(page.locator(".issue-card .card-open")).toHaveCount(7);
       const firstCard = page.locator(".issue-card").first();
@@ -83,7 +82,7 @@ for (const [name, width, height, touch] of viewportMatrix) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.locator(".swimlane").first().screenshot({ path: testInfo.outputPath(`${name}-cards-combined.png`) });
       await boardSplit(page).check();
-      await mode.getByRole("button", { name: "Lista", exact: true }).click();
+      await setBoardMode(page, "list");
       await expect(page.locator(".issue-row")).toHaveCount(7);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.locator(".swimlane").first().screenshot({ path: testInfo.outputPath(`${name}-list-split.png`) });
@@ -163,7 +162,7 @@ test("time explanation is clear in English as well as Swedish", async ({ page })
   await openSettings(page);
   await page.getByLabel("Språk", { exact: true }).selectOption("en");
   await page.getByRole("button", { name: "Done", exact: true }).click();
-  await page.getByRole("group", { name: "Board view mode", exact: true }).getByRole("button", { name: "List", exact: true }).click();
+  await setBoardMode(page, "list");
   const explanation = await openDetails(page, 5, true);
   await explanation.locator("summary").focus();
   await page.keyboard.press("Enter");

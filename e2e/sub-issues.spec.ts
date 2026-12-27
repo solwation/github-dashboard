@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { setBoardMode } from "./support/board-grouping";
 const repo = { id: 301, name: 'parent', full_name: 'sample/parent', private: false, description: '', html_url: 'https://github.com/sample/parent', owner: { login: 'sample' } };
 const other = { ...repo, id: 302, name: 'child', full_name: 'other/child', html_url: 'https://github.com/other/child', owner: { login: 'other' } };
 function issue(id: number, title: string, repository = repo) { return { id, number: id, title, state: 'open', labels: [] as {name: string; color: string}[], assignees: [], body: 'A useful description.', comments: 0, created_at: '2026-10-20T10:00:00Z', updated_at: '2026-10-21T08:00:00Z', closed_at: null as string | null, html_url: `${repository.html_url}/issues/${id}` }; }
@@ -62,7 +63,7 @@ for (const device of [
   await section.screenshot({ path: info.outputPath('cards-sub-issues.png') });
   await page.keyboard.press("Escape");
   await expect(cardPopup).toHaveCount(0);
-  await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Lista', exact: true }).click();
+  await setBoardMode(page, "list");
   await page.locator('.issue-row .row-title').filter({ hasText: parent.title }).click();
   const listPopup = page.locator('.row-popup');
   await expect(listPopup).toBeVisible();

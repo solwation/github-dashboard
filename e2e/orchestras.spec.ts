@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { setBoardGrouping } from "./support/board-grouping";
+import { openViewOptions, setBoardGrouping, setBoardMode } from "./support/board-grouping";
 
 // #540–#545: the owner label as a field, In progress grouped by orchestra, the Orchestras page with closed counts, and a simulated BoosterAI host.
 const shots = process.env.SHOTS_DIR;
@@ -76,10 +76,16 @@ async function open(browser: Browser, options: Options) {
 }
 const noOverflow = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 const shot = async (page: Page, name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
-const grouping = (page: Page) => page.getByRole("button", { name: "Gruppera Pågående efter orkester" });
+/** Also found while the phone menu that holds it is closed (#551). */
+const grouping = (page: Page) => page.locator(".board-toolbar .orchestra-grouping");
+/** What the page lists; in the menu on phones. */
+async function setScope(page: Page, name: "Aktiva" | "Alla öppna" | "Avslutade") {
+  await openViewOptions(page);
+  await page.locator(".orchestras-scope").getByRole("button", { name, exact: true }).click();
+}
 const headings = (page: Page, column = page.locator("#board-combined-progress")) => column.locator(".orchestra-heading");
 async function setMode(page: Page, mode: "Kort" | "Lista") {
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+  await setBoardMode(page, mode === "Lista" ? "list" : "cards");
 }
 
 const matrix: (Options & { name: string })[] = [
@@ -125,6 +131,7 @@ for (const vp of matrix) {
     }
     await noOverflow(page); await shot(page, `list-${vp.name}`);
 
+    await openViewOptions(page);
     if (vp.phone) { const box = (await grouping(page).boundingBox())!; expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44); }
     await grouping(page).click();
     await expect(grouping(page)).toHaveAttribute("aria-pressed", "true");
@@ -152,13 +159,12 @@ for (const vp of matrix) {
     const panels = page.locator(".orchestra-panel");
     await expect(panels).toHaveCount(3);
     // Cards/List is the same choice as in Overview, where Cards is the default.
-    const mode = page.getByRole("group", { name: "Visningsläge för orkestrar" }).getByRole("button");
+    const mode = page.locator(".orchestras-choices .board-mode-toggle button");
     await expect(mode.nth(0)).toHaveAttribute("aria-pressed", "true");
     await expect(panels.locator(".issue-card")).toHaveCount(4);
     await expect(panels.locator(".issue-card .issue-orchestra, .issue-row")).toHaveCount(0);
-    if (vp.phone) for (const button of await page.locator(".orchestras-choices button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await noOverflow(page); await shot(page, `page-cards-${vp.name}`);
-    await mode.nth(1).click();
+    await setBoardMode(page, "list");
     expect(await panels.evaluateAll(items => items.map(item => [item.getAttribute("aria-label"), item.getAttribute("data-state")])))
       .toEqual(expect.arrayContaining([[longName, "active"], ["vm-codex-20261226", "active"], ["agy-20261121", "stalled"]]));
     await expect(panels.filter({ hasText: longName }).locator(".issue-row")).toHaveCount(2);
@@ -166,7 +172,7 @@ for (const vp of matrix) {
     const projects = page.getByRole("group", { name: "Orkestrar per projekt" }).getByRole("button");
     await expect(projects).toHaveText([/Alla projekt\s*3 orkestrar · 4 issues/, /alpha\s*3 orkestrar · 3 issues/, /beta.*\s*1 orkester · 1 issue$/]);
     await noOverflow(page); await shot(page, `page-${vp.name}`);
-    await page.getByRole("button", { name: "Alla öppna", exact: true }).click();
+    await setScope(page, "Alla öppna");
     await expect(panels).toHaveCount(4);
     await expect(panels.last()).toHaveAttribute("data-state", "idle");
     await projects.nth(2).click();
@@ -179,7 +185,7 @@ for (const vp of matrix) {
     await shot(page, `popup-${vp.name}`);
     await page.keyboard.press("Escape");
     await nav.nth(0).click();
-    await expect(page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".board-toolbar .board-mode-toggle button").nth(1)).toHaveAttribute("aria-pressed", "true");
     expect(requests.filter(path => path.endsWith("/issues"))).toHaveLength(before);
     await context.close();
   });
@@ -204,13 +210,13 @@ for (const vp of [matrix[0]!, matrix[1]!, matrix[2]!, matrix[4]!]) test(`closed 
   await projects.nth(2).click();
   await expect(panel(longName).locator(".orchestra-closed")).toHaveText("1 stängd");
   await projects.nth(0).click();
-  await page.getByRole("button", { name: "Avslutade", exact: true }).click();
+  await setScope(page, "Avslutade");
   await expect(page.locator(".orchestra-panel")).toHaveCount(1);
   await expect(panel("done-20261220").locator(".orchestra-closed")).toHaveText("1 stängd");
   await expect(projects).toHaveText([/Alla projekt\s*1 orkester · 1 stängd/, /alpha\s*1 orkester · 1 stängd/]);
   await noOverflow(page); await shot(page, `finished-${vp.name}`);
   // A closing the board sees itself counts at once, although the label is gone and the events are older.
-  await page.getByRole("button", { name: "Alla öppna", exact: true }).click();
+  await setScope(page, "Alla öppna");
   closed.add("Alpha second orchestra");
   await expect.poll(async () => { await page.clock.runFor(15000); return panel("vm-codex-20261226").locator(".orchestra-closed").innerText(); }, { timeout: 30000 }).toBe("1 stängd");
   await context.close();
@@ -230,6 +236,9 @@ for (const vp of matrix) test(`the Orchestras page has Overview's full screen ($
     return box.x;
   };
   const before = await place(enter);
+  const menuBefore = vp.phone ? (await page.getByRole("button", { name: "Visningsval", exact: true }).boundingBox())!.x : 0;
+  // One row outside full screen as well (#551).
+  if (vp.phone) expect((await view.locator(".orchestras-heading").boundingBox())!.height).toBeLessThanOrEqual(46);
   await noOverflow(page); await shot(page, `max-off-${vp.name}`);
   await enter.click();
   await expect(exit).toBeFocused();
@@ -248,6 +257,7 @@ for (const vp of matrix) test(`the Orchestras page has Overview's full screen ($
     }
     expect((await view.locator(".orchestras-heading").boundingBox())!.height).toBeLessThanOrEqual(46);
     await expect(scope).toBeHidden();
+    expect(Math.abs((await menu.boundingBox())!.x - menuBefore)).toBeLessThanOrEqual(1);
     await menu.tap();
     await expect(scope).toBeVisible();
     await expect(view.locator(".board-mode-toggle")).toBeVisible();

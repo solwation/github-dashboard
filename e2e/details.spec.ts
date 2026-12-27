@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 for (const scenario of [
   { name: "wide", width: 1600, height: 1000, mobile: false },
@@ -42,7 +43,7 @@ for (const scenario of [
     await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
     await page.getByLabel("sample/details-project").check();
     await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: mode, exact: true }).click();
+    await setBoardMode(page, mode);
     const boardCard = page.locator(".issue-card:not(.in-popup)").filter({ has: page.locator(".issue-title").filter({ hasText: "Detailed task" }) });
     const boardRow = page.locator(".issue-row").filter({ has: page.getByRole("button", { name: "Detailed task", exact: true }) });
     const dialog = page.getByRole("dialog", { name: "Detailed task", exact: true });
@@ -50,7 +51,7 @@ for (const scenario of [
       await expect(boardCard.getByRole("button", { name: "7 kommentarer" })).toBeVisible();
       await expect(boardCard.getByRole("heading", { name: "Implementation plan" })).toHaveCount(0);
       await expect(boardCard.locator(".details-panel")).toHaveCount(0);
-      const action = boardCard.getByRole("button", { name: "Beskrivning för #1: Detailed task", exact: true });
+      const action = boardCard.getByRole("button", { name: "Beskrivning för #1: Detailed task", exact: true, includeHidden: true });
       await expect(action).toHaveAttribute("aria-expanded", "false");
       await expect(boardCard.getByRole("button", { name: "Läs mer", exact: true })).toHaveCount(0);
       const compactHeight = (await boardCard.boundingBox())!.height;

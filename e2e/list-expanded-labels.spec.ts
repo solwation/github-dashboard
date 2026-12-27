@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { textAccessibility } from "./support/text-accessibility";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repo = {
   id: 341,
@@ -71,7 +71,7 @@ async function setupFixture(page: Page) {
   await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
   await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
-  await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator(".issue-row")).toHaveCount(2);
 }
 
@@ -123,7 +123,7 @@ test.describe("List and Card popup labels (#341, #488)", () => {
     await expect(desktopPopup).toHaveCount(0);
 
     // 2. Cards view desktop popup also displays all unwrapped labels without duplicate label bar
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Kort", exact: true }).click();
+    await setBoardMode(page, "cards");
     const card = page.locator(".issue-card:not(.in-popup)").filter({ hasText: "#101" });
     await expect(card.locator(".label-more")).toBeVisible();
     await card.locator(".card-open").press("Enter");
@@ -136,7 +136,7 @@ test.describe("List and Card popup labels (#341, #488)", () => {
     await expect(cardPopup).toHaveCount(0);
 
     // 3. Mobile popup test (390x844) in List view
-    await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+    await setBoardMode(page, "list");
     await page.setViewportSize({ width: 390, height: 844 });
     await toggle.click();
 

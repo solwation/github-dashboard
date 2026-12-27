@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { groupingFixture, setBoardGrouping } from "./support/board-grouping";
+import { groupingFixture, setBoardGrouping, setBoardMode } from "./support/board-grouping";
 
 for (const mode of ["embedded", "timeout", "unsupported"] as const) {
   test(`BoosterAI sign-in: ${mode}`, async ({ page }) => {
@@ -86,9 +86,8 @@ for (const mode of ["host window", "older host", "browser"] as const) {
     await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
     await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
     const messages = () => page.evaluate(() => (window as any).hostMessages?.filter((item: unknown) => typeof item === "object") ?? []);
-    const viewMode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
     for (const mode of ["Kort", "Lista"] as const) {
-      await viewMode.getByRole("button", { name: mode, exact: true }).click();
+      await setBoardMode(page, mode);
       if (mode === "Kort") await page.locator(".issue-card .issue-title").first().click();
       else await page.getByRole("button", { name: "alpha task 1", exact: true }).first().click();
       const dialog = page.getByRole("dialog", { name: /alpha task 1/ });
@@ -171,10 +170,9 @@ for (const mode of ["host window", "older host", "browser"] as const) {
     await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
     await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
     const messages = () => page.evaluate(() => (window as any).hostMessages?.filter((item: unknown) => typeof item === "object") ?? []);
-    const viewMode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
     const dialog = page.getByRole("dialog", { name: "Kommentarer för #1" });
     for (const [index, view] of (["Kort", "Lista"] as const).entries()) {
-      await viewMode.getByRole("button", { name: view, exact: true }).click();
+      await setBoardMode(page, view);
       await page.getByRole("button", { name: "2 kommentarer", exact: true }).first().click();
       if (windows) {
         await expect.poll(async () => (await messages()).length).toBe(index + 1);
@@ -246,7 +244,6 @@ for (const mode of ["host", "browser"] as const) {
     for (const repo of repos) await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
     await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
     await expect(page.locator('html[data-host="boosterai"]')).toHaveCount(hosted ? 1 : 0);
-    const viewMode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
     const overflow = () => page.evaluate(() => {
       const viewport = document.querySelector<HTMLElement>(".swimlane-table-viewport");
       return { document: document.documentElement.scrollWidth - innerWidth, board: viewport ? viewport.scrollWidth - viewport.clientWidth : 0, scrollX };
@@ -256,18 +253,18 @@ for (const mode of ["host", "browser"] as const) {
       // Joined and Split boards fit the width in both modes, so they never scroll the document.
       for (const group of ["none", "split"] as const) for (const view of ["Kort", "Lista"] as const) {
         await setBoardGrouping(page, group);
-        await viewMode.getByRole("button", { name: view, exact: true }).click();
+        await setBoardMode(page, view);
         expect((await overflow()).document).toBeLessThanOrEqual(0);
       }
       await setBoardGrouping(page, "swimlanes");
       for (const theme of evidence ? ["light", "dark"] as const : ["light"] as const) {
         await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.colorScheme = theme; }, theme);
         // Cards swimlanes are bands that fit the width in both modes.
-        await viewMode.getByRole("button", { name: "Kort", exact: true }).click();
+        await setBoardMode(page, "cards");
         await page.evaluate(() => scrollTo(0, 0));
         expect((await overflow()).document).toBeLessThanOrEqual(0);
         if (evidence) await page.screenshot({ path: `${evidence}/${mode}-cards-${size.width}x${size.height}-${theme}.png` });
-        await viewMode.getByRole("button", { name: "Lista", exact: true }).click();
+        await setBoardMode(page, "list");
         const table = page.locator(".swimlane-table"), viewport = page.locator(".swimlane-table-viewport");
         await expect(table.locator("thead th")).toHaveCount(5);
         const measured = await overflow();
@@ -361,7 +358,7 @@ for (const mode of ["host", "browser"] as const) {
     await page.getByRole("button", { name: "Stäng helskärm", exact: true }).click();
     await page.evaluate(() => scrollTo(document.documentElement.scrollWidth, 0));
     if (evidence) await page.screenshot({ path: `${evidence}/${mode}-list-390-scrolled.png` });
-    await viewMode.getByRole("button", { name: "Kort", exact: true }).click();
+    await setBoardMode(page, "cards");
     await expect.poll(async () => (await overflow()).document).toBeLessThanOrEqual(0);
   });
 }

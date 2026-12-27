@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openSettings } from "./support/phone-menu";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repo = { id: 210, name: "points-fixture", full_name: "sample/points-fixture", private: true, description: "", html_url: "https://github.com/sample/points-fixture", owner: { login: "sample" } };
 const specs = [
@@ -88,14 +88,13 @@ async function fits(page: Page, badges: Locator) {
 test("cards and rows show explicit and heuristic sizes without timing history in split and combined boards", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await fixture(page);
-  const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
   for (const split of [true, false]) {
     if (!split) await boardSplit(page).uncheck();
-    await mode.getByRole("button", { name: "Kort", exact: true }).click();
+    await setBoardMode(page, "cards");
     await assertSizes(page.locator(".issue-card"));
     await fits(page, page.locator(".issue-card .issue-points"));
     await expect(page.locator(".column-estimate")).toHaveCount(0);
-    await mode.getByRole("button", { name: "Lista", exact: true }).click();
+    await setBoardMode(page, "list");
     await assertSizes(page.locator(".issue-row"));
     const row = page.locator(".issue-row").filter({ hasText: specs[0]!.title });
     await row.locator(".row-title").click();
@@ -131,13 +130,12 @@ for (const scenario of [
       await assertLabelObserversSettled(page);
     }
   }
-  const mode = page.getByRole("group", { name: "Visningsläge för boarden", exact: true });
   for (const theme of ["light", "dark"]) {
     await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
     for (const split of [true, false]) {
       await boardSplit(page).setChecked(split);
       for (const view of ["Kort", "Lista"]) {
-        await mode.getByRole("button", { name: view, exact: true }).click();
+        await setBoardMode(page, view);
         const items = page.locator(view === "Kort" ? ".issue-card" : ".issue-row");
         await assertSizes(items);
         await fits(page, items.locator(".issue-points"));
@@ -157,7 +155,7 @@ for (const scenario of [
   }
   // Mode and repository collapse remove observed nodes, including pending frame updates.
   if (scenario.mobile) await page.keyboard.press("Escape");
-  for (const view of ["Kort", "Lista", "Kort"]) await mode.getByRole("button", { name: view, exact: true }).click();
+  for (const view of ["Kort", "Lista", "Kort"]) await setBoardMode(page, view);
   await boardSplit(page).check();
   await page.locator(".repo-lane .collapse-project").click();
   await assertLabelObserversSettled(page);

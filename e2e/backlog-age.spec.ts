@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setBoardMode } from "./support/board-grouping";
 
 const repo = { id: 290, name: "age-fixture", full_name: "sample/age-fixture", description: "Fictional age fixture", private: true, html_url: "https://github.com/sample/age-fixture", owner: { login: "sample" } };
 const old = new Date(Date.now() - 3 * 86400000).toISOString();
@@ -37,8 +38,7 @@ for (const language of [
         await page.getByRole("button", { name: language.account, exact: true }).click();
         await page.getByRole("dialog").getByRole("checkbox", { name: repo.full_name }).check();
         await page.getByRole("button", { name: language.overview, exact: true }).click();
-        await page.getByRole("group", { name: language.group, exact: true })
-          .getByRole("button", { name: language.list, exact: true }).click();
+        await setBoardMode(page, "list");
         const age = page.locator(".issue-row .backlog-age").first();
         await age.scrollIntoViewIfNeeded();
         await expect(age).toBeVisible();

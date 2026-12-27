@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const now = Date.parse("2026-10-28T12:00:00Z"), minute = 60000;
 const iso = (at: number) => new Date(at).toISOString();
@@ -50,7 +50,7 @@ for (const scenario of [
       for (const split of [true, false]) {
         if (!split) await boardSplit(page).uncheck();
         for (const mode of ["Kort", "Lista"]) {
-          await page.getByRole("group", {name:"Visningsläge för boarden",exact:true}).getByRole("button",{name:mode,exact:true}).click();
+          await setBoardMode(page, mode);
           const selector = mode === "Kort" ? ".issue-card" : ".issue-row";
           const suspect = page.locator(selector).filter({hasText:"Suspect work"});
           const active = page.locator(selector).filter({hasText:"Active work"});

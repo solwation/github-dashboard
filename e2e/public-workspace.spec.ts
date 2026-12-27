@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readSettings } from './support/settings';
+import { setBoardMode } from "./support/board-grouping";
 
 test('public workspaces add validated repositories, save encrypted choices, restore and stay separate from sign-in', async ({ page }) => {
   const repo = { id: 501, name: 'public-board', full_name: 'sample/public-board', private: false, html_url: 'https://github.com/sample/public-board', description: 'Public fixture', owner: { login: 'sample' } };
@@ -26,7 +27,7 @@ test('public workspaces add validated repositories, save encrypted choices, rest
   await expect(page.getByRole('checkbox', { name: repo.full_name })).toBeChecked();
   await page.getByRole('button', { name: 'Visa översikt', exact: true }).click();
   await expect(page.locator('.issue-card')).toContainText(issue.title);
-  await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Lista', exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator('.issue-row')).toContainText(issue.title);
   const calls = requests.length;
   await page.waitForTimeout(16000);

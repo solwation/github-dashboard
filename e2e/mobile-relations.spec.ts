@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const repositories = [
   { id: 81, name: "relations", full_name: "sample/relations", private: true, description: "Fictional relations", html_url: "https://github.com/sample/relations", owner: { login: "sample" } },
@@ -64,7 +64,7 @@ for (const device of viewports) test(`mobile relation indicators stay compact an
     for (const combined of [false, true]) {
       if (combined) await boardSplit(page).uncheck();
       else if (await boardSplit(page).count()) await boardSplit(page).check();
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Lista", exact: true }).click();
+      await setBoardMode(page, "list");
       const rows = page.locator(".issue-row");
       await expect(rows).toHaveCount(5);
       for (let index = 0; index < await rows.count(); index++) {
@@ -93,7 +93,7 @@ for (const device of viewports) test(`mobile relation indicators stay compact an
         }
       }
       if (device.width <= 390) await page.screenshot({ path: info.outputPath(`${device.width}-${combined ? "combined" : "split"}-list.png`), fullPage: true });
-      await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: "Kort", exact: true }).click();
+      await setBoardMode(page, "cards");
       const childCard = page.locator(".issue-card").filter({ has: page.locator(".issue-title").filter({ hasText: "Long child title and a long repository label" }) });
       await childCard.scrollIntoViewIfNeeded();
       await expect(childCard.locator(".subtask-badge")).toHaveCount(1);

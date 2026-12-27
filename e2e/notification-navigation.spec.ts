@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { repositoryNotification } from "./support/repository-properties";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 // Clicking a status notice (#278) focuses the board and highlights the notified issue, even when it
 // sits in a collapsed repository, beyond "Visa fler" or behind a search. Fictional fixtures only.
@@ -80,7 +80,7 @@ async function fixture(browser: Browser, baseURL: string | undefined, device: { 
 }
 
 async function setMode(page: Page, mode: "Cards" | "List") {
-  await page.locator(".board-mode-toggle").locator(`[title="${mode === "List" ? "Lista" : "Kort"}"]`).click();
+  await setBoardMode(page, mode);
 }
 
 async function expectHighlighted(page: Page, selector: string, reducedMotion = false) {

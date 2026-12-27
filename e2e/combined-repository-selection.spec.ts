@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import QRCode from "qrcode";
 import { createHandoffUrl } from "../src/lib/handoff";
 import { textAccessibility } from "./support/text-accessibility";
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 const token = "fictional-project-selection-token";
 const repos = ["alpha", "beta"].map((name, index) => ({ id: index + 1, name, full_name: `sample/${name}`, private: false, description: "Fictional selection fixture", html_url: `https://github.com/sample/${name}`, owner: { login: "sample" } }));
@@ -76,7 +76,7 @@ test("selection survives pulse, refresh, filters, view switches and palette sync
   api.refresh(); await page.keyboard.press("Control+r");
   await expect(entries(page, "Kort", "alpha").filter({ hasText: "alpha task 1" })).toHaveClass(/just-closed/);
   await frameColors(page, "Kort", "alpha");
-  await page.getByRole("button", { name: "Lista", exact: true }).click();
+  await setBoardMode(page, "list");
   await page.keyboard.press("Tab");
   await entries(page, "Lista", "alpha").first().locator(".row-title").focus();
   await expect(entries(page, "Lista", "alpha").first().locator(".row-title")).toHaveCSS("outline-style", "solid");
@@ -148,7 +148,7 @@ for (const size of sizes) for (const theme of ["light", "dark"] as const) {
     for (const splitMode of [false, true]) {
       if (splitMode) await split.check();
       for (const view of ["Kort", "Lista"]) {
-        await page.getByRole("group", { name: "Visningsläge för boarden", exact: true }).getByRole("button", { name: view, exact: true }).click();
+        await setBoardMode(page, view);
         await expect(entries(page, view)).toHaveCount(16);
         if (splitMode) await expect(page.locator(".repository-selected")).toHaveCount(0);
         else {

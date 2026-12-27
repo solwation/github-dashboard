@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { setBoardMode } from "./support/board-grouping";
 
 test('public repositories work without credentials against live GitHub data', async ({ page }, info) => {
   test.skip(process.env.PUBLIC_GITHUB_LIVE !== '1', 'Run explicitly to use the shared anonymous GitHub quota.');
@@ -37,7 +38,7 @@ test('public repositories work without credentials against live GitHub data', as
   expect(failures).toEqual([]);
   expect(requests.every(request => !request.authorized && !/^\/(user|graphql)(\/|$)/.test(request.path))).toBe(true);
   await page.screenshot({ path: info.outputPath('public-repositories-desktop.png'), fullPage: true });
-  await page.getByRole('group', { name: 'Visningsläge för boarden', exact: true }).getByRole('button', { name: 'Lista', exact: true }).click();
+  await setBoardMode(page, "list");
   await expect(page.locator('.issue-row').first()).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

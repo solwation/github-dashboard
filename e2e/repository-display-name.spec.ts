@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSettings, closePhoneMenu } from './support/phone-menu';
 import { readSettings } from './support/settings';
-import { boardSplit } from "./support/board-grouping";
+import { boardSplit, setBoardMode } from "./support/board-grouping";
 
 async function fixture(page: Page) {
   let login = 'display-label-fixture';
@@ -35,7 +35,7 @@ async function fixture(page: Page) {
 for (const mode of ['Kort', 'Lista'] as const) {
   test(`combined ${mode} labels use all selected owners and keep canonical identity`, async ({ page }) => {
     const { repos, calls } = await fixture(page);
-    await page.getByRole('button', { name: mode, exact: true }).click();
+    await setBoardMode(page, mode);
     const split = boardSplit(page);
     await split.uncheck();
     const board = page.locator('.combined-board');
@@ -92,7 +92,7 @@ for (const scenario of ownerScenarios) for (const mode of ['Kort', 'Lista'] as c
     const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: scenario, isMobile: scenario.mobile, hasTouch: scenario.mobile, locale: 'sv-SE' });
     const page = await context.newPage();
     await fixture(page);
-    await page.getByRole('button', { name: mode, exact: true }).click();
+    await setBoardMode(page, mode);
     const split = boardSplit(page);
     const sidebar = page.locator('.repository-label[title="shared/first"]');
     await expect(sidebar).toHaveText('shared/first'); // mixed owners, legacy default
