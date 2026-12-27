@@ -1,11 +1,10 @@
 {
-  "baseCommit": "eca0c4b0d0bdee9016a25cac2e1f64ddcb451793",
+  "baseCommit": "970ae56034715c6673ba48593ab6d6be75f71595",
   "summary": {
-    "sv": "På telefon fyller ett öppnat ärende hela skärmen, även långt ner på sidan. Visningsval finns i en meny på en rad, även utanför helskärm.",
-    "en": "On phones, an opened issue fills the whole screen, even far down the page. View options are in a one-row menu, also outside full screen."
+    "sv": "Ny rättning för iPhone: sidan bakom ett öppnat ärende ligger kvar där den var, så att ärendet visas över hela skärmen.",
+    "en": "New fix for iPhone: the page behind an opened issue stays where it was, so that the issue shows over the whole screen."
   },
   "issues": [
-    551,
     552
   ]
 }

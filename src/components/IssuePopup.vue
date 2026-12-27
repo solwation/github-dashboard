@@ -8,7 +8,7 @@ import { boosterPopupHost, openHostPopup } from "../lib/boosterai";
  * Shared modal popup dialog for full issue details in both Cards and List views (#488).
  * Locks page scroll, marks sibling body subtrees inert, traps Tab/Shift+Tab focus, and
  * defers Escape and focus management while any nested native <dialog open> is active.
- * On phones the popup is the page (#552): it scrolls with the document, so it is always in view, and the board is hidden.
+ * On phones the popup fills the whole screen (#552) and the page behind it is hidden, in place.
  * Inside BoosterAI (#531) a popup with a `route` opens in the host's own window instead and is never drawn here.
  */
 const props = defineProps<{
@@ -38,10 +38,9 @@ function lockPage() {
   if (pageLocked || typeof document === "undefined") return;
   pageLocked = true;
   lockedScrollY = window.scrollY;
-  // style.css holds the page still behind the popup; on phones it hides the page and the popup takes its place (#552).
-  document.documentElement.style.setProperty("--popup-page-top", `-${lockedScrollY}px`);
+  // The page keeps its height and scroll position (style.css only stops it from scrolling). Collapsing it or resetting
+  // the scroll here leaves iOS showing the old position, with the popup above what is in view (#552).
   document.documentElement.classList.add("issue-popup-open");
-  window.scrollTo(0, 0);
   inertElements = Array.from(document.body.children)
     .filter((element): element is HTMLElement => element instanceof HTMLElement && !element.classList.contains("row-popup-backdrop"))
     .map(element => ({ element, inert: element.inert }));
@@ -52,10 +51,9 @@ function unlockPage() {
   if (!pageLocked || typeof document === "undefined") return;
   pageLocked = false;
   document.documentElement.classList.remove("issue-popup-open");
-  document.documentElement.style.removeProperty("--popup-page-top");
   inertElements.forEach(({ element, inert }) => { element.inert = inert; });
   inertElements = [];
-  window.scrollTo(0, lockedScrollY);
+  if (window.scrollY !== lockedScrollY) window.scrollTo(window.scrollX, lockedScrollY);
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -99,7 +97,7 @@ watch(
       void nextTick(() => {
         if (!props.open) return;
         lockPage();
-        closeButton.value?.focus();
+        closeButton.value?.focus({ preventScroll: true });
       });
     } else {
       delegated.value = false;

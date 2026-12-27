@@ -2075,8 +2075,8 @@ button.lane-sync.syncing { cursor: progress; }
 
 /* The browser's tap highlight fades slowly and would lie over the popup the tap opens (#552). */
 .issue-card, .issue-row { -webkit-tap-highlight-color: transparent; }
-/* The page stays where it was behind an open popup. */
-html.issue-popup-open body { position: fixed; top: var(--popup-page-top); width: 100%; }
+/* The page stays where it was behind an open popup: same height, same scroll position (#552). */
+html.issue-popup-open { overflow: hidden; }
 .row-popup-backdrop { padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left)); }
 .row-popup { position: relative; width: 100%; max-width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; scrollbar-gutter: stable; }
 .row-popup > .issue-card { margin: 0; padding: var(--space-4); box-shadow: 0 20px 60px #10263138; }
@@ -2084,15 +2084,11 @@ html.issue-popup-open body { position: fixed; top: var(--popup-page-top); width:
 .row-popup .movement-marker { max-width: calc(100% - 44px); }
 .row-popup .card-top { padding-right: 44px; flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 650px), (pointer: coarse) and (max-width: 950px) and (max-height: 500px) {
-  /* The popup replaces the page (#552): the board keeps its layout but is hidden, and the popup scrolls with the
-     document instead of being a layer over it, so it is in view wherever the issue was. body pads the side and bottom insets. */
-  html.issue-popup-open body { position: static; width: auto; background: var(--card); }
-  html.issue-popup-open #app { position: fixed; top: var(--popup-page-top); right: env(safe-area-inset-right, 0px); left: env(safe-area-inset-left, 0px); visibility: hidden; }
-  html.issue-popup-open:has(dialog[open]) { overflow: hidden; }
-  .row-popup-backdrop { position: static; align-items: stretch; min-height: calc(100dvh - env(safe-area-inset-bottom, 0px)); padding: env(safe-area-inset-top, 0px) 0 0; background: var(--card); backdrop-filter: none; }
-  .row-popup { max-width: none; max-height: none; overflow: visible; scrollbar-gutter: auto; }
-  .row-popup > .issue-card { flex: 1; padding: var(--space-3); border: 0; border-radius: 0; box-shadow: none; }
-  .row-popup > .row-popup-close { top: calc(env(safe-area-inset-top, 0px) + var(--space-1)); }
+  /* The popup fills the screen and the page behind it is hidden (#552). It scrolls in itself, clear of the safe areas. */
+  html.issue-popup-open #app { visibility: hidden; }
+  .row-popup-backdrop { align-items: stretch; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: var(--card); backdrop-filter: none; }
+  .row-popup { max-width: none; max-height: none; scrollbar-gutter: auto; }
+  .row-popup > .issue-card { flex: 1 0 auto; padding: var(--space-3); border: 0; border-radius: 0; box-shadow: none; }
 }
 .row-popup-close {
   position: sticky;

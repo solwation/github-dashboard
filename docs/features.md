@@ -211,7 +211,8 @@ on the board. It draws no close button of its own, since the window's title bar 
 (#539); Escape posts the string `issueflow:close:1`, and parent
 or sub-issue links open another popup window. Confirmation and settings dialogs stay in the
 page. Without a host, popups open in the page: as a centered dialog on desktops and tablets, and on
-phones in place of the page, which is hidden and keeps its scroll position until the popup closes (#552); the popup route opened directly
+phones over the whole screen. The page behind keeps its height and scroll position, since iOS can go on
+showing the old position when a page collapses under it (#552); the popup route opened directly
 in a browser uses the saved session, keeps its close button, and closing it returns to the
 board.
 
