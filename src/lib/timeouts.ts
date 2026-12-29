@@ -73,13 +73,16 @@ export function nextTimeout(lanes: Lane[], rules: Record<string, Rules>, setting
  * Flags follow the current estimate and tolerance. Notify once per verified work period;
  * the first scan and changes to settings/calibration establish a silent baseline. Cached
  * restores can additionally suppress notifications without hiding current warnings.
+ * Repositories in `unchecked` hold outdated data (#553): they raise no flags, and a crossing seen
+ * there is notified only if it still stands once the repository has been checked.
  */
 export class TimeoutTracker {
   private notified = new Set<string>();
+  private held = new Set<string>();
   private settingsKey: string | null = null;
   private calibrationKey: string | null = null;
-  clear() { this.notified.clear(); this.settingsKey = null; this.calibrationKey = null; }
-  scan(lanes: Lane[], rules: Record<string, Rules>, settings: TimeoutSettings, now: number, options: { notify?: boolean; bases?: TimeoutBases; sizes?: TimeoutSizes } = {}) {
+  clear() { this.notified.clear(); this.held.clear(); this.settingsKey = null; this.calibrationKey = null; }
+  scan(lanes: Lane[], rules: Record<string, Rules>, settings: TimeoutSettings, now: number, options: { notify?: boolean; bases?: TimeoutBases; sizes?: TimeoutSizes; unchecked?: ReadonlySet<string> } = {}) {
     const active: TimeoutEntry[] = [];
     const newlyTimedOut: TimeoutEntry[] = [];
     const currentPeriods = new Set<string>();
@@ -87,7 +90,8 @@ export class TimeoutTracker {
     const signature = JSON.stringify(settings);
     const bases = options.bases ?? (settings.timeoutEnabled ? timeoutBases(lanes, rules, now) : new Map());
     const calibration = JSON.stringify([...bases].sort(([left], [right]) => left.localeCompare(right)));
-    const notify = options.notify !== false && this.settingsKey === signature && this.calibrationKey === calibration;
+    const mayNotify = options.notify !== false && this.settingsKey === signature;
+    const notify = mayNotify && this.calibrationKey === calibration;
     this.settingsKey = signature;
     this.calibrationKey = calibration;
     for (const lane of lanes) for (const issue of lane.issues) {
@@ -102,14 +106,20 @@ export class TimeoutTracker {
       if (!settings.timeoutEnabled) continue;
       const thresholdMs = thresholdFor(issue, bases.get(lane.repo.full_name), settings, now, laneRules, (options.sizes ?? ownSize)(lane.repo.full_name, issue, now));
       if (thresholdMs === null || !Number.isFinite(elapsedMs) || elapsedMs <= thresholdMs) continue;
+      if (options.unchecked?.has(lane.repo.full_name)) {
+        if (!this.notified.has(period)) (mayNotify ? this.held : this.notified).add(period);
+        continue;
+      }
       const estimatedMs = thresholdMs / (1 + settings.timeoutOverrunPercent / 100);
       const entry = { key: period, repo: lane.repo.full_name, issue, elapsedMs, estimatedMs, thresholdMs };
       active.push(entry);
       if (!this.notified.has(period)) {
         this.notified.add(period);
-        if (notify) newlyTimedOut.push(entry);
+        // The answer that released a held period may also have changed the calibration.
+        if (notify || (mayNotify && this.held.has(period))) newlyTimedOut.push(entry);
       }
     }
+    for (const period of this.held) if (this.notified.has(period) || !currentPeriods.has(period)) this.held.delete(period);
     // An unavailable lane or uncertain timeline cannot prove a work period ended.
     const ended = (period: string, item: WorkPeriod) => {
       const lane = loaded.get(item.repo);

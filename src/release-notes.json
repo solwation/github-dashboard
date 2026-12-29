@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-29",
+    "summary": {
+      "sv": "Pågående ärenden kontrolleras innan de kan bli röda.",
+      "en": "Issues in progress are checked before they can turn red."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "När du kommer tillbaka efter en stund visas pågående ärenden som Kontrolleras tills GitHub har svarat. Först då flyttas de, eller blir röda om de verkligen har tagit för lång tid.",
+          "en": "When you come back after a while, issues in progress show as Checking until GitHub has answered. Only then do they move, or turn red if they really have taken too long."
+        },
+        "issues": [
+          553
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-27",
     "summary": {
       "sv": "Ärenden öppnas som en egen sida på telefon, och kontrollerna får mindre plats.",

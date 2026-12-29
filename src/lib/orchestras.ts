@@ -68,19 +68,20 @@ export interface Orchestra {
   updatedAt: number;
 }
 export const isWorking = (state: OrchestraState) => state === "active" || state === "stalled";
-export function orchestraIssueState(issue: Issue, rules: Rules, now: number): OrchestraState {
-  if (isActiveWork(issue, rules)) return inactiveWork(issue, rules, now) ? "stalled" : "active";
+export function orchestraIssueState(issue: Issue, rules: Rules, now: number, unchecked = false): OrchestraState {
+  // Outdated data cannot show that the work has stalled (#553).
+  if (isActiveWork(issue, rules)) return !unchecked && inactiveWork(issue, rules, now) ? "stalled" : "active";
   return awaitsIntegration(issue, rules) ? "waiting" : "idle";
 }
 /** Every orchestra that owns an open issue, most active first. An issue with several owners is listed under each. */
-export function listOrchestras(lanes: readonly Lane[], rules: Record<string, Rules>, now: number): Orchestra[] {
+export function listOrchestras(lanes: readonly Lane[], rules: Record<string, Rules>, now: number, unchecked?: ReadonlySet<string>): Orchestra[] {
   const found = new Map<string, Orchestra>();
   for (const lane of lanes) {
     if (lane.loading) continue;
     const laneRules = rules[lane.repo.full_name] ?? {};
     for (const issue of lane.issues) {
       if (issue.pull_request || issue.state === "closed" || isCoordination(issue)) continue;
-      const state = orchestraIssueState(issue, laneRules, now), updated = Date.parse(issue.updated_at);
+      const state = orchestraIssueState(issue, laneRules, now, unchecked?.has(lane.repo.full_name)), updated = Date.parse(issue.updated_at);
       for (const name of issueOrchestras(issue)) {
         const key = orchestraKey(name);
         const orchestra = found.get(key) ?? { key, name, state, entries: [], updatedAt: NaN };

@@ -42,6 +42,8 @@ describe("the Orchestras page (#542)", () => {
     expect(result.map(item => [item.name, item.state, item.entries.length])).toEqual([["working", "active", 3], ["quiet", "stalled", 1], ["handed-off", "waiting", 1], ["planned", "idle", 1]]);
     expect(result[0]!.entries.map(entry => [entry.lane.repo.name, entry.state])).toEqual([["one", "active"], ["two", "active"], ["one", "idle"]]);
     expect(result[0]!.updatedAt).toBe(now - 60_000);
+    // Outdated data awaiting a check cannot show that work has stalled (#553).
+    expect(listOrchestras(lanes, {}, now, new Set(["sample/two"])).map(item => item.state)).not.toContain("stalled");
   });
   it("round-trips an orchestra in the address", () => {
     for (const name of ["vm-opus-5.5-20261104", "namn med å/snedstreck"]) {

@@ -144,4 +144,26 @@ it('times a parent against its group size when one is supplied (#472)', () => {
   expect(tracker.scan([lane([parent])], {}, settings, now, { sizes }).active).toEqual([]);
   expect(nextTimeout([lane([parent])], {}, settings, now, undefined, sizes)).toBe(Date.parse(start) + 60 * 60000 + 1);
 });
-
+it('waits for a check before flagging outdated work, and notifies once if it still stands (#553)', () => {
+  const unchecked = new Set(['sample/repo']);
+  const tracker = makeTracker();
+  expect(tracker.scan([lane()], {}, settings, now, { unchecked })).toEqual({ active: [], newlyTimedOut: [] });
+  // The answer also closed another issue, which changes the calibration.
+  const answered = { ...lane(), issues: [...lane().issues, { ...history()[0]!, id: 104, closed_at: new Date(Date.parse(start) - 61 * 60000).toISOString() }] };
+  const result = tracker.scan([answered], {}, settings, now);
+  expect(result.active.map(entry => entry.issue.id)).toEqual([1]);
+  expect(result.newlyTimedOut.map(entry => entry.issue.id)).toEqual([1]);
+  expect(tracker.scan([answered], {}, settings, now).newlyTimedOut).toEqual([]);
+  // Finished meanwhile: neither a flag nor a notification.
+  const finished = makeTracker();
+  finished.scan([lane()], {}, settings, now, { unchecked });
+  expect(finished.scan([lane([{ ...issue(), state: 'closed', closed_at: start }])], {}, settings, now)).toEqual({ active: [], newlyTimedOut: [] });
+  // Already notified before the absence, or restored from the cache: silent afterwards.
+  const known = makeTracker();
+  expect(known.scan([lane()], {}, settings, now).newlyTimedOut).toHaveLength(1);
+  known.scan([lane()], {}, settings, now, { unchecked });
+  expect(known.scan([lane()], {}, settings, now).newlyTimedOut).toEqual([]);
+  const restored = new TimeoutTracker();
+  restored.scan([lane()], {}, settings, now, { unchecked, notify: false });
+  expect(restored.scan([lane()], {}, settings, now)).toMatchObject({ active: [{ repo: 'sample/repo' }], newlyTimedOut: [] });
+});

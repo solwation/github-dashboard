@@ -6,6 +6,7 @@ import { boardEntryKey, type BoardEntry } from "../lib/combined-board";
 import { groupByOrchestra, orchestraRoute } from "../lib/orchestras";
 import { canCollapseColumn } from "../lib/column-limits";
 import { issueDomId } from "../lib/issue-navigation";
+import type { IssueCheck } from "../lib/lane-freshness";
 import type { ColumnSort, Issue, Lane, Rules } from "../lib/model";
 import ColumnEstimate from "./ColumnEstimate.vue";
 import ColumnSortMenu from "./ColumnSortMenu.vue";
@@ -30,6 +31,7 @@ export interface CardPropsResult {
   recentMove?: any;
   newComments?: number;
   timedOut?: boolean;
+  check?: IssueCheck;
   timeoutOverrunPercent?: number;
   timeoutEstimateMs?: number;
   demo?: boolean;
@@ -48,6 +50,7 @@ export interface RowPropsResult {
   recentMove?: any;
   newComments?: number;
   timedOut?: boolean;
+  check?: IssueCheck;
   timeoutOverrunPercent?: number;
   timeoutEstimateMs?: number;
   loadRelations?: (issue: Issue) => Promise<any>;

@@ -106,6 +106,7 @@ import { sameLaneContent, sameLaneList } from "./lib/lane-changes";
 import { measureRender } from "./lib/startup-timing";
 import { cacheFailureReason } from "./lib/cache-failure";
 import { createPageSuspension, isTransientNetworkError } from "./lib/page-suspension";
+import { createLaneFreshness, type IssueCheck } from "./lib/lane-freshness";
 import { consumeHandoff, mergeHandoffPreferences, parseHandoffPreferences, type HandoffPreferences, type HandoffSettings } from "./lib/handoff";
 import BoardModeToggle from "./components/BoardModeToggle.vue";
 import BoardGroupingToggle from "./components/BoardGroupingToggle.vue";
@@ -620,6 +621,16 @@ const syncError = ref("");
 const lastSynced = new Map<string, number>();
 const lastFullSynced = new Map<string, number>();
 const repoBackoff = new RepositoryBackoff();
+/** In progress issues whose repository has not answered lately wait for a check before timeouts (#553). */
+const laneFreshness = createLaneFreshness({
+  tracked: () => lanes.value.filter(lane => !lane.loading && laneHasActiveIssues(lane)).map(lane => lane.repo.full_name),
+});
+onUnmounted(() => laneFreshness.stop());
+function issueCheck(lane: Lane): IssueCheck | undefined {
+  const name = lane.repo.full_name;
+  if (!laneFreshness.unchecked.value.has(name)) return undefined;
+  return syncingRepos.value.has(name) || !(laneFreshness.offline.value || syncError.value || lane.error) ? "checking" : "stopped";
+}
 /**
  * Per-repository sync status for the repository headers (#146). Kept outside the cached lanes, so a
  * new timestamp never rewrites the content cache or the lane objects; both refs are replaced, never
@@ -720,6 +731,7 @@ function timeoutEstimateMs(repo: string, issue: Issue) {
   return timedOut.value.find(entry => entry.repo === repo && entry.issue.id === issue.id)?.estimatedMs;
 }
 function issueTimedOut(repo: string, issue: Issue) {
+  if (laneFreshness.unchecked.value.has(repo)) return false;
   // Active working time only: an issue waiting for integration never times out (#392).
   const active = activeWorkStart(issue, rules.value[repo]);
   const started = active ? Date.parse(active) : NaN;
@@ -983,7 +995,7 @@ function cardProps(lane: Lane, issue: Issue, showRepository = false) {
   return {
     issue, repository: repo, showRepository, assignedColor: workspaceRepositoryColors.value[repo],
     loadRelations: load?.relations, relationsRevision: relationsRevisions.value[repo] ?? 0,
-    rules: rules.value[repo] || {}, timedOut: issueTimedOut(repo, issue), timeoutOverrunPercent: timeoutSettings.value.timeoutOverrunPercent, timeoutEstimateMs: timeoutEstimateMs(repo, issue),
+    rules: rules.value[repo] || {}, timedOut: issueTimedOut(repo, issue), check: issueCheck(lane), timeoutOverrunPercent: timeoutSettings.value.timeoutOverrunPercent, timeoutEstimateMs: timeoutEstimateMs(repo, issue),
     loadCommit: load?.commit, demo: isDemo.value, loadComments: load?.comments, commentsSession: generation,
     commitRetry: commitRetry.value, recentMove: activity.moved(repo, issue, activityNow.value),
     newComments: activity.newComments(repo, issue, activityNow.value),
@@ -997,7 +1009,7 @@ function rowProps(lane: Lane, issue: Issue, showRepository = false) {
   return {
     issue, repository: repo, showRepository, assignedColor: workspaceRepositoryColors.value[repo],
     loadRelations: load?.relations, relationsRevision: relationsRevisions.value[repo] ?? 0,
-    rules: rules.value[repo] || {}, timedOut: issueTimedOut(repo, issue),
+    rules: rules.value[repo] || {}, timedOut: issueTimedOut(repo, issue), check: issueCheck(lane),
     timeoutOverrunPercent: timeoutSettings.value.timeoutOverrunPercent,
     timeoutEstimateMs: timeoutEstimateMs(repo, issue),
     demo: isDemo.value, loadComments: load?.comments, commentsSession: generation,
@@ -1254,21 +1266,27 @@ const timeoutCalibrationLanes = computed(() => lanes.value.filter(lane => splitB
 })));
 // A parent is timed against its group size once its sub-issues are loaded (#472).
 const timeoutSizes = (repo: string, issue: Issue, at: number) => issueGroups.groupSize(repo, issue, at).points;
-watch([lanes, rules, timeoutCheck, timeoutSettings, timeoutCalibrationLanes, showingCache, restoring, busy, hideCoordination, issueGroups.scopes], () => {
+let scannedUnchecked = laneFreshness.unchecked.value;
+watch([lanes, rules, timeoutCheck, timeoutSettings, timeoutCalibrationLanes, showingCache, restoring, busy, hideCoordination, issueGroups.scopes, laneFreshness.unchecked], () => {
   clearTimeout(timeoutTimer);
+  // A timer that ran out while the device slept may fire before any return event.
+  laneFreshness.update();
+  const unchecked = laneFreshness.unchecked.value, released = unchecked !== scannedUnchecked;
+  scannedUnchecked = unchecked;
   if (!timeoutSettings.value.timeoutEnabled) {
     timedOut.value = [];
     timeoutTracker.scan(lanes.value, rules.value, timeoutSettings.value, boardNow(), { notify: false });
     return;
   }
-  if (busy.value) return;
+  // Each repository is judged as soon as it has been checked, without waiting for the others (#553).
+  if (busy.value && !released) return;
   // Board time, like the cards' timers: a slow device clock must not delay timeouts (#376).
   const at = boardNow();
   const bases = timeoutBases(timeoutCalibrationLanes.value, rules.value, at);
   const next = nextTimeout(lanes.value, rules.value, timeoutSettings.value, at, bases, timeoutSizes);
   if (next !== null) timeoutTimer = setTimeout(() => timeoutCheck.value++, Math.min(2147483647, Math.max(1, next - at)));
   const result = timeoutTracker.scan(lanes.value, rules.value, timeoutSettings.value, at,
-    { notify: !showingCache.value && !restoring.value, bases, sizes: timeoutSizes });
+    { notify: !showingCache.value && !restoring.value, bases, sizes: timeoutSizes, unchecked });
   timedOut.value = result.active.filter(entry => !hideCoordination.value || !isCoordination(entry.issue));
   for (const entry of result.newlyTimedOut) {
     if ((hideCoordination.value && isCoordination(entry.issue)) || !notificationsEnabled(entry.repo)) continue;
@@ -1729,6 +1747,7 @@ async function openPublicWorkspace() {
     isDemo.value = false; publicMode.value = true;
     publicSnapshots = snapshots.filter(entry => available.some(repo => repo.id === entry.lane.repo.id && repo.full_name === entry.lane.repo.full_name));
     lastSynced.clear(); lastFullSynced.clear(); repoSyncedAt.value = {}; refreshed.value = null; repoBackoff.clear();
+    laneFreshness.clear();
     lanes.value = []; repos.value = available; externalRepos.value = []; selected.value = []; notificationRepos.value = [];
     restorePreferences(available, settings);
     rememberPublicWorkspace(true);
@@ -1860,6 +1879,7 @@ async function connect(token: string, imported?: HandoffSettings, cached?: Conte
       refreshed.value = cached.syncedAt;
       repoSyncedAt.value = {};
       if (cached.syncedAt) markSynced(lanes.value.map(lane => lane.repo.full_name), cached.syncedAt);
+      laneFreshness.checked(lanes.value.map(lane => [lane.repo.full_name, lane.error ? 0 : cached.syncedAt || 0] as const));
       showingCache.value = true;
       activity.update(lanes.value, rules.value);
       for (const lane of lanes.value) closureTracker.update(lane);
@@ -2037,19 +2057,35 @@ async function refresh(incremental = false, replacePending = false, manual = fal
   const result: Lane[] = [];
   let cursor = 0;
   const pendingLanes = new Map<string, Lane>();
+  const pendingChecks = new Map<string, number>();
   let updateScheduled = false;
 
   function flushLanes() {
     updateScheduled = false;
-    if (!pendingLanes.size) return;
-    const updates = new Map(pendingLanes);
-    pendingLanes.clear();
-    boardMoves.arm();
-    lanes.value = lanes.value.map(entry => updates.get(entry.repo.full_name) || entry);
+    if (pendingLanes.size) {
+      const updates = new Map(pendingLanes);
+      pendingLanes.clear();
+      boardMoves.arm();
+      lanes.value = lanes.value.map(entry => updates.get(entry.repo.full_name) || entry);
+    }
+    if (pendingChecks.size) {
+      const checks = new Map(pendingChecks);
+      pendingChecks.clear();
+      laneFreshness.checked(checks);
+    }
   }
 
   function queueLaneUpdate(name: string, lane: Lane) {
     pendingLanes.set(name, lane);
+    scheduleFlush();
+  }
+  /** Released together with the lane it vouches for, never while the old issues still show (#553). */
+  function queueCheck(name: string, requestedAt: number) {
+    if (publicMode.value) return; // Public boards wait for a manual refresh, so nothing would end a wait.
+    pendingChecks.set(name, requestedAt);
+    scheduleFlush();
+  }
+  function scheduleFlush() {
     if (!updateScheduled) {
       updateScheduled = true;
       queueMicrotask(() => {
@@ -2094,6 +2130,7 @@ async function refresh(incremental = false, replacePending = false, manual = fal
           result.push(lane);
           closureFeedback([lane]);
           if (lane !== shown) queueLaneUpdate(repo.full_name, lane);
+          queueCheck(repo.full_name, loaded.started);
         } catch (cause) {
           if (!current() || cause instanceof RepositoryRequestCancelled) continue;
           const old = pendingLanes.get(repo.full_name) || lanes.value.find(lane => lane.repo.full_name === repo.full_name);
@@ -2168,6 +2205,7 @@ function showDemo() {
   selectionRevision++;
   repositoryRequests.clear();
   clearClosureFeedback();
+  laneFreshness.clear();
   isDemo.value = true;
   columnLimit.value = defaultColumnLimit;
   repositoryColumnLimits.value = {};
@@ -2225,6 +2263,7 @@ function logout() {
   lastSynced.clear();
   lastFullSynced.clear();
   repoBackoff.clear();
+  laneFreshness.clear();
   syncError.value = "";
   sessionToken.value = "";
   handoffOpen.value = false;
@@ -2946,7 +2985,7 @@ onMounted(async () => {
       >
       <template v-else>
         <StatisticsView :navigation="statisticsNavigation" v-if="currentView === 'statistics'" :client="api" :credential="sessionToken" :repositories="statisticsRepositories" v-model:preferences="statisticsPreferences" :demo="isDemo" :session="generation" :rules="rules" />
-        <OrchestrasView v-else-if="currentView === 'orchestras'" v-model:repository="orchestraRepository" :lanes="contentLanes" :rules="rules" :target="orchestraTarget" :owner-display="repositoryOwnerDisplay" :histories="orchestraHistories" :histories-loading="orchestraHistoryLoading" v-model:list="listMode"
+        <OrchestrasView v-else-if="currentView === 'orchestras'" v-model:repository="orchestraRepository" :lanes="contentLanes" :rules="rules" :unchecked="laneFreshness.unchecked.value" :target="orchestraTarget" :owner-display="repositoryOwnerDisplay" :histories="orchestraHistories" :histories-loading="orchestraHistoryLoading" v-model:list="listMode"
           :row-props="rowProps" :card-props="cardProps" :fullscreen="boardFullscreen" @read="readIssue" @parent-select="revealParentIssue">
           <template #handle><FullscreenHandle v-if="boardFullscreen" :open="mobileSidebarOpen" @toggle="toggleFullscreenSidebar" /></template>
           <template #fullscreen><FullscreenToggle ref="orchestrasFullscreenButton" :on="boardFullscreen" @toggle="setBoardFullscreen(!boardFullscreen)" /></template>
@@ -2969,7 +3008,7 @@ onMounted(async () => {
             {{ t("Anslut konto") }} <ArrowRight :size="14" />
           </button>
         </div>
-        <OverviewSummary v-show="!boardFullscreen" :repositories="sidebarRepos" :query="query" :repository-queries="activeRepositoryQueries" :counts="stats" :lanes="contentLanes" :repository-lanes="lanes" :rules="rules" :hide-coordination="hideCoordination" :inactive-grace-ms="inactiveGraceMs" :inactivity-now="inactivityNow"
+        <OverviewSummary v-show="!boardFullscreen" :repositories="sidebarRepos" :query="query" :repository-queries="activeRepositoryQueries" :counts="stats" :lanes="contentLanes" :repository-lanes="lanes" :rules="rules" :unchecked="laneFreshness.unchecked.value" :hide-coordination="hideCoordination" :inactive-grace-ms="inactiveGraceMs" :inactivity-now="inactivityNow"
           :live="!showingCache && !restoring && !lanes.some(lane => lane.loading)" :session="generation" :logged-in="loggedIn || publicMode"
           @choose-repositories="picker = true" />
         <!-- data-busy (#151): non-visual "sync finished" signal for tests; per-repository and combined headers show status. -->

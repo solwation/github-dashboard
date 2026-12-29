@@ -25,6 +25,8 @@ import { commentTimeLabel } from "../lib/time";
 const props = defineProps<{
   lanes: Lane[];
   rules: Record<string, Rules>;
+  /** Repositories whose data awaits a check (#553). */
+  unchecked?: ReadonlySet<string>;
   /** The project the page is limited to; null for all. */
   repository: string | null;
   /** The orchestra named by the address `#orchestras/<name>`; a new object for each navigation. */
@@ -56,7 +58,7 @@ function chooseProject(name: string | null) {
 }
 const clock = useNow(at => untilNext(at, 60000), { board: true });
 // New data is read with the current time rather than the last minute's.
-const all = computed(() => { const at = clock.value; return listOrchestras(props.lanes, props.rules, Math.max(at, boardNow())); });
+const all = computed(() => { const at = clock.value; return listOrchestras(props.lanes, props.rules, Math.max(at, boardNow()), props.unchecked); });
 
 type Scope = "active" | "open" | "finished";
 const scope = ref<Scope>("active");

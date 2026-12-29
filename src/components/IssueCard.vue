@@ -6,6 +6,8 @@ import IssueRelationsView from "./IssueRelations.vue";
 import type { IssueRelations } from "../lib/issue-relations";
 import IssueDetails from "./IssueDetails.vue";
 import IssuePopup from "./IssuePopup.vue";
+import IssueCheckStatus from "./IssueCheckStatus.vue";
+import type { IssueCheck } from "../lib/lane-freshness";
 import { issuePopupRoute } from "../lib/boosterai";
 import IssueOrchestra from "./IssueOrchestra.vue";
 import IssuePoints from "./IssuePoints.vue";
@@ -79,6 +81,8 @@ const props = defineProps<{
   recentMove?: ActivityMarker;
   newComments?: number;
   timedOut?: boolean;
+  /** Outdated data awaiting a check against GitHub, so time and timeouts are not judged (#553). */
+  check?: IssueCheck;
   timeoutOverrunPercent?: number;
   timeoutEstimateMs?: number;
 }>();
@@ -233,7 +237,7 @@ const now = useIssueClock(() => props.issue, () => col.value, () => visible.valu
 const work = useWorkTime(() => props.issue, () => props.rules, now);
 // Background fill: elapsed share of the timeout threshold while In progress (#493).
 const timeProgress = useTimeProgress({
-  get issue() { return props.issue; }, get repository() { return props.repository; }, get inProgress() { return col.value === "progress"; },
+  get issue() { return props.issue; }, get repository() { return props.repository; }, get inProgress() { return col.value === "progress" && !props.check; },
   get active() { return visible.value; }, get overrunPercent() { return props.timeoutOverrunPercent; }, get timedOut() { return props.timedOut; },
 });
 const surfaceStyle = computed(() => [repositoryStyle.value, timeProgress.style.value]);
@@ -306,8 +310,9 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
     @click="openFromSurface"
     :data-repository="repository"
     :style="surfaceStyle"
-    :class="[col, { 'in-popup': inPopup, 'has-repository': !!repository, 'just-closed': celebrate && col === 'closed' && !inPopup, 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timedOut && col === 'progress', 'time-progress': timeProgress.fraction.value !== null, 'pending-closure': issue.pendingClosure }]"
+    :class="[col, { 'in-popup': inPopup, 'has-repository': !!repository, 'just-closed': celebrate && col === 'closed' && !inPopup, 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timedOut && col === 'progress', 'issue-unchecked': check && col === 'progress' && !inPopup, 'time-progress': timeProgress.fraction.value !== null, 'pending-closure': issue.pendingClosure }]"
   >
+    <span v-if="check === 'checking' && col === 'progress' && visible && !inPopup" class="check-sweep" aria-hidden="true" />
     <!-- A separate native control keeps nested links/buttons out of its accessibility subtree. -->
     <button v-if="!inPopup" ref="openButton" type="button" class="card-open"
       :aria-label="descriptionLabel" :title="descriptionLabel"
@@ -399,6 +404,7 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
         {{ backlogAgeLabel(issue.created_at, now, locale) }}
       </time>
       <span v-else-if="col === 'backlog'" class="backlog-age">{{ t("Okänd ålder") }}</span>
+      <IssueCheckStatus v-else-if="col === 'progress' && check" :state="check" />
       <span v-else-if="col === 'progress' && work.waiting.value" class="integration-wait" :title="work.waitingTitle.value"
         ><GitMerge :size="12" aria-hidden="true" />{{ t("Väntar på integration") }}</span
       ><span
@@ -433,14 +439,14 @@ const hiddenLabelsAria = computed(() => t("{count} fler labels: {names}", { coun
           height="22"
       /></span>
       <IssueImplementationTime v-if="col === 'closed' && !issue.pendingClosure" :issue="issue" :repository="repository" />
-      <IssueTimeRemaining v-if="col === 'progress' || (col === 'backlog' && issue.sub_issues_summary?.total)" :issue="issue" :repository="repository" :active="visible" :in-progress="col === 'progress'" bar />
+      <IssueTimeRemaining :class="{ 'awaits-check': check && col === 'progress' }" v-if="col === 'progress' || (col === 'backlog' && issue.sub_issues_summary?.total)" :issue="issue" :repository="repository" :active="visible" :in-progress="col === 'progress'" bar />
     </div>
       </template>
       <template v-if="showTimeExplanation && !demo" #additional>
         <IssueTimeExplanation :issue="issue" :repository="repository" :column="col" />
       </template>
     </IssueDetails>
-    <IssueWorkActivity :issue="issue" :rules="rules" :now="now" />
+    <IssueWorkActivity v-if="!check" :issue="issue" :rules="rules" :now="now" />
     <div v-if="timedOut && col === 'progress' && work.label.value" class="timeout-warning">
       <p>{{ t("Pågående i {duration}, över estimatet {estimate} plus {percent} %.", { duration: work.label.value, estimate: estimateLabel(timeoutEstimateMs ?? 0), percent: timeoutOverrunPercent ?? 25 }) }}</p>
     </div>

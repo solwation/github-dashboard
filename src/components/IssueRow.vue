@@ -11,6 +11,8 @@ import IssuePoints from "./IssuePoints.vue";
 import IssueTimeRemaining from "./IssueTimeRemaining.vue";
 import IssueTimeEstimate from "./IssueTimeEstimate.vue";
 import IssueWorkActivity from "./IssueWorkActivity.vue";
+import IssueCheckStatus from "./IssueCheckStatus.vue";
+import type { IssueCheck } from "../lib/lane-freshness";
 import IssueImplementationTime from "./IssueImplementationTime.vue";
 import { useLanguage } from "../lib/i18n";
 import { backlogAgeLabel, closedRowTime, closedTimeLabel, compactAgeLabel } from "../lib/time";
@@ -45,6 +47,8 @@ const props = defineProps<{
   recentMove?: ActivityMarker;
   newComments?: number;
   timedOut?: boolean;
+  /** Outdated data awaiting a check against GitHub, so time and timeouts are not judged (#553). */
+  check?: IssueCheck;
   timeoutOverrunPercent?: number;
   timeoutEstimateMs?: number;
   loadRelations?: (issue: Issue) => Promise<IssueRelations | null>;
@@ -138,7 +142,7 @@ const now = useIssueClock(() => props.issue, () => col.value, () => visible.valu
 const work = useWorkTime(() => props.issue, () => props.rules, now);
 // Background fill: elapsed share of the timeout threshold while In progress (#493).
 const timeProgress = useTimeProgress({
-  get issue() { return props.issue; }, get repository() { return props.repository; }, get inProgress() { return col.value === "progress"; },
+  get issue() { return props.issue; }, get repository() { return props.repository; }, get inProgress() { return col.value === "progress" && !props.check; },
   get active() { return visible.value; }, get overrunPercent() { return props.timeoutOverrunPercent; }, get timedOut() { return props.timedOut; },
 });
 const surfaceStyle = computed(() => [repositoryStyle.value, timeProgress.style.value]);
@@ -278,8 +282,9 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
     :data-repository="repository"
     :style="surfaceStyle"
     @click="rowClick"
-    :class="[col, { expanded, 'just-closed': celebrate && col === 'closed', 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timeout, 'time-progress': timeProgress.fraction.value !== null, 'pending-closure': pending }]"
+    :class="[col, { expanded, 'just-closed': celebrate && col === 'closed', 'unread-move': recentMove === true, 'unread-created': recentMove === 'created', 'issue-timeout': timeout, 'issue-unchecked': check && col === 'progress', 'time-progress': timeProgress.fraction.value !== null, 'pending-closure': pending }]"
   >
+    <span v-if="check === 'checking' && col === 'progress' && visible" class="check-sweep" aria-hidden="true" />
     <span class="row-heading">
     <span class="row-id"
       ><span v-if="type" class="type-circle" :class="'type-' + type" :title="typeTitle" role="img" :aria-label="typeTitle"
@@ -306,7 +311,7 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
       aria-haspopup="dialog"
       :title="issue.title"
       @click="setExpanded(!expanded)"
-      ><IssueWorkActivity :issue="issue" :rules="rules" :now="now" compact /><span :id="titleTextId" class="row-title-text">{{ issue.title }}</span
+      ><IssueWorkActivity v-if="!check" :issue="issue" :rules="rules" :now="now" compact /><span :id="titleTextId" class="row-title-text">{{ issue.title }}</span
     ></button>
     </span>
     <span class="row-points"><IssuePoints :issue="issue" :repository="repository" :in-progress="col === 'progress'" :active="visible" /></span>
@@ -382,7 +387,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
         :datetime="issue.created_at" :title="backlogAgeTitle"
         ><span aria-hidden="true">{{ backlogAge }}</span><span class="sr-only">{{ backlogAgeName }}</span></time
       ><span v-else-if="col === 'backlog'" class="backlog-age">{{ t("Okänd ålder") }}</span
-      ><span v-else-if="col === 'progress' && work.waiting.value" class="integration-wait" :title="work.waitingTitle.value"
+      ><IssueCheckStatus v-else-if="col === 'progress' && check" :state="check"
+      /><span v-else-if="col === 'progress' && work.waiting.value" class="integration-wait" :title="work.waitingTitle.value"
         ><GitMerge :size="12" aria-hidden="true" /><span class="row-elapsed-label" aria-hidden="true">{{ t("Väntar") }}</span><span class="sr-only">{{ t("Väntar på integration") }}</span></span
       ><span v-else-if="col === 'progress'" class="timer" :title="work.timerTitle.value"
         ><Clock3 :size="12" aria-hidden="true" /><span v-if="work.compactLabel.value && work.compactLabel.value !== work.label.value" class="row-elapsed-label"
@@ -402,8 +408,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
     </span>
     <span class="row-outcome">
       <template v-if="col === 'closed'"><IssueImplementationTime v-if="!pending" :issue="issue" :repository="repository" /></template>
-      <IssueTimeRemaining v-else-if="col === 'progress'" :issue="issue" :repository="repository" :active="visible" />
-      <IssueTimeEstimate v-else :issue="issue" :repository="repository" :active="visible" />
+      <IssueTimeRemaining v-else-if="col === 'progress' && !check" :issue="issue" :repository="repository" :active="visible" />
+      <IssueTimeEstimate v-else-if="col === 'backlog'" :issue="issue" :repository="repository" :active="visible" />
     </span>
     </span>
     <IssuePopup :open="expanded" :panel-id="panelId" :title="issue.title" :route="popupRoute" @close="setExpanded(false, $event)">
@@ -508,6 +514,8 @@ const { progress, isSubtask, parent: parentIssue } = useIssueRelations(
   /* #504: "1h 0 min sedan" (73–77px) overflows the 72px phone slot; "1h 0m" fits down to the 44px one. */
   .closed-relative { display: none; }
   .closed-relative-compact { display: inline; }
+  /* #553: nothing is estimated until the check is done, so its status may use that room too. */
+  .row-time:has(> .check-status) { grid-column: time-start / outcome-end; max-width: none; }
   .row-elapsed-full { display: none; }
   .row-elapsed-compact { display: inline; }
 }
