@@ -1,10 +1,10 @@
 {
-  "baseCommit": "970ae56034715c6673ba48593ab6d6be75f71595",
+  "baseCommit": "9d9357af7720ade6f6f1bf98ac8fa52b53247dec",
   "summary": {
-    "sv": "Ny rättning för iPhone: sidan bakom ett öppnat ärende ligger kvar där den var, så att ärendet visas över hela skärmen.",
-    "en": "New fix for iPhone: the page behind an opened issue stays where it was, so that the issue shows over the whole screen."
+    "sv": "När du kommer tillbaka kontrolleras pågående ärenden först. De blir röda bara om de verkligen har tagit för lång tid.",
+    "en": "When you come back, issues in progress are checked first. They turn red only if they really have taken too long."
   },
   "issues": [
-    552
+    553
   ]
 }

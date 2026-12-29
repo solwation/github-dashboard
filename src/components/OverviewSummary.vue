@@ -20,6 +20,8 @@ const props = defineProps<{
   counts: OverviewCounts; lanes: Lane[];
   /** All selected repositories' lanes for the Repositories card; `lanes` holds only those shown on the board (#371). */
   repositoryLanes?: Lane[]; rules: Record<string, Rules>; hideCoordination: boolean;
+  /** Repositories whose data awaits a check (#553). */
+  unchecked?: ReadonlySet<string>;
   live: boolean; session: number | string; loggedIn: boolean;
   /** Inactivity rule (#430): grace in ms and the clock that moves repositories to inactive. */
   inactiveGraceMs?: number; inactivityNow?: number;
@@ -94,7 +96,7 @@ const activities = computed(() => repositoryLanes.value.flatMap(lane => {
 /** The Orchestras card (#546): only when a selected repository works with orchestras, then also at zero. */
 const orchestras = computed(() => {
   if (!repositoryLanes.value.some(usesOrchestras)) return null;
-  const all = listOrchestras(props.lanes, props.rules, current()), active = all.filter(item => isWorking(item.state));
+  const all = listOrchestras(props.lanes, props.rules, current(), props.unchecked), active = all.filter(item => isWorking(item.state));
   const count = (state: string) => all.filter(item => item.state === state).length;
   return {
     names: active.map(item => item.name), stalled: count("stalled"), waiting: count("waiting"), idle: count("idle"),

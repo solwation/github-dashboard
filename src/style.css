@@ -937,6 +937,22 @@ h1 {
   background: var(--badge-waiting-bg); color: var(--badge-waiting-text); font-size: 10px; font-weight: 650; line-height: 1.4; white-space: nowrap; }
 .integration-wait svg { flex: 0 0 12px; }
 .issue-card .card-bottom > .integration-wait { font-size: 11px; white-space: normal; }
+/* Awaiting a check (#553): outdated In progress issues are toned down, not red, while a light sweeps
+   over them. The text keeps full opacity for contrast; `clip` keeps the sweep inside the surface. */
+.check-status { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--muted); font-size: 10px; font-weight: 650; line-height: 1.4; white-space: nowrap; }
+.check-status svg { flex: 0 0 var(--icon-xs); }
+.check-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.issue-card .card-bottom > .check-status { font-size: 11px; }
+.card-bottom:has(.issue-time-progress) > .check-status { grid-column: 1 / -1; grid-row: 1; }
+/* Hidden, not removed, so the card keeps its height when the check is done. */
+.awaits-check { visibility: hidden; }
+html:root :is(.issue-card, .issue-row).issue-unchecked { position: relative; border-style: dashed; background-color: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
+html:root[data-theme="dark"] :is(.issue-card, .issue-row).issue-unchecked { background-color: var(--surface-sunken); }
+html:root .issue-unchecked :is(.issue-title, .row-title-text) { color: var(--muted); }
+.check-sweep { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.check-sweep::before { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--muted) 22%, transparent) 50%, transparent 80%); animation: check-sweep 1.8s ease-in-out infinite; }
+@keyframes check-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .check-sweep { display: none; } }
 /* Pending closure (#381): dashed outline and an hourglass until GitHub confirms the closing. */
 :root .issue-card.pending-closure, :root .issue-row.pending-closure,
 :root[data-theme="dark"] .issue-card.pending-closure, :root[data-theme="dark"] .issue-row.pending-closure {
