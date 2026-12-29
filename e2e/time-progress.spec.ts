@@ -141,6 +141,12 @@ test("time progress follows the board clock", async ({ page }) => {
   // 29 of 37.5 minutes. The per-card wake (at most once a minute) is unit-tested; under the paused
   // test clock offscreen-observer timing is unreliable, so the views are re-rendered at the new time.
   await page.clock.fastForward(10 * minute);
+  // After such a gap nothing is timed until GitHub has answered (#553).
+  // The paused clock needs the one-second sync ticks that a real page would get.
+  await expect(async () => {
+    await page.clock.runFor(1000);
+    expect(await page.locator(".issue-unchecked").count()).toBe(0);
+  }).toPass();
   await setBoardMode(page, "list");
   await expectFill(page.locator(".issue-row").filter({ hasText: "Halfway through" }), 0.77);
   await expectFill(page.locator(".issue-row").filter({ hasText: "Just started" }), 0.27);
