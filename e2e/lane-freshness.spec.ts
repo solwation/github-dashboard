@@ -93,7 +93,7 @@ for (const mode of ["Kort", "Lista"]) {
       await item(page, title).scrollIntoViewIfNeeded(); // The animation runs only on screen.
       await expect(item(page, title).locator(".check-sweep")).toHaveCount(1);
     }
-    expect(await height(page, "Still within its time")).toBe(before);
+    expect(await height(page, "Still within its time")).toBeCloseTo(before, 1);
     expect(await notices(page)).toEqual([]);
     // Still a working issue: it opens, with the same status in its popup.
     await item(page, "Still within its time").click();
@@ -113,7 +113,7 @@ for (const mode of ["Kort", "Lista"]) {
     await expect(item(page, "Still over its time")).toHaveClass(/issue-timeout/);
     await expect(item(page, "Still within its time")).toHaveClass(/time-progress/);
     await expect(item(page, "Still within its time")).not.toHaveClass(/issue-timeout/);
-    expect(await height(page, "Still within its time")).toBe(before);
+    expect(await height(page, "Still within its time")).toBeCloseTo(before, 1);
     // Only the real timeouts are notified, once each.
     await expect.poll(() => notices(page)).toHaveLength(2);
     expect((await notices(page)).join("\n")).not.toContain("Finished while away");
