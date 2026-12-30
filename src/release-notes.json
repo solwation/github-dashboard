@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-30",
+    "summary": {
+      "sv": "Musik ska få fortsätta spela när du använder Issueflow på iPhone.",
+      "en": "Music should keep playing while you use Issueflow on iPhone."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "Issueflow säger nu till iPhone att statusljuden får blandas med annat ljud, så att musik och poddar inte ska avbrytas. Ljuden följer telefonens ljudlösa läge.",
+          "en": "Issueflow now tells iPhone that its status sounds may mix with other audio, so that music and podcasts are not interrupted. The sounds follow the phone's silent mode."
+        },
+        "issues": [
+          554
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-29",
     "summary": {
       "sv": "Pågående ärenden kontrolleras innan de kan bli röda.",

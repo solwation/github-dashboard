@@ -222,3 +222,40 @@ for (const audioMode of ['unsupported', 'denied'] as const) {
     await expect(page.locator('.notification-notice')).toHaveCount(0);
   });
 }
+
+test("other apps' music is left alone: ambient from the start, and no audio until a repository notifies (#554)", async ({ page }) => {
+  await page.addInitScript(() => {
+    const log: string[] = [], session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", { value: session });
+    class FakeAudioContext {
+      state = "suspended";
+      constructor() { log.push(`create ${session.type}`); }
+      async resume() { this.state = "running"; log.push(`resume ${session.type}`); }
+      async suspend() { this.state = "suspended"; log.push("suspend"); }
+    }
+    class FakeNotification { static permission = "granted"; static async requestPermission() { return "granted"; } close() {} }
+    Object.assign(window, { AudioContext: FakeAudioContext, Notification: FakeNotification, audioLog: log });
+  });
+  const repo = { id: 1, name: "music", full_name: "sample/music", private: false, description: "Fixture", html_url: "https://github.com/sample/music", owner: { login: "sample" } };
+  await page.route("https://api.github.com/**", route => {
+    const { pathname } = new URL(route.request().url());
+    return route.fulfill({ json: pathname === "/user" ? { login: "music-test", avatar_url: "" } : pathname === "/user/repos" ? [repo] : [] });
+  });
+  const log = () => page.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Anslut GitHub", exact: true }).click();
+  await page.getByLabel("GitHub personal access token").fill("fictional-music-token");
+  await page.getByRole("button", { name: "Anslut konto", exact: true }).click();
+  await page.getByRole("checkbox", { name: repo.full_name }).check();
+  await page.getByRole("button", { name: "Visa översikt", exact: true }).click();
+  await expect(page.locator(".repo-lane")).toHaveCount(1);
+  expect(await log()).toEqual([]);
+  await repositoryNotification(page, "music", toggle => toggle.click());
+  expect(await log()).toEqual(["create ambient", "resume ambient"]);
+  await openSettings(page);
+  await page.getByLabel("Notifikationsljud", { exact: true }).uncheck();
+  await expect.poll(log).toEqual(["create ambient", "resume ambient", "suspend"]);
+  await page.getByRole("button", { name: "Klart", exact: true }).click();
+  await page.locator(".repo-lane").first().click({ position: { x: 5, y: 5 } });
+  expect(await log()).toHaveLength(3);
+});
