@@ -47,6 +47,16 @@ const notes: Record<StatusSound, number[]> = {
   progress: [440, 554], closed: [523, 659, 784], negative: [330, 247, 196],
 };
 
+/**
+ * Let music from other apps keep playing (#554). Without a type, an iPhone may give this page the
+ * sound to itself as soon as its audio starts, which already happens on the first tap. Only WebKit
+ * has the API; it must be set before any audio context starts.
+ */
+export function mixWithOtherAudio(target: unknown = typeof navigator === "undefined" ? undefined : navigator) {
+  const session = (target as { audioSession?: { type: string } } | undefined)?.audioSession;
+  try { if (session) session.type = "ambient"; } catch { /* The browser keeps its own choice. */ }
+}
+
 /** Synthesized local tones: no assets, network calls, or overlapping audio. */
 export class StatusSoundPlayer {
   private context: AudioContext | null = null;
@@ -55,7 +65,7 @@ export class StatusSoundPlayer {
   private busyUntil = 0;
   private active = new Map<OscillatorNode, GainNode>();
 
-  constructor(private readonly unavailable: () => void = () => {}, private readonly createContext = () => new AudioContext()) {}
+  constructor(private readonly unavailable: () => void = () => {}, private readonly createContext = () => new AudioContext()) { mixWithOtherAudio(); }
 
   /** Call directly in a click/key handler, before awaiting notification permission. */
   async unlock(): Promise<boolean> {
@@ -104,7 +114,13 @@ export class StatusSoundPlayer {
     } catch { this.unavailable(); }
   }
 
-  /** Stop active and queued sounds when muted, changing account or leaving the board. */
+  /** Sounds are switched off: also hand the device's audio back instead of leaving it running (#554). */
+  async release() {
+    this.clear();
+    try { await this.context?.suspend(); } catch { /* Nothing was running. */ }
+  }
+
+  /** Stop active and queued sounds when changing account or leaving the board. */
   clear() {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;

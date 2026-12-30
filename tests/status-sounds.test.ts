@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StatusSoundPlayer, StatusTransitionTracker } from "../src/lib/status-sounds";
+import { mixWithOtherAudio, StatusSoundPlayer, StatusTransitionTracker } from "../src/lib/status-sounds";
 import type { Issue, Lane } from "../src/lib/model";
 const issue = (id: number, labels: string[] = [], state = "open"): Issue => ({
   id, number: id, title: "Task", labels: labels.map(name => ({ name, color: "000000" })), state,
@@ -63,7 +63,7 @@ function audio() {
   };
   return { context, starts, frequencies, stops, create: () => context as unknown as AudioContext };
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 describe("status audio", () => {
   it("clearing stops active and scheduled notes, cancels pending audio and allows fresh playback", async () => {
     vi.useFakeTimers();
@@ -121,5 +121,28 @@ describe("status audio", () => {
     vi.advanceTimersByTime(1);
     expect(a.frequencies).toEqual([440, 554, 523, 659, 784]);
     expect(a.starts[2]).toBeGreaterThan(a.starts[1]! + 0.11);
+  });
+  it("lets other apps keep playing: the session is ambient before any context exists (#554)", async () => {
+    const audioSession = { type: "auto" };
+    vi.stubGlobal("navigator", { audioSession });
+    const a = audio(), seen: string[] = [];
+    const player = new StatusSoundPlayer(undefined, () => { seen.push(audioSession.type); return a.create(); });
+    expect(audioSession.type).toBe("ambient");
+    await player.unlock();
+    expect(seen).toEqual(["ambient"]);
+    // Browsers without the API, or that refuse the type, keep working.
+    expect(() => { mixWithOtherAudio({}); mixWithOtherAudio(Object.freeze({ audioSession: Object.freeze({ type: "auto" }) })); }).not.toThrow();
+  });
+  it("hands the device's audio back when sounds are switched off, and starts again on request (#554)", async () => {
+    const a = audio();
+    const suspend = vi.fn(async () => { a.context.state = "suspended"; });
+    Object.assign(a.context, { suspend });
+    const player = new StatusSoundPlayer(undefined, a.create);
+    await player.release();
+    expect(suspend).not.toHaveBeenCalled();
+    await player.unlock();
+    await player.release();
+    expect(suspend).toHaveBeenCalledOnce();
+    expect(await player.unlock()).toBe(true);
   });
 });

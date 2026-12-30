@@ -971,7 +971,7 @@ const audioUnavailableText = "Ljud kunde inte aktiveras. Klicka eller tryck på 
 // the user explicitly enables repository notifications below.
 const statusPlayer = new StatusSoundPlayer();
 watch(notificationSounds, enabled => {
-  if (!enabled) statusPlayer.clear();
+  if (!enabled) void statusPlayer.release();
 }, { flush: "sync" });
 function setNotificationSounds(enabled: boolean) {
   notificationSounds.value = enabled;
