@@ -1,5 +1,23 @@
 [
   {
+    "date": "2027-01-01",
+    "summary": {
+      "sv": "Simbanor är luftigare på telefon.",
+      "en": "Swimlanes have more room on phones."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "I Lista med simbanor på telefon är texten Visar 3 av 12 inte längre inklämd, och den tomma remsan under vissa statusrubriker är borta.",
+          "en": "In List with swimlanes on phones, the text Showing 3 of 12 is no longer squeezed in, and the empty strip under some status headings is gone."
+        },
+        "issues": [
+          555
+        ]
+      }
+    ]
+  },
+  {
     "date": "2026-12-30",
     "summary": {
       "sv": "Musik ska få fortsätta spela när du använder Issueflow på iPhone.",
