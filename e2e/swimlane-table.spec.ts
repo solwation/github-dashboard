@@ -96,6 +96,29 @@ test("List cell counters show a labelled count above their column without pushin
     await openSettings(page); await page.locator("#global-column-limit").fill("1"); await page.getByRole("button", { name: "Klart", exact: true }).click();
     const band = page.locator('.swimlane-table tbody[data-status="backlog"]');
     await expect(band.locator(".swimlane-table-status .swimlane-cell-count")).toHaveCount(3);
+    if (viewport.width <= 480) {
+      // Phones show one repository at a time: each label heads its own column, with equal space above and below (#555).
+      await expect(band.locator(".swimlane-status-counts")).toBeHidden();
+      await expect(band.locator(".swimlane-cell-count-label")).toHaveText(Array(3).fill("Backlog: visar 1 av 2"));
+      const labels = band.locator(".swimlane-phone-count");
+      await expect(labels).toHaveText(Array(3).fill("Visar 1 av 2"));
+      for (const label of await labels.all()) {
+        const space = await label.evaluate(element => {
+          const range = document.createRange(); range.selectNodeContents(element);
+          const text = range.getBoundingClientRect(), cell = element.closest("td")!.getBoundingClientRect(), row = element.closest("td")!.querySelector(".issue-row")!.getBoundingClientRect();
+          return { above: text.top - cell.top, below: row.top - text.bottom, centre: (text.left + text.right) / 2 - (cell.left + cell.right) / 2 };
+        });
+        expect(space.above).toBeGreaterThanOrEqual(6); expect(Math.abs(space.above - space.below)).toBeLessThanOrEqual(2); expect(Math.abs(space.centre)).toBeLessThanOrEqual(1);
+      }
+      // No issue in progress is hidden, so that status has no label and no empty line under its heading.
+      const progress = page.locator('.swimlane-table tbody[data-status="progress"]');
+      await expect(progress.locator(".swimlane-phone-count")).toHaveCount(0);
+      for (const status of [band, progress]) expect(await status.locator(".swimlane-table-status").evaluate(row => row.getBoundingClientRect().height - row.querySelector(".column-header")!.getBoundingClientRect().height)).toBeLessThanOrEqual(2);
+      if (evidence) await page.screenshot({ path: `${evidence}/counts-${viewport.width}x${viewport.height}-start.png` });
+      await context.close();
+      continue;
+    }
+    await expect(band.locator(".swimlane-phone-count").first()).toBeHidden();
     await expect(band.locator(".swimlane-table-status-cells .swimlane-cell-count")).toHaveCount(0);
     await expect(band.locator(".swimlane-table-status .swimlane-cell-count")).toHaveText(Array(3).fill("Visar 1 av 2"));
     // #503: the visible label is aria-hidden; the sr-only cell label alone carries the accessible text.
@@ -118,15 +141,14 @@ test("List cell counters show a labelled count above their column without pushin
         };
       });
       expect(Math.max(...layout.rows) - Math.min(...layout.rows)).toBeLessThanOrEqual(1);
-      expect(layout.statusHeight).toBeLessThanOrEqual(96); // phone: 44px sort target plus one label line
+      expect(layout.statusHeight).toBeLessThanOrEqual(96);
       for (const count of layout.counts) {
         const cell = layout.cells.find(cell => cell.repo === count.repo)!;
         expect(count.top).toBeGreaterThanOrEqual(layout.status.top); expect(count.bottom).toBeLessThanOrEqual(layout.status.bottom);
         expect(Math.abs((count.left + count.right) / 2 - (cell.left + cell.right) / 2)).toBeLessThanOrEqual(1);
         // #503: the whole label fits inside its own repository column.
         expect(count.left).toBeGreaterThanOrEqual(cell.left); expect(count.right).toBeLessThanOrEqual(cell.right); expect(count.clipped, `${viewport.width}x${viewport.height} ${count.repo}`).toBe(false);
-        // Only counts visible in the scroll viewport must clear the sticky status label (with its estimate) and sort control;
-        // phone-width columns put the labels on their own line below them (#503).
+        // Only counts visible in the scroll viewport must clear the sticky status label (with its estimate) and sort control (#503).
         if (count.right <= layout.viewport.left || count.left >= layout.viewport.right) continue;
         for (const other of [layout.heading, layout.sort]) expect(count.right <= other.left || count.left >= other.right || count.bottom <= other.top || count.top >= other.bottom, `${viewport.width}x${viewport.height} ${step} ${count.repo}`).toBe(true);
       }

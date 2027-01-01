@@ -3339,10 +3339,14 @@ a.sidebar-repository:focus-visible {
 .swimlane-status-counts { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--project-count), minmax(0, 1fr)); align-items: center; pointer-events: none; }
 .swimlane-status-count-slot { display: flex; justify-content: center; min-width: 0; }
 .swimlane-cell-count { overflow: hidden; max-width: 100%; padding-inline: var(--space-1); color: var(--muted); font-size: 11px; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-/* Phone-width columns leave no gap between the sticky status title and sort control: the labels take their own line below them. */
+/* Phone-width columns leave no gap between the sticky status title and sort control, and show one repository at a time:
+   the label heads its own column there, so others leave no empty line under the status (#555). The list's own padding
+   follows it, which makes the space below equal to the space above. */
+.swimlane-phone-count { display: none; }
 @container (max-width: 480px) {
-  .swimlane-status-counts { position: static; }
-  .swimlane-status-counts:has(.swimlane-cell-count) { padding-bottom: var(--space-2); }
+  .swimlane-status-counts { display: none; }
+  .swimlane-table-status .column-header { border-bottom: 0; } /* The row's own line follows directly. */
+  .swimlane-phone-count { display: block; padding: var(--space-2) var(--space-2) 0; color: var(--muted); font-size: 11px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
 }
 .swimlane-table-cell .row-slot-status { display: none; }
 /* #444: In dashboard list swimlanes, centre the comment bubble vertically across the entire row and push it to the right edge. */

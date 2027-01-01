@@ -1,10 +1,10 @@
 {
-  "baseCommit": "2c419df3ff939b4c7edb3c0e27a15fe920b865d8",
+  "baseCommit": "6b987ae24d7620e84242a7be4cdf5287b35df21a",
   "summary": {
-    "sv": "Musik och poddar ska inte längre avbrytas när du använder Issueflow på iPhone.",
-    "en": "Music and podcasts should no longer be interrupted while you use Issueflow on iPhone."
+    "sv": "På telefon är texten Visar 3 av 12 i simbanor inte längre inklämd, och tomma remsor är borta.",
+    "en": "On phones, the text Showing 3 of 12 in swimlanes is no longer squeezed in, and empty strips are gone."
   },
   "issues": [
-    554
+    555
   ]
 }

@@ -3203,6 +3203,8 @@ onMounted(async () => {
                     <div v-if="lane.loading" class="repository-loading" role="status">{{ t('Hämtar issues för {name}…', { name: lane.repo.full_name }) }}</div>
                     <template v-else-if="laneIndex < renderedLanes && (!lane.error || lane.issues.length)">
                       <span v-if="hiddenCellCount(lane, laneIndex, col.key) !== null" class="swimlane-cell-count-label sr-only">{{ t('{status}: visar {shown} av {total}', { status: col.title, shown: shownLimit(lane.repo.full_name, col.key), total: items(lane, col.key).length }) }}</span>
+                      <!-- #555: a phone shows one repository at a time, so its label sits in its own column instead of the shared status row. -->
+                      <span v-if="hiddenCellCount(lane, laneIndex, col.key) !== null" class="swimlane-phone-count" aria-hidden="true">{{ t('Visar {shown} av {total}', { shown: shownLimit(lane.repo.full_name, col.key), total: hiddenCellCount(lane, laneIndex, col.key)! }) }}</span>
                       <BoardColumn cell list-mode :id="'board-' + lane.repo.id + '-' + col.key"
                         :aria-label="t('{status} i {repository}', { status: mobileStatusLabel(col.key), repository: lane.repo.full_name })"
                         :column="col" :lane="lane" :items="items(lane, col.key)" :group-orchestras="groupOrchestras" :limit="shownLimit(lane.repo.full_name, col.key)" :limit-increment="initialLimit(lane.repo.full_name)" :base-limit="initialLimit(lane.repo.full_name)"
