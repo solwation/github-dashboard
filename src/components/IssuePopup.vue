@@ -42,7 +42,7 @@ function lockPage() {
   // the scroll here leaves iOS showing the old position, with the popup above what is in view (#552).
   document.documentElement.classList.add("issue-popup-open");
   inertElements = Array.from(document.body.children)
-    .filter((element): element is HTMLElement => element instanceof HTMLElement && !element.classList.contains("row-popup-backdrop"))
+    .filter((element): element is HTMLElement => element instanceof HTMLElement && !element.matches(".row-popup-backdrop, .safe-area-top"))
     .map(element => ({ element, inert: element.inert }));
   inertElements.forEach(({ element }) => { element.inert = true; });
 }

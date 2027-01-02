@@ -36,8 +36,9 @@ for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { 
       expect(box.height).toBe(size.height);
       expect(await popup.locator(".issue-title").evaluate(node => { const title = node.getBoundingClientRect(); return title.top >= 0 && title.bottom <= innerHeight; })).toBe(true);
       expect(await page.locator("#app").evaluate(app => [...app.querySelectorAll("*")].filter(node => getComputedStyle(node).visibility === "visible").length)).toBe(0);
+      // The solid bar along the top edge belongs to the popup while it is open (#556).
       expect(await page.evaluate(([w, h]) => [[1, 1], [w! - 2, 1], [1, h! - 2], [w! - 2, h! - 2], [w! / 2, h! / 2]]
-        .every(([x, y]) => document.elementFromPoint(x!, y!)?.closest(".row-popup-backdrop")), [size.width, size.height])).toBe(true);
+        .every(([x, y]) => document.elementFromPoint(x!, y!)?.closest(".row-popup-backdrop, .safe-area-top")), [size.width, size.height])).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const target = (await close.boundingBox())!;
       expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);

@@ -1,5 +1,23 @@
 [
   {
+    "date": "2027-01-02",
+    "summary": {
+      "sv": "Helskärm ska vara skarp högst upp i appen på iPhone.",
+      "en": "Full screen should be sharp at the top in the iPhone app."
+    },
+    "sections": [
+      {
+        "text": {
+          "sv": "När Issueflow körs från hemskärmen på iPhone ska sökfältet och knapparna högst upp i helskärm inte längre bli suddiga.",
+          "en": "When Issueflow runs from the iPhone home screen, the search field and buttons at the top of full screen should no longer be blurred."
+        },
+        "issues": [
+          556
+        ]
+      }
+    ]
+  },
+  {
     "date": "2027-01-01",
     "summary": {
       "sv": "Simbanor är luftigare på telefon.",
