@@ -683,7 +683,7 @@ h1 {
 .board-column {
   background: #fcfcfd;
   min-width: 0;
-  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--topbar-height, 58px) + 8px);
+  scroll-margin-top: calc(var(--safe-top) + var(--topbar-height, 58px) + 8px);
 }
 .board-navigation-highlight { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--green) 68%, transparent); }
 .issue-navigation-highlight { outline: 2px solid var(--green); outline-offset: -2px; animation: issue-navigation-pulse 1.5s ease-out; }
@@ -2103,6 +2103,7 @@ html.issue-popup-open { overflow: hidden; }
   /* The popup fills the screen and the page behind it is hidden (#552). It scrolls in itself, clear of the safe areas. */
   html.issue-popup-open #app { visibility: hidden; }
   .row-popup-backdrop { align-items: stretch; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: var(--card); backdrop-filter: none; }
+  html.issue-popup-open body > .safe-area-top { z-index: 101; --safe-top: max(env(safe-area-inset-top, 0px), var(--space-1)); background: var(--card); }
   .row-popup { max-width: none; max-height: none; scrollbar-gutter: auto; }
   .row-popup > .issue-card { flex: 1 0 auto; padding: var(--space-3); border: 0; border-radius: 0; box-shadow: none; }
 }
@@ -2531,15 +2532,26 @@ body {
 .workspace {
   padding-top: env(safe-area-inset-top, 0px);
 }
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  height: env(safe-area-inset-top, 0px);
-  background: var(--surface);
-  z-index: 50;
-  pointer-events: none;
+/* On the home screen iOS blurs the top of the page, unless a sticky bar of one solid colour lies against the
+   edge (#556, as in Foundry). The top bar is one. Full screen hides it, so there this bar fills main's empty
+   padding instead. iOS starts the page below the clock and reports no inset; where there is one, the bar covers it.
+   The negative margin lets the bar lie over the page without taking room. */
+:root { --safe-top: env(safe-area-inset-top, 0px); }
+@media (display-mode: standalone) and (pointer: coarse) {
+  html.board-fullscreen { --safe-top: max(env(safe-area-inset-top, 0px), var(--space-3)); }
 }
+@media (display-mode: standalone) and (pointer: coarse) and (max-height: 500px) {
+  html.board-fullscreen { --safe-top: max(env(safe-area-inset-top, 0px), var(--space-2)); }
+}
+.safe-area-top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--safe-top);
+  margin: 0 calc(-1 * env(safe-area-inset-right, 0px)) calc(-1 * var(--safe-top)) calc(-1 * env(safe-area-inset-left, 0px));
+  background: var(--surface);
+}
+html.board-fullscreen .safe-area-top { background: var(--bg); }
 @media (max-width: 1250px) {
   .sidebar {
     padding-top: calc(30px + env(safe-area-inset-top, 0px));
@@ -2557,7 +2569,7 @@ body::before {
    Content tooltips (z-index 5) pass under it; dialogs, the update notice and the safe-area
    strip stay above. Anchor and sidebar jumps reserve its measured height via --topbar-height. */
 html {
-  scroll-padding-top: calc(env(safe-area-inset-top, 0px) + var(--topbar-height, 78px));
+  scroll-padding-top: calc(var(--safe-top) + var(--topbar-height, 78px));
 }
 .topbar {
   position: sticky;
@@ -2570,7 +2582,7 @@ html {
     --phone-nav-height: 58px;
   }
   html {
-    scroll-padding-top: calc(env(safe-area-inset-top, 0px) + var(--topbar-height, var(--phone-nav-height)));
+    scroll-padding-top: calc(var(--safe-top) + var(--topbar-height, var(--phone-nav-height)));
   }
   .sidebar {
     display: flex;
@@ -2753,7 +2765,6 @@ html {
   }
   .workspace {
     margin-left: 0;
-    padding-top: 0;
   }
   .topbar {
     top: env(safe-area-inset-top, 0px);
@@ -3273,10 +3284,10 @@ a.sidebar-repository:focus-visible {
 .swimlane-board { margin-bottom: var(--space-6); }
 .swimlane-board:not(.list-mode) { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: clip; }
 /* The shared status header stays below the sticky top bar while lanes scroll past. */
-.swimlane-board-head { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--topbar-height, 52px)); z-index: 5; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); background: var(--surface); }
+.swimlane-board-head { position: sticky; top: calc(var(--safe-top) + var(--topbar-height, 52px)); z-index: 5; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); background: var(--surface); }
 .swimlane-board-head .board-column { min-height: 0; }
 .swimlane-board-head .column-header { border-bottom: 0; }
-.swimlane-band { position: relative; min-width: 0; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--topbar-height, 58px) + 8px); }
+.swimlane-band { position: relative; min-width: 0; scroll-margin-top: calc(var(--safe-top) + var(--topbar-height, 58px) + 8px); }
 .swimlane-band + .swimlane-band { border-top: 1px solid var(--line); }
 /* The repository colour marks the whole band, matching the sidebar dot. */
 .swimlane-band::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--repository-color, var(--line)); pointer-events: none; z-index: 1; }
